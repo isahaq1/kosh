@@ -36,6 +36,26 @@ test('an article written in rich text; another inside it', async ({ page }) => {
   await expect(page).toHaveURL(/knowledge\.action_articles\/\d+$/);
 });
 
+test('Ask Knowledge: answered from an article one may read, which it names', async ({ page }) => {
+  await signIn(page, 'dina'); // Knowledge manager; the assistant is on (a fake client)
+  const title = `E2E Quarantelli leave ${Date.now()}`;
+  await page.goto('/knowledge/a/knowledge.action_articles/new');
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title);
+  await page.getByRole('textbox', { name: 'Content' }).click();
+  await page.keyboard.type('Quarantelli leave is asked on the form and approved by the manager.');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/knowledge\.action_articles\/\d+$/);
+
+  await page.goto('/knowledge/a/knowledge.action_ask');
+  await expect(page.getByRole('heading', { name: 'Ask Knowledge' })).toBeVisible();
+  await page.getByLabel('Your question').fill('How do I ask for Quarantelli leave?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  const answer = page.getByRole('region', { name: 'Answer' });
+  await expect(answer).toContainText('Fill in the form and your manager approves it.');
+  await expect(answer.getByRole('link', { name: title })).toBeVisible();
+  await expect(answer).toContainText('Written by the AI assistant');
+});
+
 test('the Knowledge overview', async ({ page }) => {
   await signIn(page, 'dina');
   await page.goto('/knowledge/a/knowledge.action_overview');

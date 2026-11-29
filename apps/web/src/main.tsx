@@ -13,6 +13,7 @@ import { documentsMessages, registerDocumentsWeb } from '@kosh/documents/web';
 import { eventMessages, registerEventWeb } from '@kosh/event/web';
 import { importMessages, registerImportWeb } from '@kosh/import/web';
 import { integrationsMessages, registerIntegrationsWeb } from '@kosh/integrations/web';
+import { knowledgeMessages, registerKnowledgeWeb } from '@kosh/knowledge/web';
 import { l10n_bdMessages, registerL10nBdWeb } from '@kosh/l10n_bd/web';
 import { l10n_inMessages, registerL10nInWeb } from '@kosh/l10n_in/web';
 import { livechatMessages, registerLivechatWeb } from '@kosh/livechat/web';
@@ -66,6 +67,7 @@ registerCalendarSyncWeb(registry);
 registerProductWeb(registry);
 registerAttendanceWeb(registry);
 registerDocumentsWeb(registry);
+registerKnowledgeWeb(registry);
 const messages = {
   accounting: accountingMessages,
   assistant: assistantMessages,
@@ -90,6 +92,7 @@ const messages = {
   calendar_sync: calendar_syncMessages,
   attendance: attendanceMessages,
   documents: documentsMessages,
+  knowledge: knowledgeMessages,
   approvalPanel: approvalPanelMessages,
   approvals: approvalsMessages,
   reporting: reportingMessages,

@@ -5,6 +5,7 @@
  *
  * - `GET /api/v1/knowledge/search?q=`              articles whose title or content says it, that one may read
  * - `GET /api/v1/knowledge/for?model=&id=`          the articles linked to a record, that one may read
+ * - `POST /api/v1/knowledge/ask { question }`      answered by the AI assistant from the articles one may read
  */
 import { contacts } from '@kosh/contacts';
 import { messaging } from '@kosh/messaging';
@@ -13,9 +14,21 @@ import { reporting } from '@kosh/reporting';
 import { HttpProblem, htmlToText, type ModuleContext } from '@kosh/server';
 import { action, form, hierarchy, list, search } from '@kosh/views';
 import type { Env } from './.kosh/bindings.js';
+import { registerAskRoute } from './askRoute.js';
 import { knowledgeDemo } from './demo.js';
 import { KnowledgeArticle, KnowledgeLink, knowledgeShutro } from './module.js';
 
+export {
+  ANSWER_SCHEMA,
+  type ArticleText,
+  articlesText,
+  articleText,
+  askInstructions,
+  questionText,
+  readAnswer,
+  wordsOf,
+} from './ask.js';
+export type { AskAnswer } from './askRoute.js';
 export {
   fitsIn,
   KnowledgeArticle,
@@ -130,7 +143,10 @@ export const knowledge: ReturnType<typeof defineModule> = defineModule({
       implies: ['user'],
     },
   },
-  routes: (context: ModuleContext) => registerKnowledgeRoutes(context),
+  routes: (context: ModuleContext) => {
+    registerKnowledgeRoutes(context);
+    registerAskRoute(context);
+  },
   // Exceptions to the module standard (RFC 0023), each with its reason.
   standard: {
     waive: [
@@ -243,6 +259,7 @@ export const knowledge: ReturnType<typeof defineModule> = defineModule({
       label: 'Articles',
       views: ['hierarchy', 'list', 'form'],
     }),
+    'knowledge.action_ask': { type: 'client', page: 'knowledge.Ask', label: 'Ask' },
     'knowledge.action_links': action(KnowledgeLink, {
       label: 'Linked records',
       views: ['list', 'form'],
@@ -258,11 +275,18 @@ export const knowledge: ReturnType<typeof defineModule> = defineModule({
       sequence: 1,
     },
     {
+      id: 'knowledge.ask',
+      parent: 'knowledge.root',
+      label: 'Ask',
+      action: 'knowledge.action_ask',
+      sequence: 2,
+    },
+    {
       id: 'knowledge.links',
       parent: 'knowledge.root',
       label: 'Linked records',
       action: 'knowledge.action_links',
-      sequence: 2,
+      sequence: 3,
     },
   ],
   views: {

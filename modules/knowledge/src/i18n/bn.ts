@@ -13,6 +13,7 @@ export const bn: Readonly<Record<string, string>> = {
     'গাছের মতো সাজানো নিবন্ধ, রিচ টেক্সটে, সবার জন্য, সদস্যদের বা মালিকের জন্য; রেকর্ড থেকে লিংক করা',
   'Articles inside': 'ভেতরের নিবন্ধ',
   'Articles written by month': 'মাস অনুযায়ী লেখা নিবন্ধ',
+  Ask: 'জিজ্ঞাসা করুন',
   Company: 'কোম্পানি',
   Content: 'বিষয়বস্তু',
   'Created At': 'তৈরির সময়',
