@@ -171,8 +171,11 @@ Asked: "payroll should be calculate accuratly with a shortime".
   **42.5 s**; 2 000 people, one day 1.3 s. The benchmark holds a day for everybody under a minute.
 - Tests: a three-month request for sixty people computed by the jobs, a short one in the request, a
   non-manager refused; the night computing a Monday nobody punched on, once, and the next night again.
-- **Left**: no screen asks for a recomputation (the API and the night do); days already there are still
-  written one by one when recomputed.
+- **Compute days** (2026-11-29): *Attendance › Compute days* for Attendance managers — a period and everybody
+  or one department (`department` in the API: its people only, so a department of thousands is computed
+  without the rest of the company) —, saying what was written or how many batches went to the background.
+- **Left**: days already there are still written one by one when recomputed; the page does not follow the
+  background batches to their end (the days appear as each is done).
 
 ## 6. Measurements
 

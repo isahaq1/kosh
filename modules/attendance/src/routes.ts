@@ -9,7 +9,7 @@
  *                                                  the person at the kiosks for 15 minutes
  * - `POST /api/v1/attendance/employees/:id/pin`    managers: `{ pin }` (4 to 8 digits), stored hashed
  * - `POST /api/v1/attendance/import`               managers: `{ format: 'zkteco' | 'csv', content }`
- * - `POST /api/v1/attendance/days/compute`         managers: `{ from, to, employees? }` → `{ written, queued, people }`:
+ * - `POST /api/v1/attendance/days/compute`         managers: `{ from, to, employees?, department? }` → `{ written, queued, people }`:
  *                                                  up to 5 000 person-days at once, more in the background
  *
  * Every night the days of yesterday are computed for everybody, in the background (`enqueueYesterday`).
@@ -505,10 +505,20 @@ export function registerAttendanceRoutes(context: ModuleContext): void {
         const env = raw as unknown as Env;
         managers(env);
         return env.asSuperuser({ reason: 'attendance days' }, async (su) => {
+          // Everybody of the company, the people given, or one department's (a department of thousands is
+          // computed on its own, without the rest of the company).
+          const department = Number(body['department']);
           const ids = Array.isArray(body['employees'])
             ? (body['employees'] as unknown[]).map(Number)
             : (
-                await su.model('hr.employee').search({ where: { company: env.companyId as never } })
+                await su.model('hr.employee').search({
+                  where: {
+                    company: env.companyId as never,
+                    ...(Number.isInteger(department) && department > 0
+                      ? { department: department as never }
+                      : {}),
+                  },
+                })
               ).ids.map(Number);
           // A day for a few thousand people is computed here; more — a month for a large company — in the
           // background, a job per 500 people, and the answer says how many jobs were made.

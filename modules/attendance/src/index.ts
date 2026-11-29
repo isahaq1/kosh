@@ -369,6 +369,11 @@ export const attendance: ReturnType<typeof defineModule> = defineModule({
   actions: {
     'attendance.action_check': { type: 'client', page: 'attendance.Check', label: 'Check in' },
     'attendance.action_kiosk': { type: 'client', page: 'attendance.Kiosk', label: 'Kiosk' },
+    'attendance.action_compute': {
+      type: 'client',
+      page: 'attendance.Compute',
+      label: 'Compute days',
+    },
     'attendance.action_days': action(AttendanceDay, {
       label: 'Days',
       views: ['list', 'calendar', 'pivot', 'form'],
@@ -414,6 +419,14 @@ export const attendance: ReturnType<typeof defineModule> = defineModule({
       label: 'Days',
       action: 'attendance.action_days',
       sequence: 2,
+    },
+    {
+      id: 'attendance.compute',
+      parent: 'attendance.root',
+      label: 'Compute days',
+      action: 'attendance.action_compute',
+      sequence: 2,
+      visibleTo: ['attendance.manager'],
     },
     {
       id: 'attendance.records',

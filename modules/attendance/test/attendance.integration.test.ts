@@ -648,6 +648,39 @@ test('many people: a long request is computed in the background, and every night
   await worker.drain();
 });
 
+test('Compute days for one department: only its people', async () => {
+  const made = await call('POST', '/api/v1/models/hr.department', 'hana', { name: 'Night store' });
+  expect(made.status, JSON.stringify(made.json)).toBe(201);
+  expect(
+    (
+      await call('PATCH', `/api/v1/models/hr.employee/${employees['sumi']}`, 'hana', {
+        department: made.json.id,
+      })
+    ).status,
+  ).toBe(200);
+  const computed = await call('POST', '/api/v1/attendance/days/compute', 'hana', {
+    from: '2026-11-16',
+    to: '2026-11-16',
+    department: made.json.id,
+  });
+  expect(computed.status, JSON.stringify(computed.json)).toBe(200);
+  expect(computed.json).toMatchObject({ people: 1, queued: 0 });
+  const everybody = await call('POST', '/api/v1/attendance/days/compute', 'hana', {
+    from: '2026-11-16',
+    to: '2026-11-16',
+  });
+  expect(everybody.json.people).toBeGreaterThan(1);
+  // Not an Attendance manager: refused.
+  expect(
+    (
+      await call('POST', '/api/v1/attendance/days/compute', 'rahim', {
+        from: '2026-11-16',
+        to: '2026-11-16',
+      })
+    ).status,
+  ).toBeGreaterThanOrEqual(403);
+});
+
 test('the demo data loads', async () => {
   const auth = host.server.auth;
   if (auth === undefined) throw new Error('base is installed');

@@ -1,6 +1,23 @@
 /** Messages of the Attendance pages (namespace `attendance`), in English and Bangla. */
 export const messages: Readonly<Record<string, object>> = {
   en: {
+    computeTitle: 'Compute days',
+    computeIntro:
+      'Work the days of a period out again — after a roster changed, leave was approved late or punches were imported — for everybody or one department. Approved days stay as they are.',
+    computeFrom: 'From',
+    computeTo: 'Until',
+    computeDepartment: 'Who',
+    computeEveryone: 'Everybody',
+    computeNote:
+      'At most three months at a time. A large period goes to the background, 500 people at a time; every night yesterday is computed for everybody by itself.',
+    computeButton: 'Compute',
+    computing: 'Computing…',
+    computeWritten_one: 'Done: {{count}} day for {{people}} people.',
+    computeWritten_other: 'Done: {{count}} days for {{people}} people.',
+    computeQueued_one:
+      'Started in the background for {{people}} people, in {{count}} batch: the days appear as it is done.',
+    computeQueued_other:
+      'Started in the background for {{people}} people, in {{count}} batches: the days appear as each is done.',
     loading: 'Loading…',
     notIn: 'Not checked in.',
     inSince: 'Checked in since {{time}}.',
@@ -32,6 +49,23 @@ export const messages: Readonly<Record<string, object>> = {
     pinSaved: 'PIN saved.',
   },
   bn: {
+    computeTitle: 'দিন হিসাব করুন',
+    computeIntro:
+      'একটি সময়ের দিনগুলো আবার হিসাব করুন — রোস্টার বদলালে, ছুটি দেরিতে অনুমোদিত হলে বা পাঞ্চ আমদানি করা হলে — সবার বা একটি বিভাগের জন্য। অনুমোদিত দিনগুলো যেমন আছে তেমন থাকে।',
+    computeFrom: 'থেকে',
+    computeTo: 'পর্যন্ত',
+    computeDepartment: 'কারা',
+    computeEveryone: 'সবাই',
+    computeNote:
+      'একবারে সর্বোচ্চ তিন মাস। বড় সময় ব্যাকগ্রাউন্ডে যায়, একবারে ৫০০ জন; প্রতি রাতে সবার জন্য গতকাল নিজে থেকেই হিসাব হয়।',
+    computeButton: 'হিসাব করুন',
+    computing: 'হিসাব হচ্ছে…',
+    computeWritten_one: 'সম্পন্ন: {{people}} জনের {{count}}টি দিন।',
+    computeWritten_other: 'সম্পন্ন: {{people}} জনের {{count}}টি দিন।',
+    computeQueued_one:
+      '{{people}} জনের জন্য ব্যাকগ্রাউন্ডে শুরু হয়েছে, {{count}}টি ধাপে: শেষ হলে দিনগুলো দেখা যাবে।',
+    computeQueued_other:
+      '{{people}} জনের জন্য ব্যাকগ্রাউন্ডে শুরু হয়েছে, {{count}}টি ধাপে: প্রতিটি শেষ হলে দিনগুলো দেখা যাবে।',
     loading: 'লোড হচ্ছে…',
     notIn: 'চেক-ইন করা হয়নি।',
     inSince: '{{time}} থেকে চেক-ইন করা আছে।',

@@ -61,6 +61,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Checked in now': 'এখন চেক-ইন অবস্থায়',
   Code: 'কোড',
   Company: 'প্রতিষ্ঠান',
+  'Compute days': 'দিন হিসাব করুন',
   Configuration: 'কনফিগারেশন',
   Counted: 'গোনা হয়েছে',
   'Created At': 'তৈরির সময়',

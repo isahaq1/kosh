@@ -62,3 +62,13 @@ test('the Attendance overview', async ({ page }) => {
   for (const title of ['Days to review', 'Absences this month', 'Days by status'])
     await expect(page.getByRole('region', { name: title, exact: true })).toBeVisible();
 });
+
+test('Compute days: a period worked out again for everybody, by a manager', async ({ page }) => {
+  await signIn(page, 'dina'); // Attendance manager
+  await page.goto('/attendance/a/attendance.action_compute');
+  await expect(page.getByRole('heading', { name: 'Compute days' })).toBeVisible();
+  await page.getByLabel('From').fill('2026-11-02');
+  await page.getByLabel('Until').fill('2026-11-02');
+  await page.getByRole('button', { name: 'Compute', exact: true }).click();
+  await expect(page.getByText(/^Done: \d+ days? for \d+ people\.$/)).toBeVisible();
+});

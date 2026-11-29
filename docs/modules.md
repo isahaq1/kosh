@@ -963,11 +963,12 @@ approved by an Attendance manager before Payroll reads it. Days follow the time 
 Install it with `shutro-erp apps install attendance`.
 
 **Every night** the server computes yesterday's day of everybody, in the background: a person who did not come is
-absent without anybody asking. A manager recomputes a period through the API — a few thousand person-days at
-once, more in the background (RFC 0039; 30 000 people: a day in 14 seconds, a week in 43):
+absent without anybody asking. A manager recomputes a period on *Attendance › Compute days* — for everybody or
+one department, at most three months — or through the API: a few thousand person-days at once, more in the
+background, and the page says so (RFC 0039; 30 000 people: a day in 14 seconds, a week in 43):
 
 ```http
-POST /api/v1/attendance/days/compute   { "from": "2026-11-01", "to": "2026-11-30", "employees"?: [ids] }
+POST /api/v1/attendance/days/compute   { "from": "2026-11-01", "to": "2026-11-30", "employees"?: [ids], "department"?: id }
                                        → { "written", "queued", "people" }   queued: jobs of 500 people each
 ```
 
