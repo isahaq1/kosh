@@ -59,6 +59,12 @@ function TextWidget({ id, value, readonly, onChange, invalid }: WidgetProps): Re
   );
 }
 
+/** The record's id once it is saved; a new record has none (its form may give it a temporary one). */
+const savedId = (record: Readonly<Record<string, unknown>>): number | null => {
+  const id = record['id'];
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : null;
+};
+
 /** Rich text: formatted where it is read, the editor where it is written; a list cell shows its words. */
 function RichTextWidget({
   id,
@@ -67,7 +73,32 @@ function RichTextWidget({
   onChange,
   invalid,
   field,
+  record,
+  model,
 }: WidgetProps): ReactElement {
+  const { api } = useKosh();
+  const { t } = useTranslation();
+  const recordId = savedId(record);
+  // Images go into the text as attachments of the record (shrunk to 1600 px by the browser first), so whoever
+  // may read the record sees them and its documents print them; a new record is saved first.
+  const images = useMemo(
+    () =>
+      model === undefined
+        ? undefined
+        : {
+            upload: async (file: File) => {
+              if (recordId === null) throw new Error(t('richtext.imageSaveFirst'));
+              const stem = file.name.replace(/\.[^.]+$/, '') || field.label;
+              const made = await api.upload<{ id: number }>(
+                `/api/v1/attachments/${model}/${recordId}`,
+                await shrinkTo(file, 1600),
+                `${stem}.webp`,
+              );
+              return { src: `/api/v1/attachments/${made.id}/download?inline=true`, alt: stem };
+            },
+          },
+    [api, model, recordId, field.label, t],
+  );
   const html = typeof value === 'string' ? value : null;
   if (onChange === undefined || readonly) return <RichTextView value={html} />;
   return (
@@ -77,6 +108,7 @@ function RichTextWidget({
       onChange={onChange}
       label={field.label}
       {...(invalid === undefined ? {} : { invalid })}
+      {...(images === undefined ? {} : { images })}
     />
   );
 }
@@ -776,7 +808,7 @@ function imageWidget(shape: 'image' | 'avatar') {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const id = idOfValue(value);
-    const recordId = typeof record['id'] === 'number' ? record['id'] : null;
+    const recordId = savedId(record);
     const src = id === null ? null : `/api/v1/attachments/${id}/download?inline=true&w=256`;
     const name = String(record['displayName'] ?? record['name'] ?? '');
     const editable = onChange !== undefined && !readonly;

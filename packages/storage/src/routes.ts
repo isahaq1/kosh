@@ -97,7 +97,7 @@ export async function imagesForPrint(
   context: ModuleContext,
   env: Env,
   ids: readonly number[],
-  maxBytes = 20 * 1024 * 1024,
+  maxBytes: number = 20 * 1024 * 1024,
 ): Promise<Map<number, string>> {
   const out = new Map<number, string>();
   if (ids.length === 0) return out;

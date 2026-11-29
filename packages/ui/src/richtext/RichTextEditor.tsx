@@ -21,6 +21,7 @@ import {
   Code,
   Heading2,
   Heading3,
+  Image as ImageIcon,
   Italic,
   Link as LinkIcon,
   List,
@@ -49,6 +50,14 @@ export interface RichTextEditorProps {
   /** People to mention: the toolbar gets a *Mention* button that searches them (the chatter). */
   readonly mentions?: {
     search(query: string): Promise<readonly { readonly id: number; readonly name: string }[]>;
+  };
+  /**
+   * Images in the text: the toolbar gets an *Image* button, and an image file pasted or dropped is uploaded too.
+   * `upload` keeps the file (an attachment of the record) and gives back the address to show it from; it throws
+   * with the words to show when it cannot (a record not saved yet).
+   */
+  readonly images?: {
+    upload(file: File): Promise<{ readonly src: string; readonly alt: string }>;
   };
   /** Ctrl+Enter (a composer sends). */
   readonly onSubmit?: () => void;
@@ -130,15 +139,48 @@ function Tool({
   );
 }
 
+/** The image files among what was pasted or dropped. */
+const imageFiles = (files: FileList | null | undefined): File[] =>
+  [...(files ?? [])].filter((file) => file.type.startsWith('image/'));
+
+/** Uploads images and puts each into the text where the cursor is (or at `at`); a failure is said in words. */
+async function insertImages(
+  editor: Editor,
+  images: NonNullable<RichTextEditorProps['images']>,
+  files: readonly File[],
+  report: (state: { busy: boolean; error: string | null }) => void,
+  at?: number,
+): Promise<void> {
+  report({ busy: true, error: null });
+  try {
+    for (const file of files) {
+      const { src, alt } = await images.upload(file);
+      const content = { type: 'image', attrs: { src, alt } };
+      if (at === undefined) editor.chain().focus().insertContent(content).run();
+      else editor.chain().focus().insertContentAt(at, content).run();
+    }
+    report({ busy: false, error: null });
+  } catch (error) {
+    report({ busy: false, error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
 function Toolbar({
   editor,
   mentions,
+  images,
+  uploading,
+  onUploading,
 }: {
   readonly editor: Editor;
   readonly mentions?: RichTextEditorProps['mentions'];
+  readonly images?: RichTextEditorProps['images'];
+  readonly uploading: { readonly busy: boolean; readonly error: string | null };
+  readonly onUploading: (state: { busy: boolean; error: string | null }) => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
+  const picker = useRef<HTMLInputElement>(null);
   const [linking, setLinking] = useState<string | null>(null);
   // Mentioning: what is typed in the search, and the people it found.
   const [asking, setAsking] = useState<string | null>(null);
@@ -280,6 +322,30 @@ function Toolbar({
           label={t('richtext.table')}
           onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
         />
+        {images === undefined ? null : (
+          <>
+            <Tool
+              icon={ImageIcon}
+              label={t('richtext.image')}
+              disabled={uploading.busy}
+              onClick={() => picker.current?.click()}
+            />
+            <input
+              ref={picker}
+              type="file"
+              accept="image/png,image/jpeg,image/gif,image/webp"
+              multiple
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(e) => {
+                const files = imageFiles(e.target.files);
+                e.target.value = '';
+                if (files.length > 0) void insertImages(editor, images, files, onUploading);
+              }}
+            />
+          </>
+        )}
         {mentions === undefined ? null : (
           <Tool
             icon={AtSign}
@@ -300,6 +366,15 @@ function Toolbar({
           onClick={() => chain().redo().run()}
         />
       </div>
+      {uploading.busy ? (
+        <p role="status" className="border-t px-2 py-1 text-sm text-muted-foreground">
+          {t('richtext.imageUploading')}
+        </p>
+      ) : uploading.error === null ? null : (
+        <p role="alert" className="border-t px-2 py-1 text-sm text-danger">
+          {uploading.error}
+        </p>
+      )}
       {asking === null ? null : (
         <div className="grid gap-1 border-t p-2">
           <label htmlFor={`${id}-who`} className="text-sm">
@@ -396,9 +471,18 @@ export default function RichTextEditor({
   invalid,
   label,
   mentions,
+  images,
   onSubmit,
   compact,
 }: RichTextEditorProps): ReactElement {
+  const [uploading, setUploading] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  });
+  // Read by the paste and drop handlers (made once with the editor).
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+  const editorRef = useRef<Editor | null>(null);
   // The latest handler, read by the editor's key handler (made once).
   const submit = useRef(onSubmit);
   submit.current = onSubmit;
@@ -421,6 +505,32 @@ export default function RichTextEditor({
         class: `kosh-richtext ${compact === true ? 'min-h-20' : 'min-h-32'} px-3 py-2 outline-none`,
         ...(invalid === true ? { 'aria-invalid': 'true' } : {}),
       },
+      // An image file pasted or dropped is uploaded and put into the text, where it was dropped.
+      handlePaste: (_view: unknown, event: ClipboardEvent): boolean => {
+        const files = imageFiles(event.clipboardData?.files);
+        const uploader = imagesRef.current;
+        const current = editorRef.current;
+        if (files.length === 0 || uploader === undefined || current === null) return false;
+        event.preventDefault();
+        void insertImages(current, uploader, files, setUploading);
+        return true;
+      },
+      handleDrop: (
+        view: { posAtCoords(c: { left: number; top: number }): { pos: number } | null },
+        event: DragEvent,
+        _slice: unknown,
+        moved: boolean,
+      ): boolean => {
+        if (moved) return false;
+        const files = imageFiles(event.dataTransfer?.files);
+        const uploader = imagesRef.current;
+        const current = editorRef.current;
+        if (files.length === 0 || uploader === undefined || current === null) return false;
+        event.preventDefault();
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+        void insertImages(current, uploader, files, setUploading, at);
+        return true;
+      },
       handleKeyDown: (_view: unknown, event: KeyboardEvent): boolean => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && submit.current) {
           event.preventDefault();
@@ -440,6 +550,7 @@ export default function RichTextEditor({
     editorProps,
     onUpdate: updated,
   });
+  editorRef.current = editor;
   // The record changed under the editor (a reload, Discard, someone else's save): show what it has now.
   useEffect(() => {
     // Not before the editor is on the page: until then it has no view to ask (and it starts with this value).
@@ -459,7 +570,13 @@ export default function RichTextEditor({
       )}
     >
       {editor === null ? null : (
-        <Toolbar editor={editor} {...(mentions === undefined ? {} : { mentions })} />
+        <Toolbar
+          editor={editor}
+          uploading={uploading}
+          onUploading={setUploading}
+          {...(mentions === undefined ? {} : { mentions })}
+          {...(images === undefined ? {} : { images })}
+        />
       )}
       <EditorContent editor={editor} />
     </div>

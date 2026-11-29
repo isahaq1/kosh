@@ -152,6 +152,9 @@ export const en = {
     linkCancel: 'Cancel',
     mention: 'Mention someone',
     mentionWho: 'Who? Type a name',
+    image: 'Insert an image',
+    imageSaveFirst: 'Save the record first: its images are kept with it.',
+    imageUploading: 'Uploading the image…',
   },
   views: {
     createFirst: 'Create the first one',
@@ -613,6 +616,9 @@ export const bn: DeepPartial<Messages> = {
     linkCancel: 'বাতিল',
     mention: 'কাউকে উল্লেখ করুন',
     mentionWho: 'কাকে? নাম লিখুন',
+    image: 'ছবি যোগ করুন',
+    imageSaveFirst: 'আগে রেকর্ডটি সংরক্ষণ করুন: এর ছবি এর সাথেই রাখা হয়।',
+    imageUploading: 'ছবি আপলোড হচ্ছে…',
   },
   views: {
     createFirst: 'প্রথমটি তৈরি করুন',

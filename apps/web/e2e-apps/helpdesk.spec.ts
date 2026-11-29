@@ -94,6 +94,64 @@ test('a ticket’s description is rich text: typed, made bold and a list from th
   );
 });
 
+test('an image put into a description is kept with the ticket and shown from it (RFC 0034)', async ({
+  page,
+}) => {
+  // A one-pixel PNG the browser can draw (it shrinks the image before uploading it).
+  const png = {
+    name: 'screen.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  };
+  const picker = page.locator('input[type="file"][accept^="image/png"]');
+  await signIn(page, 'dina');
+  await page.goto('/helpdesk/a/helpdesk.action_tickets/new');
+  await page.getByRole('textbox', { name: 'Subject' }).fill(`Pictured ${Date.now()}`);
+  await page.getByRole('textbox', { name: 'Customer email' }).fill('image@example.test');
+  const editor = page.getByRole('textbox', { name: 'Description' });
+  await editor.click();
+  await page.keyboard.type('What the customer sees:');
+  // Not saved yet: its images have nowhere to be kept.
+  await picker.setInputFiles(png);
+  await expect(page.getByRole('alert').filter({ hasText: 'Save the record first' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/helpdesk\.action_tickets\/\d+$/);
+
+  await page.getByRole('textbox', { name: 'Description' }).click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await picker.setInputFiles(png);
+  const image = page.getByRole('textbox', { name: 'Description' }).locator('img');
+  await expect(image).toHaveAttribute(
+    'src',
+    /^\/api\/v1\/attachments\/\d+\/download\?inline=true$/,
+  );
+  await expect(image).toHaveAttribute('alt', 'screen');
+  // The description saves by itself on a saved record (autosave), or with Save.
+  const save = page.getByRole('button', { name: 'Save' });
+  if (await save.isEnabled()) await save.click();
+  await expect(async () => {
+    const id = /\/(\d+)$/.exec(page.url())?.[1];
+    const stored = await page.evaluate(async (ticket) => {
+      const response = await fetch(`/api/v1/models/helpdesk.ticket/${ticket}?fields=description`, {
+        credentials: 'include',
+      });
+      return ((await response.json()) as { description: string }).description;
+    }, id);
+    expect(stored).toMatch(
+      /<img src="\/api\/v1\/attachments\/\d+\/download\?inline=true" alt="screen">/,
+    );
+  }).toPass();
+  await page.reload();
+  const shown = page.getByRole('textbox', { name: 'Description' }).locator('img');
+  // Drawn: the reader's browser fetched it from the record's attachments.
+  await expect
+    .poll(() => shown.evaluate((img) => (img as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+});
+
 test('a note in the chatter with formatting and a mention; edited by its author (RFC 0034)', async ({
   page,
 }) => {
