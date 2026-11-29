@@ -38,20 +38,25 @@ const isManifest = (v: unknown): v is M =>
   v !== null &&
   typeof (v as M)['name'] === 'string' &&
   typeof (v as M)['shutro'] === 'object';
-const dirs = readdirSync(join(root, 'modules')).sort();
+// The business apps and the company's own modules (`custom_modules/`).
+const located = ['modules', 'custom_modules']
+  .flatMap((base) =>
+    existsSync(join(root, base)) ? readdirSync(join(root, base)).map((dir) => ({ base, dir })) : [],
+  )
+  .sort((a, b) => a.dir.localeCompare(b.dir));
 let missingTotal = 0;
 const report: string[] = [];
-for (const dir of dirs) {
+for (const { base, dir } of located) {
   if (only.length > 0 && !only.includes(dir)) continue;
-  const entry = join(root, 'modules', dir, 'src', 'index.ts');
+  const entry = join(root, base, dir, 'src', 'index.ts');
   if (!existsSync(entry)) continue;
-  const exported = (await import(`../modules/${dir}/src/index.ts`)) as M;
+  const exported = (await import(`../${base}/${dir}/src/index.ts`)) as M;
   const manifest = Object.values(exported).find((v) => isManifest(v) && (v as M)['name'] === dir) as
     | M
     | undefined;
   if (manifest === undefined) continue;
   const strings = new Set([...modelStrings(manifest['shutro'] as M), ...manifestStrings(manifest)]);
-  const file = join(root, 'modules', dir, 'src', 'i18n', 'bn.ts');
+  const file = join(root, base, dir, 'src', 'i18n', 'bn.ts');
   const known = readDictionary(file);
   // Context keys a translator added (`res.partner.state`: a field's label where the English word means something
   // else here) are kept: the server looks them up first.

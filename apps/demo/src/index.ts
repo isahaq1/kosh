@@ -9,6 +9,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   applyApps,
   createAppHost,
@@ -16,6 +17,7 @@ import {
   installBase,
   installDefaults,
   installDemo,
+  loadCustomModules,
   prepareApps,
   recordInstalledApps,
   startAppHost,
@@ -35,7 +37,11 @@ if (databaseUrl === undefined) {
   stop = () => container.stop().then(() => undefined);
 }
 
-const catalogue = demoCatalogue();
+// The company's own modules in custom_modules/ (docs/custom-modules.md), served and installed beside the demo's.
+const custom = await loadCustomModules<ReturnType<typeof demoCatalogue>[number]>(
+  fileURLToPath(new URL('../../../', import.meta.url)),
+);
+const catalogue = [...demoCatalogue(), ...custom];
 const migrations = mkdtempSync(join(tmpdir(), 'kosh-demo-migrations-'));
 const setup = pg.createDriver({ url: databaseUrl, max: 2, parseNumeric: orm.toDecimal });
 await recordInstalledApps(setup, [], [], 'demo');
@@ -43,7 +49,7 @@ await applyApps(
   await prepareApps({
     driver: setup,
     catalogue,
-    change: { install: [...DEMO_APPS] },
+    change: { install: [...DEMO_APPS, ...custom.map((m) => m.name)] },
     dir: migrations,
   }),
   { driver: setup, dir: migrations, actor: 'demo' },

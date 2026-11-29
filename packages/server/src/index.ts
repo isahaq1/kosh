@@ -93,6 +93,7 @@ export {
   verifyPasskeyAssertion,
   verifyPasskeyRegistration,
 } from './auth/webauthn.js';
+export { customModuleDirs, loadCustomModules } from './custom.js';
 export {
   checkData,
   type DataCheckResult,

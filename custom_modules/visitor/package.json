@@ -1,0 +1,44 @@
+{
+  "name": "@custom/visitor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Visitor management: gate passes requested at reception, approved by the host, checked in and out at the gate, who is inside now — a custom module, the example for writing your own",
+  "keywords": [
+    "kosh",
+    "erp",
+    "custom-module",
+    "visitor",
+    "gate-pass"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@kosh/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node ../../scripts/copy-views.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@kosh/messaging": "workspace:*",
+    "@kosh/modules-sdk": "workspace:*",
+    "@kosh/reporting": "workspace:*",
+    "@kosh/server": "workspace:*",
+    "@kosh/views": "workspace:*"
+  },
+  "devDependencies": {
+    "@kosh/settings": "workspace:*",
+    "@testcontainers/postgresql": "^12.2.1"
+  }
+}

@@ -22,13 +22,18 @@ import {
 const root = join(fileURLToPath(import.meta.url), '..', '..');
 const all = process.argv.includes('--all');
 
-// Every module on disk, through its package entry (`modules/<name>/src/index.ts`).
-const onDisk = existsSync(join(root, 'modules')) ? readdirSync(join(root, 'modules')).sort() : [];
+// Every module on disk, through its package entry: the business apps (`modules/<name>/src/index.ts`) and the
+// company's own (`custom_modules/<name>/src/index.ts`), held to the same standard.
+const DIRS = ['modules', 'custom_modules'] as const;
+const located = DIRS.flatMap((dir) =>
+  existsSync(join(root, dir)) ? readdirSync(join(root, dir)).map((name) => ({ dir, name })) : [],
+).sort((a, b) => a.name.localeCompare(b.name));
+const onDisk = located.map((l) => l.name);
 const missing: string[] = [];
 const found: unknown[] = [];
-for (const name of onDisk) {
-  if (!existsSync(join(root, 'modules', name, 'src', 'index.ts'))) continue;
-  const exported = (await import(`../modules/${name}/src/index.ts`)) as Record<string, unknown>;
+for (const { dir, name } of located) {
+  if (!existsSync(join(root, dir, name, 'src', 'index.ts'))) continue;
+  const exported = (await import(`../${dir}/${name}/src/index.ts`)) as Record<string, unknown>;
   const manifests = Object.values(exported).filter(isManifest);
   if (manifests.length === 0) missing.push(name);
   found.push(...manifests);

@@ -8,6 +8,7 @@ export default defineConfig({
     include: [
       'packages/*/test/**/*.test.ts',
       'modules/*/test/**/*.test.ts',
+      'custom_modules/*/test/**/*.test.ts',
       'apps/*/test/**/*.test.ts',
     ],
     passWithNoTests: false,

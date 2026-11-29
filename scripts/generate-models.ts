@@ -39,12 +39,15 @@ const FRAMEWORK: Readonly<Record<string, string>> = {
   'packages/reporting/src/models.ts': '@kosh/reporting',
   'packages/integrations/src/models.ts': '@kosh/integrations',
 };
-const apps = existsSync(join(root, 'modules'))
-  ? readdirSync(join(root, 'modules'))
-      .map((name) => `modules/${name}/src/module.ts`)
-      .filter((file) => existsSync(join(root, file)))
-      .sort()
-  : [];
+// The business apps and the company's own modules (`custom_modules/`), typed the same way.
+const apps = ['modules', 'custom_modules']
+  .flatMap((dir) =>
+    existsSync(join(root, dir))
+      ? readdirSync(join(root, dir)).map((name) => `${dir}/${name}/src/module.ts`)
+      : [],
+  )
+  .filter((file) => existsSync(join(root, file)))
+  .sort();
 
 /** Until a module's view exists, its module file imports this stand-in (same exports, loosely typed). */
 const STUB = `// Placeholder until \`pnpm generate:models\` writes the typed view of this module.

@@ -36,7 +36,7 @@ function files(dir: string): string[] {
 
 const isDir = (d: string) =>
   statSync(join(root, d), { throwIfNoEntry: false })?.isDirectory() === true;
-const all = ['packages', 'modules', 'apps']
+const all = ['packages', 'modules', 'custom_modules', 'apps']
   .filter(isDir)
   .flatMap((d) => files(join(root, d)))
   .map((f) => relative(root, f).split(sep).join('/'));
@@ -48,6 +48,15 @@ const sleeping = all
   .filter((f) => /\/e2e(-apps)?\/.*\.spec\.ts$/.test(f))
   .filter((f) => SLEEP.test(readFileSync(join(root, f), 'utf8')))
   .map((f) => `  ${f}`);
+// Custom modules (`custom_modules/`, `@custom/*`) sit on top: the framework and the business apps never import one.
+const CUSTOM_IMPORT = /(?:from\s+|import\s*\(\s*)['"](@custom\/[a-z0-9-]+)/g;
+const intoCustom = all
+  .filter((f) => f.startsWith('packages/') || f.startsWith('modules/'))
+  .flatMap((f) =>
+    [...readFileSync(join(root, f), 'utf8').matchAll(CUSTOM_IMPORT)].map(
+      (m) => `  ${f} imports ${m[1]}`,
+    ),
+  );
 const upward = all
   .filter((f) => f.startsWith('packages/') && !f.startsWith('packages/cli/'))
   .flatMap((f) =>
@@ -59,6 +68,11 @@ const upward = all
 if (offenders.length > 0) {
   process.stderr.write(
     `Shutro may only be imported in ${ORM} (CLAUDE.md). Import from '@kosh/server/orm' instead:\n${offenders.map((f) => `  ${f}`).join('\n')}\n`,
+  );
+  process.exitCode = 1;
+} else if (intoCustom.length > 0) {
+  process.stderr.write(
+    `The framework (packages/) and the business apps (modules/) must not import custom modules (custom_modules/):\n${intoCustom.join('\n')}\n`,
   );
   process.exitCode = 1;
 } else if (upward.length > 0) {

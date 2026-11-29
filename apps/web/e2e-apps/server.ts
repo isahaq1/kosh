@@ -13,6 +13,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { accountAsset } from '@kosh/account_asset';
 import { accountBudget } from '@kosh/account_budget';
 import { accountPortal } from '@kosh/account_portal';
@@ -103,6 +104,7 @@ import {
   createAppHost,
   installBase,
   installDefaults,
+  loadCustomModules,
   prepareApps,
   recordInstalledApps,
   startAppHost,
@@ -208,7 +210,12 @@ const assistant = createAssistant({
 const mail = mailModule({ mailer: createMemoryMailer() });
 // Campaigns are sent with a mailer that keeps them too (RFC 0038).
 configureCampaigns({ mailer: createMemoryMailer(), baseUrl: 'http://127.0.0.1:3101' });
+// The company's own modules in custom_modules/ (docs/custom-modules.md), served and installed when there are any.
+const CUSTOM = await loadCustomModules<typeof base>(
+  fileURLToPath(new URL('../../../', import.meta.url)),
+);
 const CATALOGUE = [
+  ...CUSTOM,
   base,
   settings,
   realtime,
@@ -374,6 +381,7 @@ await applyApps(
         'l10n_in',
         'sale_portal',
         'account_portal',
+        ...CUSTOM.map((m) => m.name),
       ],
     },
     dir: migrations,

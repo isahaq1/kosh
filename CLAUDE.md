@@ -85,6 +85,8 @@ packages/
   settings/      # the Settings app: App manager (install / disable / enable apps)
 modules/         # the business apps, all Kosh code (never in Shutro): contacts, product, sales, purchase;
                  # accounting and projects next. Typed model views in src/.kosh/ (pnpm generate:models)
+custom_modules/  # a company's own modules (docs/custom-modules.md, example: visitor): outside the pnpm
+                 # workspace, linked by `pnpm custom:link`, picked up by the servers, held to the same standard
 apps/
   web/           # back-office SPA
   demo/          # demo ERP: base, contacts, product, purchase, inventory, sales
