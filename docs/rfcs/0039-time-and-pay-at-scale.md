@@ -100,6 +100,24 @@ holiday; shift swaps; compensatory leave; the final settlement of somebody who l
 - **Not covered**: links that are not a line's parent but are searched by all the same (an order's customer, a
   move's product); those stay each model's to declare, and want measuring on real volumes.
 
+### Implementation notes (2026-11-29): links searched without being a line's parent — measured
+
+- **How**: `KOSH_BENCH_SCANS=1` makes the payroll, attendance and accrual benchmarks print every table of
+  10 000 rows or more that PostgreSQL read whole after the seeding (`pg_stat_user_tables`), with the rows read
+  (`apps/demo/bench/scans.ts`). The attendance benchmark also times a person reading their own days — the
+  "employee.user = me" rule every HR model has — among everybody.
+- **At 30 000 people**: a payroll run (computed, proved, approved, booked, paid) reads no large table whole.
+  Attendance's day and week read `attendance_day` whole 15 times (620 000 rows, beside 25 000 index scans) —
+  sums over the period, cheaper whole. The accrual read its ledger whole 24 times (1.7 million rows of 330 000)
+  and the balances 8 times.
+- **Tried and taken back**: an index on the ledger's person, plan and date removed those reads, and made the
+  ten months 170 s → 212 s (every line written also writes the index) with the other runs unchanged; indexes on
+  an employee's user, manager and department left a person's own days at 27 ms against 29 ms — PostgreSQL finds
+  the person's days by the employee's id and checks the user on that row, never reading the employees whole.
+  Neither is kept: nothing measured needed them.
+- **So**: the links of the HR apps that are searched without being a parent need no index at this size. The
+  report stays in the benchmarks, so that a query that starts reading a large table whole shows up there.
+
 ### Implementation notes (2026-11-26): accuracy — the proof of a run
 
 Asked: "payroll should be calculate accuratly with a shortime".

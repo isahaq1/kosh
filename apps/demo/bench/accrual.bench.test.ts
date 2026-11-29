@@ -23,6 +23,7 @@ import { type Driver, orm, pg } from '@kosh/server/orm';
 import { settings } from '@kosh/settings';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { reportScans, resetScans } from './scans.js';
 
 const EMPLOYEES = Number(process.env['KOSH_BENCH_EMPLOYEES'] ?? 2_000);
 const PASSWORD = 'correct horse battery';
@@ -104,10 +105,12 @@ beforeAll(async () => {
     );
   }
   results['seeding: seconds'] = Math.round((performance.now() - seeded) / 1000);
+  await resetScans(driver);
 });
 
 afterAll(async () => {
   process.stdout.write(`\naccrual bench\n${JSON.stringify(results, null, 2)}\n`);
+  if (driver !== undefined) await reportScans(driver, 'accrual bench');
   await host?.close();
   await driver?.end();
   await container?.stop();

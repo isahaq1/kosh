@@ -27,6 +27,7 @@ import { type Driver, orm, pg } from '@kosh/server/orm';
 import { settings } from '@kosh/settings';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { reportScans, resetScans } from './scans.js';
 
 const EMPLOYEES = Number(process.env['KOSH_BENCH_EMPLOYEES'] ?? 2_000);
 const DAYS = Number(process.env['KOSH_BENCH_DAYS'] ?? 26);
@@ -285,6 +286,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   process.stdout.write(`\npayroll bench\n${JSON.stringify(results, null, 2)}\n`);
+  if (driver !== undefined) await reportScans(driver, 'payroll bench');
   await host?.close();
   await driver?.end();
   await container?.stop();
@@ -296,6 +298,7 @@ test(`a payroll run of ${FIRST} people, then of ${EMPLOYEES}: the time, and whet
   const small = await computeRun('October', '2026-10-01', '2026-10-31');
   await people(FIRST, EMPLOYEES);
   results['seeding: seconds'] = Math.round((performance.now() - seeded) / 1000);
+  await resetScans(driver);
   const large = await computeRun('November', '2026-11-01', '2026-11-30');
   results['per person, large against small'] = `${Math.round((large / small) * 100)} %`;
   // RFC 0039 §2: the time per person does not grow with the size of the run, and 30 000 people take under ten

@@ -23,6 +23,7 @@ import { type Driver, orm, pg } from '@kosh/server/orm';
 import { settings } from '@kosh/settings';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { reportScans, resetScans } from './scans.js';
 
 const EMPLOYEES = Number(process.env['KOSH_BENCH_EMPLOYEES'] ?? 2_000);
 const PASSWORD = 'correct horse battery';
@@ -136,10 +137,12 @@ beforeAll(async () => {
     });
   }
   results['seeding: seconds'] = Math.round((performance.now() - seeded) / 1000);
+  await resetScans(driver);
 });
 
 afterAll(async () => {
   process.stdout.write(`\nattendance bench\n${JSON.stringify(results, null, 2)}\n`);
+  if (driver !== undefined) await reportScans(driver, 'attendance bench');
   await host?.close();
   await driver?.end();
   await container?.stop();
@@ -184,4 +187,46 @@ test(`the days of ${EMPLOYEES} people: one day, then a week`, async () => {
   expect(week.written).toBe(EMPLOYEES * 5);
   // RFC 0039 §5b: a day for everybody in under a minute at the size asked for, in proportion.
   expect(one.ms).toBeLessThan((60_000 * EMPLOYEES) / 30_000 + 5_000);
+});
+
+test(`one person reads their own days among ${EMPLOYEES} people`, async () => {
+  // RFC 0039 §5b: a person's own records go through "employee.user = me" — a lookup among every employee.
+  const auth = host.server.auth;
+  if (auth === undefined) throw new Error('base is installed');
+  const user = await auth.createUser({
+    login: 'emp',
+    name: 'Employee One',
+    password: PASSWORD,
+    company,
+    companies: [company],
+    groups: ['attendance.user'],
+  });
+  await seed(async (model) => {
+    const [first] = (await model('hr.employee').search({ where: { name: 'Employee 1' }, limit: 1 }))
+      .ids;
+    await host.server.shutro.bootstrap({ reason: 'bench seed', company }, (env) =>
+      env
+        .model('hr.employee' as never)
+        .browse([first as never])
+        .write({ user: Number(user) } as never),
+    );
+  });
+  const login = await host.server.app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/login',
+    payload: { login: 'emp', password: PASSWORD },
+  });
+  const mine = (login.json() as { token: string }).token;
+  const read = () =>
+    host.server.app.inject({
+      method: 'GET',
+      url: '/api/v1/models/attendance.day?fields=date,status&limit=50',
+      headers: { authorization: `Bearer ${mine}` },
+    });
+  const first = await read();
+  expect(first.statusCode, first.body.slice(0, 300)).toBe(200);
+  expect((first.json() as { items: unknown[] }).items).toHaveLength(5);
+  const start = performance.now();
+  for (let i = 0; i < 20; i += 1) await read();
+  results['own days: ms per request'] = Math.round((performance.now() - start) / 20);
 });
