@@ -62,6 +62,7 @@ import { Flash, FormSkeleton } from '../motion.js';
 import { setPrefill } from '../prefill.js';
 import type { FormProps } from '../registry.js';
 import { useToast } from '../shell/toast.js';
+import { columnBasis } from './columns.js';
 import { StatsRow } from './StatsRow.js';
 import { StatusChip } from './StatusChip.js';
 import { PrefetchedNames, useRowNames } from './widgets.js';
@@ -239,15 +240,28 @@ function Lines({
   return (
     <PrefetchedNames.Provider value={names}>
       <div className="col-span-full overflow-x-auto">
-        <table className="w-full text-sm">
+        {/* The columns fill the width from a start by what they hold; it scrolls only when they cannot fit. */}
+        <table
+          className="w-full table-fixed text-sm"
+          style={{
+            minWidth:
+              columns.reduce((sum, c) => sum + columnBasis(c, columnFields[c.field]), 0) + 40,
+          }}
+        >
           <caption className="sr-only">{node.id}</caption>
+          <colgroup>
+            {columns.map((c, i) => (
+              <col key={c.id} style={{ width: columnBasis(c, columnFields[c.field], i === 0) }} />
+            ))}
+            <col style={{ width: 40 }} />
+          </colgroup>
           <thead>
             <tr className="border-b">
               {columns.map((c) => (
                 <th
                   key={c.id}
                   scope="col"
-                  className="px-2 py-1.5 text-start font-medium text-muted-foreground"
+                  className="truncate px-2 py-1.5 text-start font-medium text-muted-foreground"
                 >
                   {c.label ?? columnFields[c.field]?.label ?? c.field}
                 </th>

@@ -77,6 +77,12 @@ on. Both are checked when the server starts.
 
 ## Columns resized and pinned (RFC 0022 §3.5)
 
+**A list fits the screen.** Every column starts at a width by what it holds — a tick narrow, an amount or a date
+middling, a name or a description wide (`columnBasis` of `@kosh/ui`) — and the columns share the list's width in
+proportion, so nothing scrolls sideways at first; text that does not fit ends in an ellipsis. A column resized by
+hand keeps exactly the width it was given and the others give way; once the columns are wider than the screen,
+the list scrolls sideways (the page does not). The lines of a form start the same way.
+
 Drag the handle at a header's end to resize a column (double-click resets it; with the keyboard, the arrows change
 the width and Home resets it); the Columns menu pins columns at the start and resets the widths. Both are
 remembered per user and view, with the hidden columns and the density.

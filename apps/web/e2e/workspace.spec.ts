@@ -51,9 +51,11 @@ test('saved views as tabs, the floating selection bar, a record in a new tab, To
 
   // Ctrl+click: the record in a new tab, the list stays.
   const opened = context.waitForEvent('page');
+  // On its name: the middle of a row may be a link of its own (an email address, a phone number).
   await page
     .getByRole('row', { name: /Acme Trading/ })
     .first()
+    .getByRole('cell', { name: 'Acme Trading', exact: true })
     .click({ modifiers: ['Control'] });
   const tab = await opened;
   await expect(tab).toHaveURL(/\/contacts\/a\/contacts\.action_partners\/\d+$/);

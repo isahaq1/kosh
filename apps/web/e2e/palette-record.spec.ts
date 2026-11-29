@@ -33,7 +33,11 @@ test('on a phone the next step is in a bar at the bottom of the record', async (
   await page.setViewportSize({ width: 390, height: 800 });
   await signIn(page, 'dina');
   await page.goto(CONTACTS);
-  await page.getByRole('row', { name: /Acme Trading/ }).click();
+  // A tap on its name (the middle of a row wider than a phone may be a link of its own).
+  await page
+    .getByRole('row', { name: /Acme Trading/ })
+    .getByRole('cell', { name: 'Acme Trading', exact: true })
+    .click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Acme Trading');
   const bar = page.locator('[data-kosh-action-bar]');
   await expect(bar).toBeVisible();

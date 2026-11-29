@@ -157,6 +157,35 @@ test('list: a column resized with the keyboard and pinned, remembered per user (
   await expect(page.getByRole('columnheader', { name: 'Name' })).toHaveCSS('position', 'sticky');
 });
 
+test('list: the columns fit the screen at first; a column widened past it makes the list scroll', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  await page.goto(CONTACTS);
+  const name = page.getByRole('columnheader', { name: 'Name' });
+  await expect(name).toBeVisible();
+  const list = page.locator('table').first().locator('xpath=..');
+  const overflow = () => list.evaluate((element) => element.scrollWidth - element.clientWidth);
+  // Every column in the space there is: nothing to scroll sideways (once the rows are in).
+  await expect.poll(overflow).toBeLessThanOrEqual(1);
+  // A column resized keeps the width it is given — the others give way, none jumps.
+  const before = (await name.boundingBox())?.width ?? 0;
+  const handle = page.getByRole('separator', { name: 'Resize Name' });
+  await handle.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  await expect
+    .poll(async () => Math.round((await name.boundingBox())?.width ?? 0))
+    .toBeGreaterThanOrEqual(Math.round(before + 64) - 2);
+  expect((await name.boundingBox())?.width ?? 0).toBeLessThanOrEqual(before + 64 + 2);
+  expect(await overflow()).toBeLessThanOrEqual(1);
+  // Wider than the screen: the list scrolls sideways.
+  for (let i = 0; i < 60; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(overflow).toBeGreaterThan(0);
+  // Reset (Home): it fits again.
+  await page.keyboard.press('Home');
+  await expect.poll(overflow).toBeLessThanOrEqual(1);
+});
+
 test('list: Print as PDF downloads the list as shown (RFC 0022 §3.5)', async ({ page }) => {
   await signIn(page, 'dina');
   await page.goto(CONTACTS);

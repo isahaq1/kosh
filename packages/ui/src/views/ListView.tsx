@@ -29,6 +29,7 @@ import {
   type ReactElement,
   type KeyboardEvent as ReactKeyboardEvent,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -58,6 +59,7 @@ import { useLiveModel } from '../live.js';
 import { CountUp, Flash } from '../motion.js';
 import type { ViewProps } from '../registry.js';
 import { useToast } from '../shell/toast.js';
+import { columnBasis, MAX_COLUMN, MIN_COLUMN } from './columns.js';
 import {
   type CellRef,
   cellText,
@@ -126,8 +128,8 @@ async function each(
   return { done, failed, reason };
 }
 
-const MIN_WIDTH = 64;
-const MAX_WIDTH = 960;
+const MIN_WIDTH = MIN_COLUMN;
+const MAX_WIDTH = MAX_COLUMN;
 const DEFAULT_WIDTH = 160;
 const SELECT_WIDTH = 40;
 
@@ -438,19 +440,87 @@ function Rows({
 }): ReactElement {
   const { api, uid, companyId } = useKosh();
   const { widths, pinned, setWidth } = layout;
-  // A column's cells: its width, and when pinned, stuck to the start after the pinned ones before it.
+  // The widths the columns have on screen (they grow to fill the space): what pinned columns are stuck by.
+  const headRow = useRef<HTMLTableRowElement>(null);
+  const [measured, setMeasured] = useState<Readonly<Record<string, number>>>({});
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the header cells are observed again when the columns change
+  useLayoutEffect(() => {
+    const row = headRow.current;
+    if (row === null || pinned.length === 0 || typeof ResizeObserver === 'undefined') return;
+    const read = () => {
+      const next: Record<string, number> = {};
+      for (const th of Array.from(row.querySelectorAll<HTMLElement>('th[data-col]')))
+        next[th.dataset['col'] as string] = th.getBoundingClientRect().width;
+      setMeasured((prev) =>
+        Object.keys(next).every((k) => prev[k] === next[k]) &&
+        Object.keys(prev).length === Object.keys(next).length
+          ? prev
+          : next,
+      );
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    for (const th of Array.from(row.querySelectorAll('th'))) observer.observe(th);
+    return () => observer.disconnect();
+  }, [pinned, columns]);
+  // A pinned column's cells: stuck to the start after the pinned ones before it, by their widths on screen.
   const colStyle = (id: string): CSSProperties => {
-    const width = widths[id];
-    const style: CSSProperties =
-      width === undefined ? {} : { width, minWidth: width, maxWidth: width };
-    if (!pinned.includes(id)) return style;
-    let left = selection === undefined ? 0 : SELECT_WIDTH;
+    if (!pinned.includes(id)) return {};
+    let left = selection === undefined ? 0 : (measured['$select'] ?? SELECT_WIDTH);
     for (const c of columns) {
       if (c.id === id) break;
-      if (pinned.includes(c.id)) left += widths[c.id] ?? DEFAULT_WIDTH;
+      if (pinned.includes(c.id)) left += measured[c.id] ?? widths[c.id] ?? DEFAULT_WIDTH;
     }
-    return { ...style, position: 'sticky', left, zIndex: 1 };
+    return { position: 'sticky', left, zIndex: 1 };
   };
+  // Column widths: a resized column keeps the width it was given; the others share what is left of the list's
+  // width in proportion to a start by what they hold, never narrower than it. So the columns fit the screen
+  // without scrolling, and the list scrolls only once they are wider than it.
+  const [space, setSpace] = useState(0);
+  // The list's scrolling area, once it is on the page (a loading list has none yet).
+  const [area, setArea] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const element = area;
+    if (element === null || typeof ResizeObserver === 'undefined') return;
+    const read = () => setSpace(element.clientWidth);
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(element);
+    // The rows coming in bring a vertical scrollbar, which takes from the width without resizing the list: the
+    // table's height changing says so.
+    const table = element.querySelector('table');
+    if (table !== null) observer.observe(table);
+    return () => observer.disconnect();
+  }, [area]);
+  const bases = columns.map((c, i) => columnBasis(c, fields[c.field], i === 0));
+  const fixed =
+    columns.reduce((sum, c) => sum + (widths[c.id] ?? 0), 0) +
+    (selection === undefined ? 0 : SELECT_WIDTH);
+  // The columns not resized share what is left in proportion to their start — wider or narrower than it, so
+  // they fit — but none below the narrowest a column may be; those at it are set aside and the rest share again.
+  const flexibleWidths = new Map<number, number>();
+  if (space > 0) {
+    let pool = columns.flatMap((c, i) => (widths[c.id] === undefined ? [i] : []));
+    let left = space - fixed;
+    for (let round = 0; round <= columns.length && pool.length > 0; round++) {
+      const total = pool.reduce((sum, i) => sum + (bases[i] ?? DEFAULT_WIDTH), 0);
+      const scale = total > 0 ? left / total : 1;
+      const narrow = pool.filter((i) => (bases[i] ?? DEFAULT_WIDTH) * scale < MIN_COLUMN);
+      if (narrow.length === 0) {
+        for (const i of pool)
+          flexibleWidths.set(i, Math.floor((bases[i] ?? DEFAULT_WIDTH) * scale));
+        break;
+      }
+      for (const i of narrow) flexibleWidths.set(i, MIN_COLUMN);
+      left -= narrow.length * MIN_COLUMN;
+      pool = pool.filter((i) => !narrow.includes(i));
+    }
+  }
+  const columnWidths = columns.map(
+    (c, i) => widths[c.id] ?? flexibleWidths.get(i) ?? bases[i] ?? DEFAULT_WIDTH,
+  );
+  const tableWidth =
+    columnWidths.reduce((sum, w) => sum + w, 0) + (selection === undefined ? 0 : SELECT_WIDTH);
   const pinnedClass = (id: string): string | undefined =>
     pinned.includes(id) ? 'bg-surface shadow-[1px_0_0_0_var(--border)]' : undefined;
   // Row decorations (RFC 0022 §3.3): the first tone whose condition holds on the row, danger first.
@@ -859,18 +929,37 @@ function Rows({
   const cellPad = height <= 32 ? 'px-3 py-0.5' : 'px-3 py-1.5';
   return (
     <PrefetchedNames.Provider value={names}>
-      <div ref={scroller} className="max-h-[calc(100vh-16rem)] overflow-auto">
+      <div
+        ref={(element) => {
+          scroller.current = element;
+          setArea(element);
+        }}
+        // The vertical scrollbar's room is kept from the start: rows arriving never change the width.
+        className="max-h-[calc(100vh-16rem)] overflow-auto [scrollbar-gutter:stable]"
+      >
         <table
-          className="w-full border-collapse text-sm"
+          className="table-fixed border-collapse text-sm"
+          // Until the list's width is known, the whole width; then exactly its columns (wider: it scrolls).
+          style={
+            space === 0
+              ? { width: '100%', minWidth: tableWidth }
+              : { width: Math.max(tableWidth, space) }
+          }
           onKeyDown={onGridKey}
           onCopy={onCopy}
           onPaste={onPaste}
         >
+          <colgroup>
+            {selection === undefined ? null : <col style={{ width: SELECT_WIDTH }} />}
+            {columns.map((c, i) => (
+              <col key={c.id} style={{ width: columnWidths[i] }} />
+            ))}
+          </colgroup>
           <thead className="sticky top-0 z-10 bg-muted">
             {table.getHeaderGroups().map((group) => (
-              <tr key={group.id}>
+              <tr key={group.id} ref={headRow}>
                 {selection === undefined ? null : (
-                  <th scope="col" className="w-10 px-3 py-2">
+                  <th scope="col" data-col="$select" className="w-10 px-3 py-2">
                     <Checkbox
                       aria-label={t('views.selectAll')}
                       checked={
@@ -893,6 +982,7 @@ function Rows({
                     <th
                       key={header.id}
                       scope="col"
+                      data-col={node.id}
                       style={colStyle(node.id)}
                       aria-sort={
                         direction === 'asc'
@@ -909,10 +999,12 @@ function Rows({
                       <Explain model={model} target={{ field: node.field }} asChild>
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1"
+                          className="inline-flex min-w-0 max-w-full items-center gap-1"
                           onClick={() => toggleOrder(node.field)}
                         >
-                          <table.FlexRender header={header} />
+                          <span className="truncate">
+                            <table.FlexRender header={header} />
+                          </span>
                           {direction === 'asc' ? (
                             <ArrowUp className="size-3" aria-hidden />
                           ) : direction === 'desc' ? (
@@ -1006,6 +1098,8 @@ function Rows({
                         className={cn(
                           cellPad,
                           'outline-none',
+                          // What does not fit ends in an ellipsis; the column is widened to read it all.
+                          !isEditing && 'truncate',
                           pinnedClass(node.id),
                           isActive && 'outline-2 -outline-offset-2 outline-primary',
                           inSelection && 'bg-accent/40',
@@ -1639,7 +1733,8 @@ export function ListView(props: ViewProps): ReactElement {
   );
 
   return (
-    <div className="rounded-lg border bg-surface">
+    // min-w-0: a grid item, it stays as wide as the page and its table scrolls inside it.
+    <div className="min-w-0 rounded-lg border bg-surface">
       {props.groupBy.length > 0 ? (
         <Groups props={props} columns={columns} fields={fields} height={height} layout={layout} />
       ) : (
