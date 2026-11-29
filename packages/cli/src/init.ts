@@ -765,6 +765,8 @@ async function modulesFor(apps: readonly AppName[]): Promise<KoshModule[]> {
       modules.push((await import('@kosh/rental_account')).rentalAccount);
     if (app === 'field_service_account')
       modules.push((await import('@kosh/field_service_account')).fieldServiceAccount);
+    if (app === 'field_service_stock')
+      modules.push((await import('@kosh/field_service_stock')).fieldServiceStock);
     if (app === 'website_sale_stock')
       modules.push((await import('@kosh/website_sale_stock')).websiteSaleStock);
     if (app === 'pos_stock') modules.push((await import('@kosh/pos_stock')).posStock);

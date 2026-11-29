@@ -26,8 +26,18 @@ async function signIn(page: Page, login: string): Promise<void> {
 const flatten = (nodes: readonly MenuNode[]): MenuNode[] =>
   nodes.flatMap((n) => [n, ...flatten(n.children)]);
 
-test('every menu of every app opens without an error screen', async ({ page }) => {
-  test.setTimeout(900_000);
+/** The apps are dealt into parts, each a test with its own time: one sweep of every app outgrew fifteen minutes. */
+const PARTS = 4;
+
+for (let part = 0; part < PARTS; part += 1)
+  test(`every menu of every app opens without an error screen (part ${part + 1} of ${PARTS})`, async ({
+    page,
+  }) => {
+    await sweep(page, part);
+  });
+
+async function sweep(page: Page, part: number): Promise<void> {
+  test.setTimeout(600_000);
   await signIn(page, 'dina');
   const crashes: string[] = [];
   let where = '';
@@ -41,7 +51,7 @@ test('every menu of every app opens without an error screen', async ({ page }) =
   ).apps;
   expect(apps.length).toBeGreaterThan(10);
   let opened = 0;
-  for (const app of apps) {
+  for (const app of apps.filter((_, i) => i % PARTS === part)) {
     const menus = (
       (await (await page.request.get(`/api/v1/menus?app=${app.code}`)).json()) as {
         menus: MenuNode[];
@@ -63,6 +73,6 @@ test('every menu of every app opens without an error screen', async ({ page }) =
       opened += 1;
     }
   }
-  expect(opened).toBeGreaterThan(100);
+  expect(opened).toBeGreaterThan(25);
   expect(crashes, crashes.join('\n')).toEqual([]);
-});
+}

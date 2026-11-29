@@ -222,6 +222,7 @@ export const FieldVisit = defineModel('field.visit', {
                 .write({ startedAt: new Date() } as never);
               await su.flush();
             });
+            await env.model('field.visit').browse(visits.ids).started();
           }),
         }),
         finish: emitting('field.visit.done', {
@@ -230,6 +231,13 @@ export const FieldVisit = defineModel('field.visit', {
           guard: unfinished,
           message:
             'Not finished: tick every item of the checklist, write what was done, and have the customer sign.',
+          // What other apps need done first (field_service_stock: the parts taken out); refusing refuses the finish.
+          before: records('field.visit', async (visits): Promise<void> => {
+            await (visits.env as unknown as Env)
+              .model('field.visit')
+              .browse(visits.ids)
+              .finishing();
+          }),
           after: records('field.visit', async (visits): Promise<void> => {
             const env = visits.env as unknown as Env;
             await env.asSuperuser({ reason: 'visit done' }, async (su) => {
@@ -242,12 +250,27 @@ export const FieldVisit = defineModel('field.visit', {
             await env.model('field.visit').browse(visits.ids).completed();
           }),
         }),
-        cancel: { from: ['planned', 'started'], to: 'cancel' },
+        cancel: {
+          from: ['planned', 'started'],
+          to: 'cancel',
+          after: records('field.visit', async (visits): Promise<void> => {
+            await (visits.env as unknown as Env)
+              .model('field.visit')
+              .browse(visits.ids)
+              .cancelled();
+          }),
+        },
         replan: { from: ['cancel'], to: 'planned' },
       },
     }),
   },
   methods: {
+    /** Runs once these visits have started. Nothing here; `field_service_stock` reserves their parts. */
+    started: method('field.visit', async (): Promise<void> => undefined),
+    /** Runs before these visits are done. Nothing here; `field_service_stock` takes their parts out or refuses. */
+    finishing: method('field.visit', async (): Promise<void> => undefined),
+    /** Runs once these visits are cancelled. Nothing here; `field_service_stock` releases their parts. */
+    cancelled: method('field.visit', async (): Promise<void> => undefined),
     /** Runs once these visits are done. Nothing here; `field_service_account` drafts the invoice. */
     completed: method('field.visit', async (): Promise<void> => undefined),
   },

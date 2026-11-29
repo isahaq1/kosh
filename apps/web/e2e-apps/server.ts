@@ -33,6 +33,7 @@ import { expense } from '@kosh/expense';
 import { expenseAccount } from '@kosh/expense_account';
 import { fieldService } from '@kosh/field_service';
 import { fieldServiceAccount } from '@kosh/field_service_account';
+import { fieldServiceStock } from '@kosh/field_service_stock';
 import { fleet } from '@kosh/fleet';
 import { fleetAccount } from '@kosh/fleet_account';
 import { helpdesk } from '@kosh/helpdesk';
@@ -166,6 +167,17 @@ const assistant = createAssistant({
       )
         ? { answer: 'Yes — within two working days.', handover: false }
         : { answer: 'I do not have that. A person of the team will answer here.', handover: true };
+    // Ask Knowledge (RFC 0038): answered from the first article it was given, which it names.
+    if ('schema' in request && request.system.includes("company's knowledge base")) {
+      const first = /## \[(\d+)\]/.exec(request.system)?.[1];
+      return first === undefined
+        ? { answer: 'The articles do not say.', found: false, sources: [] }
+        : {
+            answer: 'Fill in the form and your manager approves it.',
+            found: true,
+            sources: [Number(first)],
+          };
+    }
     if (!('schema' in request) || !request.system.includes('propose the values'))
       return { clauses: [], combine: 'and', unsupported: '' };
     const text = request.user.split(NL);
@@ -267,6 +279,7 @@ const CATALOGUE = [
   repairAccount,
   rentalAccount,
   fieldServiceAccount,
+  fieldServiceStock,
   websiteSale,
   websiteSaleStock,
   websiteSaleLoyalty,

@@ -17,6 +17,7 @@ import { expense } from '@kosh/expense';
 import { expenseAccount } from '@kosh/expense_account';
 import { fieldService } from '@kosh/field_service';
 import { fieldServiceAccount } from '@kosh/field_service_account';
+import { fieldServiceStock } from '@kosh/field_service_stock';
 import { fleet } from '@kosh/fleet';
 import { fleetAccount } from '@kosh/fleet_account';
 import { helpdesk } from '@kosh/helpdesk';
@@ -230,6 +231,7 @@ export function demoCatalogue(): KoshModule[] {
     repairAccount,
     rentalAccount,
     fieldServiceAccount,
+    fieldServiceStock,
     websiteSale,
     websiteSaleStock,
     websiteSaleLoyalty,

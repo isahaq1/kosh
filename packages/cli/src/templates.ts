@@ -84,6 +84,7 @@ export type AppName =
   | 'repair_account'
   | 'rental_account'
   | 'field_service_account'
+  | 'field_service_stock'
   | 'website_sale_stock'
   | 'pos_stock'
   | 'expense_account'
@@ -363,6 +364,7 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
       'Knowledge: articles in a tree, for everyone, their members or their owner; linked from records',
     icon: '📚',
     server: 'knowledge',
+    web: 'registerKnowledgeWeb',
   },
   sign: {
     label:
@@ -586,6 +588,12 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'fieldServiceAccount',
     bridge: ['field_service', 'accounting'],
+  },
+  field_service_stock: {
+    label: 'Bridge: the parts of a field visit taken from stock (Field service ↔ Stockroom)',
+    icon: '🔗',
+    server: 'fieldServiceStock',
+    bridge: ['field_service', 'stock'],
   },
   website_sale_stock: {
     label: 'Bridge: stock shown on the shop, carts kept within it (Shop ↔ Stockroom)',
