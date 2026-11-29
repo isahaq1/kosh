@@ -149,6 +149,38 @@ export function sanitizeForDisplay(value: string): string {
   return out.innerHTML;
 }
 
+/**
+ * Links to records in **sanitized** rich text as anchors to `/open/<model>/<id>` — the page that opens the record
+ * where the reader's apps open it, or says they cannot. Only for showing: the editor keeps the spans.
+ */
+export function withRecordLinks(sanitized: string): string {
+  if (!sanitized.includes('data-type="record"') || typeof DOMParser === 'undefined')
+    return sanitized;
+  const doc = new DOMParser().parseFromString(
+    `<!doctype html><body>${sanitized}</body>`,
+    'text/html',
+  );
+  for (const span of Array.from(doc.body.querySelectorAll('span[data-type="record"]'))) {
+    const model = span.getAttribute('data-model');
+    const id = span.getAttribute('data-id');
+    if (
+      model === null ||
+      id === null ||
+      !attributeOk('data-model', model) ||
+      !/^\d{1,15}$/.test(id)
+    )
+      continue;
+    const a = doc.createElement('a');
+    a.setAttribute('href', `/open/${model}/${id}`);
+    a.setAttribute('data-type', 'record');
+    a.setAttribute('data-model', model);
+    a.setAttribute('data-id', id);
+    a.textContent = span.textContent;
+    span.replaceWith(a);
+  }
+  return doc.body.innerHTML;
+}
+
 /** Whether rich text says nothing (an editor's empty paragraph). */
 export const isEmptyRichText = (value: string): boolean =>
   value.replace(/<(?!img\b|hr\b)[^>]*>/gi, '').replace(/&nbsp;|\s/g, '') === '';

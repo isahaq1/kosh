@@ -19,6 +19,7 @@ import {
   AtSign,
   Bold,
   Code,
+  FileSymlink,
   Heading2,
   Heading3,
   Image as ImageIcon,
@@ -40,6 +41,14 @@ import { Button, Input } from '../components/primitives.js';
 import { cn } from '../lib/cn.js';
 import { isEmptyRichText, sanitizeForDisplay } from './sanitize.js';
 
+/** A record the *Link a record* search found. */
+export interface FoundRecordLink {
+  readonly model: string;
+  readonly modelLabel: string;
+  readonly id: number;
+  readonly displayName: string;
+}
+
 export interface RichTextEditorProps {
   readonly id: string;
   readonly value: string | null;
@@ -58,6 +67,10 @@ export interface RichTextEditorProps {
    */
   readonly images?: {
     upload(file: File): Promise<{ readonly src: string; readonly alt: string }>;
+  };
+  /** Records to link: the toolbar gets a *Link a record* button that searches them across the apps. */
+  readonly records?: {
+    search(query: string): Promise<readonly FoundRecordLink[]>;
   };
   /** Ctrl+Enter (a composer sends). */
   readonly onSubmit?: () => void;
@@ -105,6 +118,50 @@ const Mention = Node.create({
   },
 });
 
+/**
+ * A link to a record: one unit in the text showing the record's name, written as the span the server's allow-list
+ * knows (`data-type="record"`, its model and id). The server writes the name again from what the writer may read.
+ */
+const RecordLink = Node.create({
+  name: 'recordLink',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: false,
+  addAttributes() {
+    return {
+      model: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-model'),
+        renderHTML: (attributes) => ({ 'data-model': String(attributes['model'] ?? '') }),
+      },
+      id: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-id'),
+        renderHTML: (attributes) => ({ 'data-id': String(attributes['id'] ?? '') }),
+      },
+      label: {
+        default: '',
+        parseHTML: (element) => element.getAttribute('data-label') ?? element.textContent ?? '',
+        renderHTML: (attributes) => ({ 'data-label': String(attributes['label'] ?? '') }),
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'span[data-type="record"]' }, { tag: 'a[data-type="record"]' }];
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    return [
+      'span',
+      mergeAttributes({ 'data-type': 'record' }, HTMLAttributes),
+      String(node.attrs['label'] ?? ''),
+    ];
+  },
+  renderText({ node }) {
+    return String(node.attrs['label'] ?? '');
+  },
+});
+
 function Tool({
   icon: Icon,
   label,
@@ -139,6 +196,92 @@ function Tool({
   );
 }
 
+/** The search of *Link a record*: what is typed finds records across the apps; one chosen goes into the text. */
+function RecordSearch({
+  editor,
+  records,
+  onClose,
+}: {
+  readonly editor: Editor;
+  readonly records: NonNullable<RichTextEditorProps['records']>;
+  readonly onClose: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const id = useId();
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<readonly FoundRecordLink[]>([]);
+  const latest = useRef(0);
+  useEffect(() => {
+    const text = query.trim();
+    const turn = ++latest.current;
+    if (text === '') {
+      setFound([]);
+      return;
+    }
+    void records
+      .search(text)
+      .then((results) => {
+        if (turn === latest.current) setFound(results.slice(0, 8));
+      })
+      .catch(() => {
+        if (turn === latest.current) setFound([]);
+      });
+  }, [query, records]);
+  const link = (record: FoundRecordLink) => {
+    editor
+      .chain()
+      .focus()
+      .insertContent([
+        {
+          type: 'recordLink',
+          attrs: { model: record.model, id: record.id, label: record.displayName },
+        },
+        { type: 'text', text: ' ' },
+      ])
+      .run();
+    onClose();
+  };
+  return (
+    <div className="grid gap-1 border-t p-2">
+      <label htmlFor={`${id}-record`} className="text-sm">
+        {t('richtext.recordWhich')}
+      </label>
+      <Input
+        id={`${id}-record`}
+        autoFocus
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            onClose();
+            editor.commands.focus();
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            const first = found[0];
+            if (first !== undefined) link(first);
+          }
+        }}
+      />
+      <ul aria-label={t('richtext.recordWhich')} className="grid gap-0.5">
+        {found.map((record) => (
+          <li key={`${record.model}#${record.id}`}>
+            <button
+              type="button"
+              className="flex w-full items-baseline justify-between gap-2 rounded px-2 py-1 text-start text-sm hover:bg-muted focus-visible:outline-2"
+              onClick={() => link(record)}
+            >
+              <span>{record.displayName}</span>
+              <span className="text-xs text-muted-foreground">{record.modelLabel}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** The image files among what was pasted or dropped. */
 const imageFiles = (files: FileList | null | undefined): File[] =>
   [...(files ?? [])].filter((file) => file.type.startsWith('image/'));
@@ -168,12 +311,14 @@ async function insertImages(
 function Toolbar({
   editor,
   mentions,
+  records,
   images,
   uploading,
   onUploading,
 }: {
   readonly editor: Editor;
   readonly mentions?: RichTextEditorProps['mentions'];
+  readonly records?: RichTextEditorProps['records'];
   readonly images?: RichTextEditorProps['images'];
   readonly uploading: { readonly busy: boolean; readonly error: string | null };
   readonly onUploading: (state: { busy: boolean; error: string | null }) => void;
@@ -181,6 +326,7 @@ function Toolbar({
   const { t } = useTranslation();
   const id = useId();
   const picker = useRef<HTMLInputElement>(null);
+  const [seeking, setSeeking] = useState(false);
   const [linking, setLinking] = useState<string | null>(null);
   // Mentioning: what is typed in the search, and the people it found.
   const [asking, setAsking] = useState<string | null>(null);
@@ -346,6 +492,14 @@ function Toolbar({
             />
           </>
         )}
+        {records === undefined ? null : (
+          <Tool
+            icon={FileSymlink}
+            label={t('richtext.record')}
+            active={seeking}
+            onClick={() => setSeeking(!seeking)}
+          />
+        )}
         {mentions === undefined ? null : (
           <Tool
             icon={AtSign}
@@ -374,6 +528,9 @@ function Toolbar({
         <p role="alert" className="border-t px-2 py-1 text-sm text-danger">
           {uploading.error}
         </p>
+      )}
+      {!seeking || records === undefined ? null : (
+        <RecordSearch editor={editor} records={records} onClose={() => setSeeking(false)} />
       )}
       {asking === null ? null : (
         <div className="grid gap-1 border-t p-2">
@@ -462,6 +619,7 @@ const EXTENSIONS = [
   Image.configure({ inline: false, allowBase64: false }),
   // Always understood, so a mention already in the text stays one; the button to add one needs `mentions`.
   Mention,
+  RecordLink,
 ];
 
 export default function RichTextEditor({
@@ -471,6 +629,7 @@ export default function RichTextEditor({
   invalid,
   label,
   mentions,
+  records,
   images,
   onSubmit,
   compact,
@@ -575,6 +734,7 @@ export default function RichTextEditor({
           uploading={uploading}
           onUploading={setUploading}
           {...(mentions === undefined ? {} : { mentions })}
+          {...(records === undefined ? {} : { records })}
           {...(images === undefined ? {} : { images })}
         />
       )}

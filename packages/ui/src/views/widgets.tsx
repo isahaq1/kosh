@@ -99,6 +99,8 @@ function RichTextWidget({
           },
     [api, model, recordId, field.label, t],
   );
+  // Links to records: the palette's search, across the apps the user can open records in.
+  const records = useMemo(() => ({ search: (query: string) => api.find(query, 8) }), [api]);
   const html = typeof value === 'string' ? value : null;
   if (onChange === undefined || readonly) return <RichTextView value={html} />;
   return (
@@ -107,6 +109,7 @@ function RichTextWidget({
       value={html}
       onChange={onChange}
       label={field.label}
+      records={records}
       {...(invalid === undefined ? {} : { invalid })}
       {...(images === undefined ? {} : { images })}
     />

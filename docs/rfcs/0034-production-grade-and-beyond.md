@@ -772,6 +772,31 @@ PostgreSQL, an E2E for the flow, permission tests, English and Bangla, light and
   end, as the value sent does. **Still open**: that one in six — a key within milliseconds of a toolbar click,
   which a person is not fast enough to do; its cause is not found. The test presses Enter again only while no new
   line is there, and says so.
+- **Step 7, part 3 (2026-11-29). Rich text printed, images, links to records** — the leftovers of parts 1–2.
+  **Printed with its formatting**: an `html` field in a document's `field` block, or in a `text` block that is
+  just one `{{field}}` (how every shipped template writes a description, so none had to change), prints its
+  headings, lists, quotes, code and tables, rebuilt from the allow-list once more; elsewhere in text and in table
+  cells it stays its words. Images that are attachments are embedded as `data:` addresses, read as the reader
+  (`imagesForPrint` of `@kosh/storage`: missing, not readable, not PNG / JPEG / GIF / WebP, or past 20 MB in all
+  → left out); any other image prints as its description. **The printing browser no longer reaches the network**
+  (every request aborted), so no address in a record can make the server fetch it.
+  **Images uploaded into text**: *Image* on the toolbar, or an image file pasted or dropped, shrunk to 1600 px
+  WebP in the browser and kept as an attachment of the record — whoever may read the record sees it; a new record
+  says to save it first. **Tightened on the way**: an image's address in rich text may only be an attachment's
+  download address (or `https`); before, any `/api/` address passed, and an image is fetched with the reader's
+  cookies — a request made in their name. **Links to records**: *Link a record* searches like the palette
+  (`/api/v1/find`, the models the person opens from their menus) and puts the record in as one unit; on create,
+  update, duplicate and import the server writes each link's text again from the record's name read as the writer
+  (`writeRecordLinks`), and a link to a model that is not served, a record that does not exist or one they may not
+  read becomes its words — a label is never trusted, as with mentions. Shown, a link is an anchor to
+  `/open/<model>/<id>`, which opens the record where the reader's apps open it (a plain click stays in the app).
+  Fixed on the way: the image widget sent a new record's upload with the form's temporary id.
+  Tests: the sanitizer (attachment addresses only), record links found and rewritten, the API round trip on a
+  ticket (a forged label, a ghost, an unknown model), a document printed with formatting, an embedded image and
+  an image of an order the reader cannot read left out; E2E: an image refused before saving, uploaded, kept and
+  drawn after a reload; a ticket linked from another's description. **Left**: record links and images in the
+  chatter's composer (attach files as before), mentions in `html` fields rewritten like the chatter's, clean-up of
+  Word and Google Docs paste beyond the allow-list.
 
 - **Step 12 part 4 — loyalty in the Shop (2026-11-20).** The Shop gains one hook: `shopPriced()`, a method of
   `sale.order` called at the end of every pricing of a cart (it does nothing by itself), and exports

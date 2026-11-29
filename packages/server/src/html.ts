@@ -248,6 +248,46 @@ export function sanitizeHtml(input: string): string {
   return out.join('');
 }
 
+/** A link to a record as {@link sanitizeHtml} writes it (attributes in the allow-list's order), with its text. */
+const RECORD_LINK =
+  /<span data-type="record"(?: data-model="([^"]*)")?(?: data-id="([^"]*)")?(?: data-label="[^"]*")?>([\s\S]*?)<\/span>/g;
+
+/** The records linked from **sanitized** rich text, by model. */
+export function recordLinksIn(sanitized: string): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  for (const m of sanitized.matchAll(RECORD_LINK)) {
+    const model = m[1];
+    const id = Number(m[2]);
+    if (model === undefined || !Number.isSafeInteger(id) || id <= 0) continue;
+    const ids = out.get(model) ?? [];
+    if (!ids.includes(id)) ids.push(id);
+    out.set(model, ids);
+  }
+  return out;
+}
+
+/**
+ * Links to records in **sanitized** rich text written again from what the writer may read (RFC 0034 step 7): each
+ * one's text is the record's current name, never the label that was sent; a link to a record that does not exist
+ * or that they may not read becomes its plain text.
+ */
+export function writeRecordLinks(
+  sanitized: string,
+  names: (model: string, id: number) => string | undefined,
+): string {
+  return sanitized.replace(
+    RECORD_LINK,
+    (_whole, model: string | undefined, rawId: string | undefined, inner: string) => {
+      const id = Number(rawId);
+      const name =
+        model === undefined || !Number.isSafeInteger(id) || id <= 0 ? undefined : names(model, id);
+      if (name === undefined) return inner.replace(/<[^>]+>/g, '');
+      const label = escapeAttribute(name);
+      return `<span data-type="record" data-model="${model}" data-id="${id}" data-label="${label}">${escapeText(name)}</span>`;
+    },
+  );
+}
+
 /** Rich text as plain text: a line per block, lists and cells kept apart — for a list cell, an email, a search. */
 export function htmlToText(html: string): string {
   const clean = sanitizeHtml(html);

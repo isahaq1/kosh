@@ -152,6 +152,61 @@ test('an image put into a description is kept with the ticket and shown from it 
     .toBeGreaterThan(0);
 });
 
+test('a link to another record in a description: found by its name, kept with the record’s real name (RFC 0034)', async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  await signIn(page, 'dina');
+  // The record to link to.
+  await page.goto('/helpdesk/a/helpdesk.action_tickets/new');
+  await page.getByRole('textbox', { name: 'Subject' }).fill(`Linked target ${stamp}`);
+  await page.getByRole('textbox', { name: 'Customer email' }).fill('target@example.test');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/helpdesk\.action_tickets\/\d+$/);
+  const target = /\/(\d+)$/.exec(page.url())?.[1];
+  // Records are found by their name: a ticket's reference.
+  const reference = await page.evaluate(async (ticket) => {
+    const response = await fetch(`/api/v1/models/helpdesk.ticket/${ticket}?fields=displayName`, {
+      credentials: 'include',
+    });
+    return ((await response.json()) as { displayName: string }).displayName;
+  }, target);
+
+  await page.goto('/helpdesk/a/helpdesk.action_tickets/new');
+  await page.getByRole('textbox', { name: 'Subject' }).fill(`Linking ${stamp}`);
+  await page.getByRole('textbox', { name: 'Customer email' }).fill('target@example.test');
+  const editor = page.getByRole('textbox', { name: 'Description' });
+  await editor.click();
+  await page.keyboard.type('Same cause as ');
+  await page
+    .getByRole('toolbar', { name: 'Formatting' })
+    .getByRole('button', { name: 'Link a record' })
+    .click();
+  await page.getByRole('textbox', { name: 'Which record? Type its name' }).fill(reference);
+  await page
+    .getByRole('list', { name: 'Which record? Type its name' })
+    .getByRole('button', { name: reference })
+    .click();
+  await expect(editor.locator('span[data-type="record"]')).toHaveText(reference);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/helpdesk\.action_tickets\/\d+$/);
+  const id = /\/(\d+)$/.exec(page.url())?.[1];
+  const stored = await page.evaluate(async (ticket) => {
+    const response = await fetch(`/api/v1/models/helpdesk.ticket/${ticket}?fields=description`, {
+      credentials: 'include',
+    });
+    return ((await response.json()) as { description: string }).description;
+  }, id);
+  expect(stored).toContain(
+    `<span data-type="record" data-model="helpdesk.ticket" data-id="${target}" data-label="${reference}">${reference}</span>`,
+  );
+  // Kept as one unit in the editor after a reload.
+  await page.reload();
+  await expect(
+    page.getByRole('textbox', { name: 'Description' }).locator('span[data-type="record"]'),
+  ).toHaveText(reference);
+});
+
 test('a note in the chatter with formatting and a mention; edited by its author (RFC 0034)', async ({
   page,
 }) => {

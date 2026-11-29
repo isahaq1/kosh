@@ -316,6 +316,31 @@ test('a ticket’s description is rich text: what is saved through the API is re
   expect(row?.description).toBe('Call back at 5 &lt; 6');
 });
 
+test('links to records in a description show the record’s real name; a link to nothing readable is words (RFC 0034)', async () => {
+  const other = await call('POST', T, 'mona', {
+    subject: 'Printer jams',
+    team,
+    email: 'linked@customer.example',
+  });
+  expect(other.status, JSON.stringify(other.json)).toBe(201);
+  const link = (model: string, id: number, label: string) =>
+    `<span data-type="record" data-model="${model}" data-id="${id}" data-label="${label}">${label}</span>`;
+  const made = await call('POST', T, 'mona', {
+    subject: 'Linked',
+    team,
+    email: 'linked@customer.example',
+    description: `<p>Same as ${link('helpdesk.ticket', other.json.id, 'Refund approved')}, not ${link('helpdesk.ticket', 999_999, 'Ghost')} or ${link('no.such.model', 1, 'Nowhere')}.</p>`,
+  });
+  expect(made.status, JSON.stringify(made.json)).toBe(201);
+  const stored = (await read(made.json.id, 'description')).description as string;
+  const name = (await read(other.json.id, 'displayName')).displayName as string;
+  // The label sent is never trusted: the record's name, read as the writer.
+  expect(stored).toBe(
+    `<p>Same as <span data-type="record" data-model="helpdesk.ticket" data-id="${other.json.id}" data-label="${name}">${name}</span>, not Ghost or Nowhere.</p>`,
+  );
+  expect(stored).not.toContain('Refund approved');
+});
+
 test('a team on a working calendar: its holidays are not counted towards the SLA', async () => {
   // A calendar open around the clock, closed from yesterday to three days from now (a long holiday).
   const day = (offset: number) =>

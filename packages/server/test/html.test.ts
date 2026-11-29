@@ -4,7 +4,14 @@
  * becomes text; the result is stable when sanitized again.
  */
 import { expect, test } from 'vitest';
-import { decodeEntities, HTML_LIMIT, htmlToText, sanitizeHtml } from '../src/html.js';
+import {
+  decodeEntities,
+  HTML_LIMIT,
+  htmlToText,
+  recordLinksIn,
+  sanitizeHtml,
+  writeRecordLinks,
+} from '../src/html.js';
 
 test('what a note needs comes through', () => {
   const note =
@@ -224,4 +231,27 @@ test('rich text as plain text; character references', () => {
   expect(
     decodeEntities('&lt;a&gt; &amp; &quot;b&quot; &#65;&#x42; &nbsp;&unknown; &#0; &#x110000;'),
   ).toBe('<a> & "b" AB  &unknown;  ');
+});
+
+test('links to records: found once per model, written again from the name the reader may see', () => {
+  const sent = sanitizeHtml(
+    '<p>See <span data-type="record" data-model="sale.order" data-id="7" data-label="Paid in full">Paid in full</span>, ' +
+      '<span data-type="record" data-model="sale.order" data-id="7">again</span>, ' +
+      '<span data-type="record" data-model="account.move" data-id="3" data-label="x">INV/3</span> and ' +
+      '<span data-type="record" data-model="sale.order" data-id="99">a ghost</span>.</p>',
+  );
+  expect([...recordLinksIn(sent)]).toEqual([
+    ['sale.order', [7, 99]],
+    ['account.move', [3]],
+  ]);
+  const names: Record<string, string> = { 'sale.order#7': 'SO <7>' };
+  expect(writeRecordLinks(sent, (model, id) => names[`${model}#${id}`])).toBe(
+    '<p>See <span data-type="record" data-model="sale.order" data-id="7" data-label="SO &lt;7&gt;">SO &lt;7&gt;</span>, ' +
+      '<span data-type="record" data-model="sale.order" data-id="7" data-label="SO &lt;7&gt;">SO &lt;7&gt;</span>, ' +
+      'INV/3 and a ghost.</p>',
+  );
+  // A link without its record is only its words.
+  expect(
+    writeRecordLinks(sanitizeHtml('<span data-type="record">just words</span>'), () => 'never'),
+  ).toBe('just words');
 });

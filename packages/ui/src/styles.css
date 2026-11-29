@@ -279,6 +279,18 @@
 .kosh-richtext .selectedCell {
   background: color-mix(in oklab, var(--color-primary) 15%, transparent);
 }
+/* A link to a record: a chip that opens it (an anchor where the reader's apps open it, else words). */
+.kosh-richtext [data-type="record"] {
+  border-radius: 0.25rem;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 35%, transparent);
+  padding-inline: 0.25rem;
+  color: var(--color-primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.kosh-richtext a[data-type="record"]:hover {
+  background: color-mix(in oklab, var(--color-primary) 10%, transparent);
+}
 .kosh-richtext [data-type="mention"] {
   border-radius: 0.25rem;
   background: color-mix(in oklab, var(--color-primary) 12%, transparent);

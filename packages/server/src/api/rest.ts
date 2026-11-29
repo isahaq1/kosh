@@ -20,7 +20,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { audit } from '../audit.js';
 import { HttpProblem } from '../errors.js';
-import { sanitizeHtml } from '../html.js';
+import { recordLinksIn, sanitizeHtml, writeRecordLinks } from '../html.js';
 import type { Driver, Env } from '../orm.js';
 import { announceChange } from './changes.js';
 import { duplicateValues } from './duplicate.js';
@@ -223,6 +223,106 @@ async function send(reply: FastifyReply, outcome: Outcome): Promise<void> {
 }
 
 /**
+ * Links to records in the rich text of `values` (already rebuilt by {@link coerceValues}) written again as `env`'s
+ * user: each one's text is the record's current name, and a link to a record of a model that is not served, that
+ * does not exist or that they may not read becomes its plain text. Through the lines of one2many and many2many
+ * commands, as {@link coerceValues}.
+ */
+async function linkRecords(
+  env: Env,
+  models: ReadonlyMap<string, ApiModel>,
+  model: ApiModel,
+  values: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  // Every link first, so each model is read once.
+  const wanted = new Map<string, Set<number>>();
+  const visit = (m: ApiModel, row: Record<string, unknown>, depth: number): void => {
+    for (const [key, value] of Object.entries(row)) {
+      const field = m.byKey.get(key);
+      if (field === undefined) continue;
+      if (
+        field.kind === 'html' &&
+        typeof value === 'string' &&
+        value.includes('data-type="record"')
+      )
+        for (const [target, ids] of recordLinksIn(value)) {
+          const set = wanted.get(target) ?? new Set<number>();
+          for (const id of ids) set.add(id);
+          wanted.set(target, set);
+        }
+      else if (field.target !== null && depth < 4 && typeof value === 'object' && value !== null) {
+        const target = models.get(field.target);
+        const commands = value as { create?: unknown; update?: unknown };
+        if (target === undefined) continue;
+        for (const r of Array.isArray(commands.create) ? commands.create : [])
+          if (typeof r === 'object' && r !== null)
+            visit(target, r as Record<string, unknown>, depth + 1);
+        for (const u of Array.isArray(commands.update) ? commands.update : []) {
+          const v = (u as { values?: unknown } | null)?.values;
+          if (typeof v === 'object' && v !== null)
+            visit(target, v as Record<string, unknown>, depth + 1);
+        }
+      }
+    }
+  };
+  visit(model, values, 0);
+  if (wanted.size === 0) return values;
+  const names = new Map<string, string>();
+  for (const [target, ids] of wanted) {
+    if (!models.has(target)) continue;
+    try {
+      const found = await ref(env, target).search({ where: { id: { in: [...ids] } } });
+      if (found.length === 0) continue;
+      for (const row of (await found.load(['displayName'])).read(['id', 'displayName']))
+        names.set(`${target}#${String(row['id'])}`, String(row['displayName'] ?? ''));
+    } catch {
+      // Not readable by this user: their links stay words.
+    }
+  }
+  const write = (
+    m: ApiModel,
+    row: Record<string, unknown>,
+    depth: number,
+  ): Record<string, unknown> => {
+    const out: Record<string, unknown> = { ...row };
+    for (const [key, value] of Object.entries(row)) {
+      const field = m.byKey.get(key);
+      if (field === undefined) continue;
+      if (field.kind === 'html' && typeof value === 'string')
+        out[key] = writeRecordLinks(value, (target, id) => names.get(`${target}#${id}`));
+      else if (
+        field.target !== null &&
+        depth < 4 &&
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value)
+      ) {
+        const target = models.get(field.target);
+        if (target === undefined) continue;
+        const commands = value as { create?: unknown; update?: unknown };
+        const next: Record<string, unknown> = { ...commands };
+        if (Array.isArray(commands.create))
+          next['create'] = commands.create.map((r) =>
+            typeof r === 'object' && r !== null
+              ? write(target, r as Record<string, unknown>, depth + 1)
+              : r,
+          );
+        if (Array.isArray(commands.update))
+          next['update'] = commands.update.map((u) => {
+            const v = (u as { values?: unknown } | null)?.values;
+            return typeof v === 'object' && v !== null
+              ? { ...(u as object), values: write(target, v as Record<string, unknown>, depth + 1) }
+              : u;
+          });
+        out[key] = next;
+      }
+    }
+    return out;
+  };
+  return write(model, values, 0);
+}
+
+/**
  * JSON has no dates: datetime fields arrive as ISO strings and become `Date`s (Shutro stores them in UTC). Rich
  * text (`html` fields) is rebuilt from the allow-list of `html.ts`, whoever sends it: nothing that runs is ever
  * stored. Other kinds are left to Shutro's own validation. Applied to create, update and import values, and through the lines
@@ -371,7 +471,9 @@ export function registerRestApi(
     const values = body(request);
     const outcome = await request.env((env) =>
       idempotent(request, env, driver, async () => {
-        const created = await ref(env, model.name).create([coerceValues(models, model, values)]);
+        const created = await ref(env, model.name).create([
+          await linkRecords(env, models, model, coerceValues(models, model, values)),
+        ]);
         await env.flush(); // computes and constraints run now: the response shows the stored record
         announceChange(env, driver, {
           model: model.name,
@@ -418,7 +520,7 @@ export function registerRestApi(
         await ref(env, model.name)
           .browse([id])
           .write(
-            coerceValues(models, model, values),
+            await linkRecords(env, models, model, coerceValues(models, model, values)),
             expected === undefined ? {} : { expect: { updatedAt: expected } },
           );
         await env.flush();
@@ -559,7 +661,9 @@ export function registerRestApi(
       idempotent(request, env, driver, async () => {
         await ref(env, model.name).browse([id]).load(['id']); // the original, as the user may read it
         const values = await duplicateValues(env, models, model, id);
-        const created = await ref(env, model.name).create([coerceValues(models, model, values)]);
+        const created = await ref(env, model.name).create([
+          await linkRecords(env, models, model, coerceValues(models, model, values)),
+        ]);
         await env.flush();
         announceChange(env, driver, {
           model: model.name,
@@ -730,9 +834,17 @@ export function registerRestApi(
     const outcome = await request.env((env) =>
       idempotent(request, env, driver, async () => {
         env.access.check(model.name as never, 'import'); // and `create`, checked by Shutro
-        const created = await ref(env, model.name).create(
-          input.map((row) => coerceValues(models, model, row as Record<string, unknown>)),
-        );
+        const rows: Record<string, unknown>[] = [];
+        for (const row of input)
+          rows.push(
+            await linkRecords(
+              env,
+              models,
+              model,
+              coerceValues(models, model, row as Record<string, unknown>),
+            ),
+          );
+        const created = await ref(env, model.name).create(rows);
         await env.flush(); // all-or-nothing: constraints run before the response
         announceChange(env, driver, { model: model.name, ids: [...created.ids], op: 'create' });
         await audit(env, {

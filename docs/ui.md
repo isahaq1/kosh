@@ -475,8 +475,8 @@ bar at the bottom of the record.
 ## Rich text
 
 A field declared `f.html()` is rich text: on a form it is an editor with a toolbar (bold, italic, underline,
-strikethrough, headings, lists, a quote, a code block, a link, a table, undo / redo); where it is only read it shows
-as formatted text. Nothing else is needed in the view: `k.group('about', ['description'])`.
+strikethrough, headings, lists, a quote, a code block, a link, a table, an image, a link to a record, undo / redo);
+where it is only read it shows as formatted text. Nothing else is needed in the view: `k.group('about', ['description'])`.
 
 ```ts
 description: f.html(),            // instead of f.text()
@@ -488,8 +488,20 @@ description: f.html(),            // instead of f.text()
   itself should call `sanitizeHtml` on anything it did not write.
 - **What is shown** is rebuilt again in the browser from the same list (`RichTextView`, `sanitizeForDisplay` of
   `@kosh/ui`). Use `RichTextView` — never `dangerouslySetInnerHTML` — to show rich text in a custom page.
-- `htmlToText` (`@kosh/server`) gives the words of rich text, a line per block: for an email, a search, a print.
-  Print templates already print `html` fields this way.
+- `htmlToText` (`@kosh/server`) gives the words of rich text, a line per block: for an email, a search, a table
+  cell of a print.
+- **Printed**, an `html` field keeps its formatting — in a `field` block, or in a `text` block that is just
+  `{{description}}`, as templates write it; inside other text and in table cells it prints as its words. Its images
+  are embedded when the reader may read their attachment; any other image prints as its description, and the
+  browser that prints never reaches the network.
+- **Images** (*Image* in the toolbar, or an image file pasted or dropped) are shrunk to 1600 px by the browser and
+  kept as attachments of the record, so whoever may read the record sees them. A new record is saved first. An
+  image in rich text is an attachment's download address or an `https` address — never another address of the API,
+  which would be fetched with the reader's cookies.
+- **Links to records** (*Link a record*) search like the palette, across the apps the person can open, and put the
+  record into the text as one unit. On save the server writes each link's text again from the record's name, read
+  as the writer; a link to a record they may not read becomes its words. A link opens through `/open/<model>/<id>`,
+  where the reader's apps open that record.
 - A field changed from `f.text()` to `f.html()` keeps its values: plain text shows as paragraphs.
 - The editor is downloaded when a rich-text field is first edited, not with the page.
 - **In the chatter**, *Formatting* on the composer swaps the plain box for the editor, with *Mention someone* in its
