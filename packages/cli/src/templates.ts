@@ -83,6 +83,7 @@ export type AppName =
   | 'repair_stock'
   | 'repair_account'
   | 'rental_account'
+  | 'rental_stock'
   | 'field_service_account'
   | 'field_service_stock'
   | 'website_sale_stock'
@@ -581,6 +582,12 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'rentalAccount',
     bridge: ['rental', 'accounting'],
+  },
+  rental_stock: {
+    label: 'Bridge: rented goods handed over from stock and taken back (Rental ↔ Stockroom)',
+    icon: '🔗',
+    server: 'rentalStock',
+    bridge: ['rental', 'stock'],
   },
   field_service_account: {
     label:

@@ -105,6 +105,7 @@ const PACKAGES = [
   'repair_stock',
   'repair_account',
   'rental_account',
+  'rental_stock',
   'field_service_account',
   'field_service_stock',
   'website_sale',

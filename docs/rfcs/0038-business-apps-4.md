@@ -352,8 +352,14 @@ The trip of a Stockroom transfer from its gate details, drivers' licences from W
   is free, one beside it, a touching period, a cancellation giving back; on time without a fee; late with its
   fee and holding the product; the availability route and who may ask it; the invoice on time and late; two
   browser tests.
-- **Left out**: pick-up and return through Stockroom (the number for rent is typed on the product, not read from
-  stock, and no transfer is made); serial numbers of the units rented; partial pick-ups and returns; extending a
+- **`rental_stock`** (2026-11-29): Rental gains a `pickingUp` hook in the pickup's `before`, so a refusal
+  refuses the pickup. At pickup the goods (not services) go from *Handed over from* (an internal location;
+  refused otherwise) or the main stock to a *Rented out* location in a transfer validated at once — refused while
+  short, naming what is missing —; at the return the same moves come back to where they left from. Reserving is
+  still by the number for rent over the period: holding stock for a date to come would keep it from being sold
+  today. Tests: refused while short then handed over and back, on hand following; a branch and back to it; a
+  place without stock refused; services only, nothing moved; as a clerk with no stock right.
+- **Left out**: the number for rent read from stock (it stays typed on the product); serial numbers of the units rented; partial pick-ups and returns; extending a
   reserved order; the deposit taken and given back as payments; pricing by duration (a week cheaper than seven
   days); rental from the Shop.
 

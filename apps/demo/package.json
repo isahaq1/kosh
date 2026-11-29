@@ -47,6 +47,7 @@
     "@kosh/field_service_stock": "workspace:*",
     "@kosh/rental": "workspace:*",
     "@kosh/rental_account": "workspace:*",
+    "@kosh/rental_stock": "workspace:*",
     "@kosh/quality": "workspace:*",
     "@kosh/maintenance_stock": "workspace:*",
     "@kosh/quality_production": "workspace:*",

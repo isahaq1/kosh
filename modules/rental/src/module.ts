@@ -372,6 +372,13 @@ export const RentalOrder = defineModel('rental.order', {
         pickup: emitting('rental.order.picked_up', {
           from: ['reserved'],
           to: 'out',
+          // What other apps need done first (rental_stock: the items handed over from stock); refusing refuses it.
+          before: records('rental.order', async (orders): Promise<void> => {
+            await (orders.env as unknown as Env)
+              .model('rental.order')
+              .browse(orders.ids)
+              .pickingUp();
+          }),
           after: records('rental.order', async (orders): Promise<void> => {
             const env = orders.env as unknown as Env;
             await env.asSuperuser({ reason: 'rental picked up' }, async (su) => {
@@ -436,9 +443,11 @@ export const RentalOrder = defineModel('rental.order', {
   methods: {
     /** Runs once these orders are reserved. Nothing here. */
     reserved: method('rental.order', async (): Promise<void> => undefined),
+    /** Runs before these orders' products are picked up. Nothing here; `rental_stock` hands them over or refuses. */
+    pickingUp: method('rental.order', async (): Promise<void> => undefined),
     /** Runs once these orders' products are picked up. Nothing here. */
     pickedUp: method('rental.order', async (): Promise<void> => undefined),
-    /** Runs once these orders' products are back. Nothing here; `rental_account` drafts the invoice. */
+    /** Runs once these orders' products are back. Nothing here; `rental_account` drafts the invoice, `rental_stock` takes them back. */
     returned: method('rental.order', async (): Promise<void> => undefined),
     /** Runs once these orders are cancelled. Nothing here. */
     cancelled: method('rental.order', async (): Promise<void> => undefined),

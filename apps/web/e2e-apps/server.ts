@@ -86,6 +86,7 @@ import { realtime } from '@kosh/realtime';
 import { recruitment } from '@kosh/recruitment';
 import { rental } from '@kosh/rental';
 import { rentalAccount } from '@kosh/rental_account';
+import { rentalStock } from '@kosh/rental_stock';
 import { repair } from '@kosh/repair';
 import { repairAccount } from '@kosh/repair_account';
 import { repairStock } from '@kosh/repair_stock';
@@ -278,6 +279,7 @@ const CATALOGUE = [
   repairStock,
   repairAccount,
   rentalAccount,
+  rentalStock,
   fieldServiceAccount,
   fieldServiceStock,
   websiteSale,

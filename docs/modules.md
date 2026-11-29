@@ -1824,6 +1824,12 @@ POST /api/v1/models/hr.appraisal/<id>/transitions/begin | submit | complete | re
 - The **deposit** is shown on the order and the agreement; it is held, not charged.
 - **With Accounting** (`@kosh/rental_account` comes by itself): products that are back get a draft customer
   invoice with the rent per product and the late fee on a line of its own. A clerk needs no Accounting role.
+- **With Stockroom** (`@kosh/rental_stock` comes by itself): the goods leave the stock when they are **picked
+  up** — refused while some are not there, naming what is missing — for a *Rented out* location, and come back to
+  where they left from when they are **returned**; on hand is what is really on the shelves. *Handed over from*
+  chooses a warehouse location (never one without stock); empty, it is the main stock. Services move nothing,
+  and nothing is reserved in stock for a date to come: reserving still counts the *number for rent*. A clerk
+  needs no Stockroom role.
 - The order prints as a *Rental agreement*; *Rentals* is a tile on the product and on the contact.
 
 ```http
