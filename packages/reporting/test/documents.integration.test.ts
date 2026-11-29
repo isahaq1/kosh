@@ -4,16 +4,20 @@
  * schedules planned in the owner's time zone, enqueued once per due time, run as the owner, stored as outputs the
  * recipients can download, delivered to adapters.
  */
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { type Authenticator, createServer, type KoshServer } from '@kosh/server';
 import { orm } from '@kosh/server/orm';
 import { type TestDatabase, testDatabase } from '@kosh/server/testing';
+import { storage } from '@kosh/storage';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { engineOf, installTemplates, layoutProblems, nextRun } from '../src/index.js';
 import { sale } from './fixtures/sales.js';
 
 const USERS: Record<string, { user: number; groups: string[] }> = {
-  manager: { user: 1, groups: ['sale.manager', 'reporting.designer'] },
-  alice: { user: 2, groups: ['sale.user', 'reporting.user'] },
+  manager: { user: 1, groups: ['sale.manager', 'reporting.designer', 'storage.user'] },
+  alice: { user: 2, groups: ['sale.user', 'reporting.user', 'storage.user'] },
 };
 const authenticate: Authenticator = async (request) => {
   const u = USERS[String(request.headers['x-test-user'])];
@@ -31,6 +35,7 @@ const authenticate: Authenticator = async (request) => {
 
 let pg: TestDatabase;
 let server: KoshServer;
+let files: string;
 const call = (method: 'GET' | 'POST' | 'PATCH', url: string, as: string, body?: unknown) =>
   server.app.inject({
     method,
@@ -44,10 +49,12 @@ const templatesOf = async (as: string): Promise<Template[]> =>
 
 beforeAll(async () => {
   process.env['KOSH_SCHEDULES'] = 'off'; // the tests drive the engine by hand
+  files = await mkdtemp(join(tmpdir(), 'kosh-documents-'));
+  process.env['KOSH_STORAGE_DIR'] = files;
   pg = await testDatabase();
   server = await createServer({
     databaseUrl: pg.getConnectionUri(),
-    modules: [sale],
+    modules: [sale, storage],
     authenticate,
     logger: { level: 'error' },
     rateLimit: { max: 0, timeWindow: '1 minute' },
@@ -72,6 +79,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await server?.close();
   await pg?.stop();
+  delete process.env['KOSH_STORAGE_DIR'];
+  await rm(files, { recursive: true, force: true });
 });
 
 describe('documents', () => {
@@ -107,6 +116,62 @@ describe('documents', () => {
     });
     expect(event).toEqual({ kind: 'document.rendered', target_id: 1 });
   }, 120_000);
+
+  test('rich text prints with its formatting; images of readable attachments embedded, the rest as their words (RFC 0034)', async () => {
+    const order = (await templatesOf('manager')).find((t) => t.name === 'Sales order') as Template;
+    const upload = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/attachments/sale.order/1',
+      headers: { 'x-test-user': 'manager', 'content-type': 'image/png', 'x-filename': 'chart.png' },
+      payload: Buffer.from('PNGBYTES'),
+    });
+    expect(upload.statusCode, upload.body).toBe(201);
+    const image = (upload.json() as { id: number }).id;
+    const src = `/api/v1/attachments/${image}/download?inline=true`;
+    const saved = await call('PATCH', '/api/v1/models/sale.order/1', 'manager', {
+      description: `<h2>Terms</h2><ul><li>Paid <strong>in advance</strong></li></ul><p><img src="${src}" alt="Chart"><img src="https://tracker.example/p.gif" alt="Pixel"></p><script>x()</script>`,
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const html = await call(
+      'POST',
+      `/api/v1/models/sale.order/documents/${order.id}?format=html`,
+      'manager',
+      { ids: [1] },
+    );
+    expect(html.statusCode, html.body).toBe(200);
+    expect(html.body).toContain('<h2>Terms</h2><ul><li>Paid <strong>in advance</strong></li></ul>');
+    expect(html.body).toContain(
+      `<img src="data:image/png;base64,${Buffer.from('PNGBYTES').toString('base64')}" alt="Chart">`,
+    );
+    // An image on the web is never fetched by the printer: its words instead.
+    expect(html.body).not.toContain('tracker.example');
+    expect(html.body).toContain('[Pixel]');
+    expect(html.body).not.toContain('<script');
+    // Alice's order shows the manager's image, an attachment of an order she cannot read: left out.
+    const own = await call('POST', '/api/v1/models/sale.order', 'alice', {
+      name: 'SO-9',
+      partner: 1,
+      dateOrder: '2026-09-21',
+      currency: 1,
+      amount: '10.00',
+      description: `<p>See <img src="${src}" alt="Their chart"></p>`,
+    });
+    expect(own.statusCode, own.body).toBe(201);
+    const printed = await call(
+      'POST',
+      `/api/v1/models/sale.order/documents/${order.id}?format=html`,
+      'alice',
+      { ids: [(own.json() as { id: number }).id] },
+    );
+    expect(printed.statusCode, printed.body).toBe(200);
+    expect(printed.body).toContain('[Their chart]');
+    expect(printed.body).not.toContain('data:image');
+    // The other tests count the orders there are.
+    await server.driver.query({
+      text: 'DELETE FROM sale_order WHERE id = $1',
+      params: [(own.json() as { id: number }).id],
+    });
+  });
 
   test('record rules: a user cannot print an order they cannot read; list documents total their rows', async () => {
     const templates = await templatesOf('alice');

@@ -31,7 +31,9 @@ export {
   storageFromEnv,
 } from './backends.js';
 export {
+  attachableModels,
   deleteObjects,
+  imagesForPrint,
   maxAttachmentBytes,
   positive,
   registerAttachmentRoutes,

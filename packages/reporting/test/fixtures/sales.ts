@@ -34,6 +34,7 @@ const Order = defineModel('sale.order', {
     amount: f.monetary({ currency: 'currency', required: true }),
     qty: f.integer({ default: 1 }),
     margin: f.decimal({ scale: 2, groups: ['sale.manager'] }),
+    description: f.html(),
   },
 });
 
@@ -77,6 +78,7 @@ export const sale = defineKoshModule({
               { bind: 'state' },
             ],
           },
+          { kind: 'text', id: 'about', text: '{{description}}' },
           { kind: 'signature', id: 'sign', labels: ['Prepared by', 'Approved by'] },
         ],
       },

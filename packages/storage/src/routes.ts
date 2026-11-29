@@ -7,8 +7,10 @@
  * - `DELETE /api/v1/attachments/:id`          by the uploader
  */
 import { HttpProblem, type ModuleContext, publicApiModels } from '@kosh/server';
+import type { Env } from '@kosh/server/orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
+  attachmentsById,
   attachmentsOf,
   cleanName,
   disposition,
@@ -75,13 +77,60 @@ export function storageProblem(error: unknown, request: FastifyRequest): never {
   throw error;
 }
 
-/** Registers the attachment routes. */
-export function registerAttachmentRoutes(context: ModuleContext): void {
-  const { app } = context;
-  const models = new Set([
+/** The models whose records take attachments: the served ones and those modules declare `attachable`. */
+export function attachableModels(context: ModuleContext): Set<string> {
+  return new Set([
     ...publicApiModels(context.registry).keys(),
     ...context.registry.loaded.modules.flatMap((m) => m.attachable ?? []),
   ]);
+}
+
+/** Image types embedded into a printed document (never SVG: a drawing may hold code). */
+const PRINTED_IMAGES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+
+/**
+ * Attachments as `data:` addresses for a printed document (rich text's images, RFC 0034 step 7), read as `env`'s
+ * user: an attachment of a record they may not read, missing, not an image, or past `maxBytes` (each, and all
+ * together) is left out — the document prints its words instead — never an error. No store configured: none.
+ */
+export async function imagesForPrint(
+  context: ModuleContext,
+  env: Env,
+  ids: readonly number[],
+  maxBytes = 20 * 1024 * 1024,
+): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  if (ids.length === 0) return out;
+  let storage: Storage;
+  try {
+    storage = storageOf(context.app);
+  } catch {
+    return out;
+  }
+  const models = attachableModels(context);
+  let total = 0;
+  for (const id of new Set(ids)) {
+    try {
+      const [found] = await attachmentsById(env, models, [id]);
+      if (found === undefined || !PRINTED_IMAGES.has(found.mime)) continue;
+      if (found.size > maxBytes - total) continue;
+      const chunks: Buffer[] = [];
+      for await (const chunk of await storage.read(found.key))
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array));
+      const data = Buffer.concat(chunks);
+      total += data.byteLength;
+      out.set(id, `data:${found.mime};base64,${data.toString('base64')}`);
+    } catch {
+      // Not readable by this user, or gone from the store: printed without it.
+    }
+  }
+  return out;
+}
+
+/** Registers the attachment routes. */
+export function registerAttachmentRoutes(context: ModuleContext): void {
+  const { app } = context;
+  const models = attachableModels(context);
   const limit = maxAttachmentBytes();
 
   // Uploads: the body is the file, whatever its type. Own parsers in an encapsulated context, so a JSON file stays

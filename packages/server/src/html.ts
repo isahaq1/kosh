@@ -116,11 +116,16 @@ function safeHref(raw: string): string | null {
   if (/^\/(?!\/)/.test(value) || /^#/.test(value)) return raw.trim();
   return null;
 }
-/** An image's address: the web, or a file of this installation (attachments are served under /api). */
+/**
+ * An attachment of this installation shown as an image: its download address and nothing else — an image is fetched
+ * with the reader's cookies, so any other address of the API would be a request made in their name.
+ */
+export const ATTACHMENT_IMAGE = /^\/api\/v1\/attachments\/(\d{1,15})\/download(?:\?inline=true)?$/;
+/** An image's address: the web, or an attachment of this installation. */
 function safeSrc(raw: string): string | null {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is removed
   const value = raw.replace(/[\u0000- \u007f]+/g, '');
-  if (/^https:\/\//i.test(value) || /^\/api\//.test(value)) return raw.trim();
+  if (/^https:\/\//i.test(value) || ATTACHMENT_IMAGE.test(value)) return raw.trim();
   return null;
 }
 const wholeNumber = (raw: string, max: number): string | null =>

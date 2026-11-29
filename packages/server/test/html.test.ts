@@ -49,7 +49,12 @@ test('links and images: only addresses that are what they look like', () => {
   ).toBe(
     '<img src="https://cdn.example/a.png" alt="A &quot;chart&quot;" width="320" height="200">',
   );
-  expect(sanitizeHtml('<img src="/api/v1/files/12">')).toBe('<img src="/api/v1/files/12">');
+  expect(sanitizeHtml('<img src="/api/v1/attachments/12/download?inline=true">')).toBe(
+    '<img src="/api/v1/attachments/12/download?inline=true">',
+  );
+  // Any other address of the API would be a request made in the reader's name: not an image.
+  expect(sanitizeHtml('<img src="/api/v1/auth/logout">')).toBe('');
+  expect(sanitizeHtml('<img src="/api/v1/attachments/12/download/../../users">')).toBe('');
   for (const bad of [
     'javascript:alert(1)',
     'data:image/svg+xml,<svg onload=alert(1)>',

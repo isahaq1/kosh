@@ -5017,6 +5017,9 @@ importers:
       '@kosh/server':
         specifier: workspace:*
         version: link:../server
+      '@kosh/storage':
+        specifier: workspace:*
+        version: link:../storage
       '@kosh/ui':
         specifier: workspace:*
         version: link:../ui

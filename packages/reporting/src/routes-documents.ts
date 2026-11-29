@@ -18,9 +18,16 @@ import {
   publicApiModels,
 } from '@kosh/server';
 import type { Env } from '@kosh/server/orm';
+import { imagesForPrint } from '@kosh/storage';
 import type { Layout } from '@kosh/views';
 import type { FastifyRequest } from 'fastify';
-import { type DocumentFields, loadDocumentData, renderHtml, renderPdf } from './documents.js';
+import {
+  attachmentImagesIn,
+  type DocumentFields,
+  loadDocumentData,
+  renderHtml,
+  renderPdf,
+} from './documents.js';
 import { type Header, ReportError, runReport } from './pivot.js';
 import { displayNames, parseReportQuery, reportTable } from './routes.js';
 import { type Rendered, ScheduleEngine } from './schedules.js';
@@ -157,6 +164,13 @@ const MIME = {
   csv: 'text/csv; charset=utf-8',
 } as const;
 
+/**
+ * How a document reads the attachments its rich text shows as images: set by the document routes once the server
+ * has its file store (one server per process; a test that starts several gets the last one's).
+ */
+let documentImages: (env: Env, ids: readonly number[]) => Promise<ReadonlyMap<number, string>> =
+  async () => new Map();
+
 /** Renders a document for `ids` (or the records of `filter`) as `env`'s user. */
 export async function renderDocument(
   env: Env,
@@ -193,7 +207,10 @@ export async function renderDocument(
   const locale = grouping === 'lakh' && lang.startsWith('en') ? 'en-IN' : lang;
   const dir = /^(ar|fa|he|ur)/.test(env.lang) ? 'rtl' : 'ltr';
   const parts: string[] = [];
+  // Rich text's images: attachments the user may read, embedded (the printing browser fetches nothing).
+  const images = await documentImages(env, attachmentImagesIn(data.records));
   const base = {
+    images,
     model: model.name,
     company: data.company,
     user: data.user,
@@ -426,6 +443,7 @@ function bodyOf(request: FastifyRequest): Record<string, unknown> {
 /** Registers the routes and returns the schedule engine (started by the module). */
 export function registerDocumentRoutes(context: ModuleContext): ScheduleEngine {
   const { app, shutro } = context;
+  documentImages = (env, ids) => imagesForPrint(context, env, ids);
   const models = publicApiModels(context.registry);
   const fields = documentFields(models);
   const engine = new ScheduleEngine(shutro, scheduleRenderer(models, fields));

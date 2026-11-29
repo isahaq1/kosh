@@ -58,8 +58,10 @@ const safeHref = (value: string): boolean =>
   /^(https?:\/\/|mailto:|tel:)/i.test(compact(value)) ||
   /^\/(?!\/)/.test(compact(value)) ||
   /^#/.test(compact(value));
+/** The web, or an attachment's download address only (an image is fetched with the reader's cookies). */
 const safeSrc = (value: string): boolean =>
-  /^https:\/\//i.test(compact(value)) || /^\/api\//.test(compact(value));
+  /^https:\/\//i.test(compact(value)) ||
+  /^\/api\/v1\/attachments\/\d{1,15}\/download(?:\?inline=true)?$/.test(compact(value));
 const whole = (value: string, max: number): boolean =>
   /^\d{1,5}$/.test(value.trim()) && Number(value) >= 1 && Number(value) <= max;
 

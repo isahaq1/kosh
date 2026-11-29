@@ -50,6 +50,7 @@
     "@kosh/modules-sdk": "workspace:*",
     "@kosh/search": "workspace:*",
     "@kosh/server": "workspace:*",
+    "@kosh/storage": "workspace:*",
     "@kosh/ui": "workspace:*",
     "@kosh/views": "workspace:*",
     "echarts": "^6.1.0",

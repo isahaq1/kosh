@@ -5,7 +5,7 @@
  * audited. Modules ship default templates in their manifests; administrators edit copies as data.
  */
 
-import { htmlToText } from '@kosh/server';
+import { ATTACHMENT_IMAGE, decodeEntities, htmlToText, sanitizeHtml } from '@kosh/server';
 import type { Env } from '@kosh/server/orm';
 import type { BarcodeSymbology, Block, Layout } from '@kosh/views';
 import BarcodeGenerator from 'isahaq-barcode';
@@ -35,7 +35,7 @@ export function formatValue(
 ): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'boolean') return value ? '✓' : '—';
-  // Rich text prints as its words, a line per block (formatting on paper is a later step).
+  // Rich text as words, a line per block: in a table cell, a heading or a text block (a field prints it formatted).
   if (kind === 'html' && typeof value === 'string') return htmlToText(value);
   if (value instanceof Date)
     return new Intl.DateTimeFormat(format.locale, {
@@ -126,6 +126,53 @@ export interface DocumentData {
   readonly now: Date;
   readonly locale?: string;
   readonly tz?: string;
+  /** Rich text's images: attachment id → `data:` address, read as the user beforehand. */
+  readonly images?: ReadonlyMap<number, string>;
+}
+
+const ATTACHMENT_SOURCE = new RegExp(ATTACHMENT_IMAGE.source.slice(1, -1), 'g');
+
+/** The attachments shown as images in the rich text of loaded records (and their related rows). */
+export function attachmentImagesIn(rows: readonly unknown[]): number[] {
+  const found = new Set<number>();
+  const seen = new Set<unknown>();
+  const walk = (value: unknown, depth: number): void => {
+    if (depth > 4 || value === null || seen.has(value)) return;
+    if (typeof value === 'string') {
+      if (value.includes('<img'))
+        for (const m of value.matchAll(ATTACHMENT_SOURCE)) found.add(Number(m[1]));
+      return;
+    }
+    if (typeof value !== 'object') return;
+    seen.add(value);
+    for (const v of Array.isArray(value) ? value : Object.values(value)) walk(v, depth + 1);
+  };
+  for (const row of rows) walk(row, 0);
+  return [...found];
+}
+
+/**
+ * Rich text on paper: rebuilt from the allow-list, each image of an attachment embedded from `images`, any other
+ * image printed as its description — the printing browser fetches nothing — and links without a target.
+ */
+export function printableHtml(html: string, images: ReadonlyMap<number, string>): string {
+  return sanitizeHtml(html)
+    .replace(/<img ([^>]*)>/g, (_, attributes: string) => {
+      const src = decodeEntities(/src="([^"]*)"/.exec(attributes)?.[1] ?? '');
+      const id = ATTACHMENT_IMAGE.exec(src)?.[1];
+      const data = id === undefined ? undefined : images.get(Number(id));
+      if (data !== undefined) return `<img ${attributes.replace(/src="[^"]*"/, `src="${data}"`)}>`;
+      const alt = /alt="([^"]*)"/.exec(attributes)?.[1];
+      return alt === undefined || alt === '' ? '' : `<span class="image-left-out">[${alt}]</span>`;
+    })
+    .replace(/ target="_blank"/g, '');
+}
+
+/** A field on a document: rich text formatted under its label, anything else as its value beside it. */
+function fieldHtml(label: string, r: Resolved, format: DocumentFormat, data: DocumentData): string {
+  if (r.kind === 'html' && typeof r.value === 'string' && r.value !== '')
+    return `<div class="field rich-field"><span class="label">${esc(label)}</span><div class="value rich">${printableHtml(r.value, data.images ?? new Map())}</div></div>`;
+  return `<div class="field"><span class="label">${esc(label)}</span><span class="value">${esc(formatValue(r.value, r.kind, format))}</span></div>`;
 }
 
 interface Resolved {
@@ -303,17 +350,27 @@ function blockHtml(
       const level = block.level ?? 1;
       return `<h${level}>${text(data, fields, block.text)}</h${level}>`;
     }
-    case 'text':
+    case 'text': {
+      // A text that is one rich-text field, as templates write a description: printed with its formatting.
+      const only = /^\s*\{\{\s*([\w.]+)\s*\}\}\s*$/.exec(block.text)?.[1];
+      if (only !== undefined) {
+        const r = resolve(data, fields, only);
+        if (r.kind === 'html' && typeof r.value === 'string')
+          return r.value === ''
+            ? ''
+            : `<div class="rich">${printableHtml(r.value, data.images ?? new Map())}</div>`;
+      }
       return `<p>${text(data, fields, block.text).replaceAll('\n', '<br>')}</p>`;
+    }
     case 'field': {
       const r = resolve(data, fields, block.bind);
-      return `<div class="field"><span class="label">${esc(block.label ?? r.label)}</span><span class="value">${esc(formatValue(r.value, r.kind, format))}</span></div>`;
+      return fieldHtml(block.label ?? r.label, r, format, data);
     }
     case 'fields':
       return `<div class="fields cols-${block.columns ?? 2}">${block.items
         .map((item) => {
           const r = resolve(data, fields, item.bind);
-          return `<div class="field"><span class="label">${esc(item.label ?? r.label)}</span><span class="value">${esc(formatValue(r.value, r.kind, format))}</span></div>`;
+          return fieldHtml(item.label ?? r.label, r, format, data);
         })
         .join('')}</div>`;
     case 'table': {
@@ -409,6 +466,15 @@ hr { border: 0; border-top: 1px solid #ccc; margin: 5mm 0; }
 .qr { margin: 2mm 0; } .qr svg { width: 100%; height: auto; display: block; }
 .qr-label { font-size: 8.5pt; color: #555; text-align: center; margin-top: 1mm; }
 tr, .field { break-inside: avoid; }
+.rich { margin: 0 0 3mm; } .fields .rich-field { grid-column: 1 / -1; }
+.field.rich-field { display: block; break-inside: auto; }
+.rich-field .label { display: block; margin-bottom: 1.5mm; }
+.rich p:last-child { margin-bottom: 0; } .rich ul, .rich ol { margin: 0 0 3mm; padding-inline-start: 6mm; }
+.rich blockquote { margin: 0 0 3mm; padding-inline-start: 3mm; border-inline-start: 2px solid #ccc; color: #444; }
+.rich pre { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 9pt; background: #f6f6f6; padding: 2mm; }
+.rich table { margin: 1mm 0 3mm; } .rich td, .rich th { border: 1px solid #ddd; }
+.rich img { max-width: 100%; height: auto; } .rich a { color: inherit; }
+.image-left-out { color: #777; font-style: italic; }
 `;
 
 /** The HTML of a document (a complete page, also used for the designer's preview). */
@@ -428,6 +494,7 @@ export function renderHtml(
 
 type Browser = {
   newPage(): Promise<{
+    route(url: string, handler: (route: { abort(): Promise<void> }) => unknown): Promise<unknown>;
     setContent(html: string, o?: unknown): Promise<void>;
     pdf(o: unknown): Promise<Buffer>;
     close(): Promise<void>;
@@ -451,6 +518,9 @@ export async function renderPdf(html: string, layout: Layout): Promise<Buffer> {
   }
   const page = await instance.newPage();
   try {
+    // A document is self-contained: the printing browser never reaches the network (no address in a document's
+    // text can make the server fetch it).
+    await page.route('**/*', (route) => route.abort());
     await page.setContent(html, { waitUntil: 'load' });
     const footer =
       layout.footer === undefined
