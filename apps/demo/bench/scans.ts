@@ -8,10 +8,21 @@ import type { Driver } from '@kosh/server/orm';
 
 const on = (): boolean => process.env['KOSH_BENCH_SCANS'] === '1';
 
+/** The container's options that let `reportScans` list statements too (`pg_stat_statements`). */
+export const SCAN_OPTIONS: readonly string[] = on()
+  ? ['-c', 'shared_preload_libraries=pg_stat_statements', '-c', 'pg_stat_statements.track=all']
+  : [];
+
 /** Forgets what the seeding read. */
 export async function resetScans(driver: Driver): Promise<void> {
   if (!on()) return;
   await driver.query({ text: 'SELECT pg_stat_reset()', params: [] });
+  try {
+    await driver.query({ text: 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements', params: [] });
+    await driver.query({ text: 'SELECT pg_stat_statements_reset()', params: [] });
+  } catch {
+    // Not preloaded: tables only.
+  }
 }
 
 /** Prints the large tables scanned whole since `resetScans`, the most rows read first. */
@@ -33,6 +44,26 @@ export async function reportScans(driver: Driver, title: string): Promise<void> 
             ORDER BY seq_tup_read DESC`,
     params: [Number(process.env['KOSH_BENCH_SCAN_ROWS'] ?? 10_000)],
   });
+  try {
+    const statements = await driver.query<{
+      ms: string;
+      calls: string;
+      per: string;
+      query: string;
+    }>({
+      text: `SELECT round(total_exec_time)::text AS ms, calls::text, round(mean_exec_time::numeric, 2)::text AS per,
+                    left(regexp_replace(query, '\\s+', ' ', 'g'), 160) AS query
+               FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 12`,
+      params: [],
+    });
+    process.stdout.write(`\n${title}: statements that took the most time\n`);
+    for (const s of statements)
+      process.stdout.write(
+        `  ${s.ms.padStart(8)} ms  ${s.calls.padStart(8)} calls  ${s.per.padStart(8)} ms each  ${s.query}\n`,
+      );
+  } catch {
+    // pg_stat_statements is not loaded.
+  }
   process.stdout.write(`\n${title}: tables read whole\n`);
   for (const r of rows)
     process.stdout.write(

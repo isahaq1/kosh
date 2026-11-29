@@ -23,7 +23,7 @@ import { type Driver, orm, pg } from '@kosh/server/orm';
 import { settings } from '@kosh/settings';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { reportScans, resetScans } from './scans.js';
+import { reportScans, resetScans, SCAN_OPTIONS } from './scans.js';
 
 const EMPLOYEES = Number(process.env['KOSH_BENCH_EMPLOYEES'] ?? 2_000);
 const PASSWORD = 'correct horse battery';
@@ -66,7 +66,7 @@ const seed = <T>(fn: (model: (name: string) => Model) => Promise<T>): Promise<T>
 beforeAll(async () => {
   process.env['KOSH_SCHEDULES'] = 'off';
   container = await new PostgreSqlContainer('postgres:18')
-    .withCommand(['postgres', '-c', 'shared_buffers=512MB', '-c', 'work_mem=64MB'])
+    .withCommand(['postgres', '-c', 'shared_buffers=512MB', '-c', 'work_mem=64MB', ...SCAN_OPTIONS])
     .start();
   driver = pg.createDriver({
     url: container.getConnectionUri(),
@@ -185,6 +185,9 @@ test(`the days of ${EMPLOYEES} people: one day, then a week`, async () => {
   const week = await timed('a week', FIRST, LAST);
   // Five working days a person; the weekend has nothing to say.
   expect(week.written).toBe(EMPLOYEES * 5);
+  // The same week again: every day is there already and recomputed (a roster changed, leave approved late).
+  const again = await timed('the same week again', FIRST, LAST);
+  expect(again.written).toBe(EMPLOYEES * 5);
   // RFC 0039 §5b: a day for everybody in under a minute at the size asked for, in proportion.
   expect(one.ms).toBeLessThan((60_000 * EMPLOYEES) / 30_000 + 5_000);
 });

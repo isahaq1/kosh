@@ -174,8 +174,21 @@ Asked: "payroll should be calculate accuratly with a shortime".
 - **Compute days** (2026-11-29): *Attendance › Compute days* for Attendance managers — a period and everybody
   or one department (`department` in the API: its people only, so a department of thousands is computed
   without the rest of the company) —, saying what was written or how many batches went to the background.
-- **Left**: days already there are still written one by one when recomputed; the page does not follow the
-  background batches to their end (the days appear as each is done).
+- **Left**: the page does not follow the background batches to their end (the days appear as each is done).
+
+### Implementation notes (2026-11-29): recomputing days that are there already
+
+- **Measured** (the benchmark now recomputes the same week a second time): 5 000 people, a week 21–25 s, the
+  same week again 35–42 s — recomputing cost more than computing.
+- **Not the writes**: skipping the days that come out the same wrote nothing and took as long (the extra fields
+  read to compare made it slower); taken back. The database spent 2.3 s of the run (`pg_stat_statements`, now
+  in the benchmarks' report with `KOSH_BENCH_SCANS=1`): the time was JavaScript.
+- **Profiled** (the inspector around the step): a new `Intl.DateTimeFormat` for every punch and date
+  (`localDate`), the punches and rosters filtered again for every date, and — most of it — Shutro's relation
+  accessor gathering the whole prefetch group on every read (request #43).
+- **As built**: one formatter per time zone; each person's punches grouped by the date they fall on and the
+  rosters read as plain spans, once; Shutro 0.3.10 gathers a group's related ids once per field.
+- **Measured after**, 5 000 people: a day 6.9 → 2.9 s, a week 25 → 8.3 s, the same week again 40 → 8.7 s.
 
 ## 6. Measurements
 

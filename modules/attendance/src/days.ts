@@ -27,17 +27,28 @@ export async function timeZoneOf(env: Env): Promise<string> {
   }
 }
 
+/** One formatter per time zone: making one is far dearer than using it (RFC 0039, profiled at 5 000 people). */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatterOf(tz: string): Intl.DateTimeFormat {
+  let found = formatters.get(tz);
+  if (found === undefined) {
+    found = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    formatters.set(tz, found);
+  }
+  return found;
+}
+
 function parts(at: Date, tz: string): { y: number; m: number; d: number; h: number; min: number } {
   const out: Record<string, number> = {};
-  for (const p of new Intl.DateTimeFormat('en-US', {
-    timeZone: tz,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).formatToParts(at))
+  for (const p of formatterOf(tz).formatToParts(at))
     if (p.type !== 'literal') out[p.type] = Number(p.value);
   return {
     y: out['year'] ?? 0,
@@ -387,16 +398,23 @@ async function recomputeChunk(
     const remotes = (remotesOf.get(e.id) ?? []).map(
       (r) => [isoDate(r.dateFrom), isoDate(r.dateTo)] as const,
     );
-    const punches = punchesOf.get(e.id) ?? [];
+    // Read once per person, not once per date: the punches by the date they fall on, the rosters as plain spans.
+    const punchesOn = new Map<string, typeof punchesOf extends Map<unknown, infer V> ? V : never>();
+    for (const p of punchesOf.get(e.id) ?? []) {
+      const on = localDate(p.checkIn, tz);
+      const list = punchesOn.get(on);
+      if (list === undefined) punchesOn.set(on, [p]);
+      else list.push(p);
+    }
+    const spans = [...rosters].map((r) => [isoDate(r.dateFrom), isoDate(r.dateTo), r] as const);
+    const ownShift = e.attendanceShift ?? null;
     const existing = new Map((daysOf.get(e.id) ?? []).map((d) => [isoDate(d.date), d] as const));
     for (let date = from; date <= to; date = addDays(date, 1)) {
       const old = existing.get(date);
       if (old?.state === 'approved') continue;
-      const roster = [...rosters].find(
-        (r) => isoDate(r.dateFrom) <= date && isoDate(r.dateTo) >= date,
-      );
-      const shift = swapped.get(`${e.id}|${date}`) ?? roster?.shift ?? e.attendanceShift ?? null;
-      const mine = punches.filter((p) => localDate(p.checkIn, tz) === date);
+      const roster = spans.find(([a, b]) => a <= date && b >= date)?.[2];
+      const shift = swapped.get(`${e.id}|${date}`) ?? roster?.shift ?? ownShift;
+      const mine = punchesOn.get(date) ?? [];
       const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
       const result = computeDay({
         date,
