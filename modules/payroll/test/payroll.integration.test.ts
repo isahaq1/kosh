@@ -492,15 +492,21 @@ test('accuracy: the same payslips whatever the batch size, and a run that does n
     while ((await worker.drain()) > 0);
     return run.json.id as number;
   };
-  // The same month computed three times: a hundred people a batch, thirty-seven, three.
+  // The same month computed three times: thirty-seven people a batch, three, a hundred. Nobody is paid twice
+  // for a month, so each run is fingerprinted and cancelled before the next pays the same people.
+  const cancelled = async (id: number) => {
+    const print = await fingerprint(id);
+    expect((await call('POST', `${R}/${id}/transitions/cancel`, 'otto')).status).toBe(200);
+    return print;
+  };
+  const odd = await cancelled(await computed('37'));
+  const three = await cancelled(await computed('3'));
   const hundred = await computed('100');
-  const odd = await computed('37');
-  const three = await computed('3');
   delete process.env['KOSH_PAYROLL_BATCH'];
   const first = await fingerprint(hundred);
   expect(first.lines).toBeGreaterThan(1000);
-  expect(await fingerprint(odd)).toEqual(first);
-  expect(await fingerprint(three)).toEqual(first);
+  expect(odd).toEqual(first);
+  expect(three).toEqual(first);
 
   // The proof: everybody paid once, every payslip the sum of its lines, the run's figures its payslips'.
   const check = async (id: number, as = 'otto') => call('GET', `${RUNS}/${id}/check`, as);
@@ -509,6 +515,7 @@ test('accuracy: the same payslips whatever the batch size, and a run that does n
   expect(proven.json.ok).toBe(true);
   expect((proven.json.checks as Json[]).map((c) => [c.check, c.ok])).toEqual([
     ['people', true],
+    ['paid_once', true],
     ['one_each', true],
     ['payslips_add_up', true],
     ['totals', true],
@@ -761,6 +768,103 @@ test('a temporary person paid by the day: the pay basis, the employment type and
     (names.json.groups as Json[]).flatMap((g) => (g.variables as Json[]).map((x) => x.name)),
   ).toEqual(expect.arrayContaining(['WAGE', 'NIGHT_SHIFTS', 'PAID_LEAVE_DAYS']));
   expect((await call('GET', '/api/v1/payroll/variables', 'rahim')).status).toBe(403);
+});
+
+test('pay groups: each run pays its group, a run for everybody pays the rest, and nobody is paid twice (RFC 0039 §7)', async () => {
+  const worker = payrollWorker({ shutro: host.server.shutro });
+  const group = async (name: string, code: string) => {
+    const made = await call('POST', '/api/v1/models/payroll.group', 'pia', { name, code });
+    expect(made.status, JSON.stringify(made.json)).toBe(201);
+    return made.json.id as number;
+  };
+  const office = await group('Head office', 'HO');
+  const factory = await group('Factory', 'FACTORY');
+  expect(
+    (await call('POST', '/api/v1/models/payroll.group', 'pia', { name: 'Again', code: 'HO' }))
+      .status,
+  ).toBeGreaterThanOrEqual(400);
+  // Only Payroll managers keep the groups.
+  expect(
+    (await call('POST', '/api/v1/models/payroll.group', 'otto', { name: 'Mine', code: 'X' }))
+      .status,
+  ).toBe(403);
+  for (const [who, payGroup] of [
+    ['rahim', office],
+    ['sumi', factory],
+  ] as const) {
+    const contracts = await call(
+      'GET',
+      `/api/v1/models/hr.contract?filter=${encodeURIComponent(JSON.stringify({ employee: employees[who] }))}&fields=id`,
+      'pia',
+    );
+    for (const c of contracts.json.items as Json[])
+      expect(
+        (await call('PATCH', `/api/v1/models/hr.contract/${c.id}`, 'pia', { payGroup })).status,
+      ).toBe(200);
+  }
+  const computedRun = async (payGroup?: number) => {
+    const made = await call('POST', R, 'otto', {
+      dateFrom: '2028-03-01',
+      dateTo: '2028-03-31',
+      ...(payGroup === undefined ? {} : { payGroup }),
+    });
+    expect(made.status, JSON.stringify(made.json)).toBe(201);
+    expect((await run(made.json.id, 'compute', 'otto')).status).toBe(200);
+    while ((await worker.drain()) > 0);
+    return made.json.id as number;
+  };
+  const paidBy = async (id: number) =>
+    (
+      await driver.query<{ employee_id: string }>({
+        text: 'SELECT employee_id FROM payroll_slip WHERE run_id = $1 ORDER BY employee_id',
+        params: [id],
+      })
+    ).map((r) => Number(r.employee_id));
+
+  const officeRun = await computedRun(office);
+  const factoryRun = await computedRun(factory);
+  expect(await paidBy(officeRun)).toEqual([employees['rahim']]);
+  expect(await paidBy(factoryRun)).toEqual([employees['sumi']]);
+  // A run for everybody, in the same month: everybody the groups' runs do not already pay.
+  const rest = await computedRun();
+  const others = await paidBy(rest);
+  expect(others.length).toBeGreaterThan(0);
+  expect(others).not.toContain(employees['rahim']);
+  expect(others).not.toContain(employees['sumi']);
+  // A second run of the office for the month has nobody left to pay.
+  const again = await call('POST', R, 'otto', {
+    dateFrom: '2028-03-15',
+    dateTo: '2028-04-14',
+    payGroup: office,
+  });
+  expect((await run(again.json.id, 'compute', 'otto')).status).toBe(200);
+  while ((await worker.drain()) > 0);
+  expect(await paidBy(again.json.id)).toEqual([]);
+  for (const id of [officeRun, factoryRun, rest]) {
+    const checked = await call('GET', `${RUNS}/${id}/check`, 'otto');
+    expect(checked.json.ok, JSON.stringify(checked.json)).toBe(true);
+  }
+
+  // Two runs computed at the same moment could both take a person: the approval's proof names them. (Made here
+  // by copying the office's payslip into the run for everybody.)
+  await driver.query({
+    text: `INSERT INTO payroll_slip OVERRIDING SYSTEM VALUE
+           SELECT (s).* FROM (
+             SELECT jsonb_populate_record(NULL::payroll_slip,
+                      to_jsonb(p) || jsonb_build_object('id', (SELECT max(id) + 1 FROM payroll_slip),
+                                                        'run_id', $2::bigint, 'name', p.name || '-copy')) AS s
+               FROM payroll_slip p WHERE p.run_id = $1) copied`,
+    params: [officeRun, rest],
+  });
+  const twice = await call('GET', `${RUNS}/${rest}/check`, 'otto');
+  const paidOnce = (twice.json.checks as Json[]).find((c) => c.check === 'paid_once');
+  expect(paidOnce.ok).toBe(false);
+  expect(paidOnce.detail).toContain('rahim');
+  const refused = await run(rest, 'approve', 'pia');
+  expect(refused.status).toBeGreaterThanOrEqual(400);
+  // Put back: these runs are not approved, so later tests count the same people.
+  for (const id of [officeRun, factoryRun, rest, again.json.id])
+    expect((await run(id, 'cancel', 'otto')).status).toBe(200);
 });
 
 test('the demo data loads', async () => {

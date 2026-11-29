@@ -133,6 +133,32 @@ export const PayrollStructure = defineModel('payroll.structure', {
   },
 });
 
+/**
+ * A pay group (RFC 0039 §7): the people paid together — head office monthly, the factory floor, drivers. Each
+ * contract names its group; a run may pay one group, so a large workforce is paid in several runs computed side by
+ * side, each approved and paid on its own.
+ */
+export const PayrollGroup = defineModel('payroll.group', {
+  label: 'Pay group',
+  recName: 'name',
+  order: ['name asc'],
+  archivable: true,
+  tracking: ['name', 'code'],
+  access: { 'payroll.officer': READ, 'payroll.manager': [...ALL, 'export', 'import'] },
+  fields: {
+    name: f.char({ required: true, translate: true }),
+    code: f.char({
+      size: 20,
+      label: 'Code',
+      help: 'A short name for files and reports: HO, FACTORY, DRIVERS.',
+    }),
+    note: f.text(),
+  },
+  sqlConstraints: {
+    oneCode: { unique: ['code'], message: 'Another pay group has this code.' },
+  },
+});
+
 export const PayrollRule = defineModel('payroll.rule', {
   label: 'Salary rule',
   recName: 'name',
@@ -403,6 +429,11 @@ export const PayrollRun = defineModel('payroll.run', {
       },
     ),
     correctionOf: f.many2one('payroll.run', { ondelete: 'restrict', label: 'Corrects' }),
+    payGroup: f.many2one('payroll.group', {
+      ondelete: 'restrict',
+      label: 'Pay group',
+      help: 'Pays only the contracts of this group; empty, everybody. Nobody is paid twice for a period: a regular run leaves out who another regular run of the period pays.',
+    }),
     dateFrom: f.date({ required: true, label: 'From' }),
     dateTo: f.date({ required: true, label: 'To' }),
     paymentDate: f.date({ label: 'Paid on' }),
@@ -1017,6 +1048,11 @@ export const ContractStructure = extendModel('hr.contract', {
       label: 'Salary structure',
       help: 'The rules this contract is paid by; without one, the person is left out of payroll runs.',
     }),
+    payGroup: f.many2one('payroll.group', {
+      ondelete: 'restrict',
+      label: 'Pay group',
+      help: 'The people paid together: a run of this group pays this contract.',
+    }),
   },
 });
 
@@ -1084,6 +1120,7 @@ export const payrollShutro = defineModule({
     }),
   ],
   models: [
+    PayrollGroup,
     PayrollStructure,
     PayrollRule,
     PayrollParameter,

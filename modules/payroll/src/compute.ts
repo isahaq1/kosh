@@ -81,7 +81,7 @@ export async function refreshTotals(env: Env, id: number): Promise<void> {
 
 /** One thing a run must satisfy, and whether it does. */
 export interface RunCheck {
-  readonly check: 'people' | 'one_each' | 'payslips_add_up' | 'totals';
+  readonly check: 'people' | 'paid_once' | 'one_each' | 'payslips_add_up' | 'totals';
   readonly ok: boolean;
   /** In words, with the figures: what was expected and what was found. */
   readonly detail: string;
@@ -105,7 +105,7 @@ export async function checkRun(env: Env, id: number): Promise<RunCheck[]> {
   const [run] = await env
     .model('payroll.run')
     .browse([id] as never)
-    .load({ company: true, correctionOf: true });
+    .load({ company: true, correctionOf: true, payGroup: true });
   if (run === undefined) return [];
   const expected = await peopleOf(env, run as never, 0, null);
   const [counts] = await env.sql<{ slips: number; people: number; gross: string; net: string }>`
@@ -135,6 +135,23 @@ export async function checkRun(env: Env, id: number): Promise<RunCheck[]> {
             OR s.net <> s.gross - s.deductions)
      ORDER BY s.id
      LIMIT 5`;
+  // Paid once a period (RFC 0039 §7): two regular runs computed at the same moment could both take a person;
+  // whoever has a payslip in another regular run of the company for an overlapping period is named here.
+  const twice =
+    (run as unknown as { kind: string }).kind === 'regular'
+      ? await env.sql<{ name: string }>`
+          SELECT e.name || ' (' || r.name || ')' AS name
+            FROM payroll_slip own
+            JOIN payroll_run mine ON mine.id = own.run_id
+            JOIN payroll_run r ON r.company_id = mine.company_id AND r.id <> mine.id AND r.kind = 'regular'
+                              AND r.state <> 'cancelled'
+                              AND r.date_from <= mine.date_to AND r.date_to >= mine.date_from
+            JOIN payroll_slip other ON other.run_id = r.id AND other.employee_id = own.employee_id
+            JOIN hr_employee e ON e.id = own.employee_id
+           WHERE own.run_id = ${id}
+           ORDER BY e.name
+           LIMIT 5`
+      : [];
   const slips = counts?.slips ?? 0;
   const people = counts?.people ?? 0;
   const same = (a: unknown, b: unknown) => orm.toDecimal(String(a ?? 0)).eq(String(b ?? 0));
@@ -150,6 +167,14 @@ export async function checkRun(env: Env, id: number): Promise<RunCheck[]> {
       detail: `${expected.length} people to pay, ${people} with a payslip${
         (strangers?.n ?? 0) > 0 ? `, ${strangers?.n} payslip(s) of people the run does not pay` : ''
       }.`,
+    },
+    {
+      check: 'paid_once',
+      ok: twice.length === 0,
+      detail:
+        twice.length === 0
+          ? 'Nobody is paid by another regular run of the period.'
+          : `Also paid by another regular run of the period: ${twice.map((t) => t.name).join(', ')}${twice.length === 5 ? '…' : ''}.`,
     },
     {
       check: 'one_each',
@@ -225,6 +250,7 @@ async function peopleOf(
     id: number;
     company: { id: number };
     correctionOf: { id: number } | null;
+    payGroup?: { id: number } | null;
     dateFrom: unknown;
     dateTo: unknown;
   },
@@ -234,6 +260,8 @@ async function peopleOf(
   const from = isoDate(run.dateFrom);
   const to = isoDate(run.dateTo);
   const corrected = run.correctionOf?.id ?? null;
+  const regular = corrected === null && (run as { kind?: string }).kind !== 'settlement';
+  const group = regular ? (run.payGroup?.id ?? null) : null;
   // A settlement's run pays its one person (RFC 0039 §6).
   if ((run as { kind?: string }).kind === 'settlement')
     return (
@@ -254,6 +282,16 @@ async function peopleOf(
                           AND f.unpaid_from <= ${to}::date)
        AND (${corrected}::bigint IS NULL
             OR c.employee_id IN (SELECT s.employee_id FROM payroll_slip s WHERE s.run_id = ${corrected}::bigint))
+       -- A pay group's run pays its group's contracts (RFC 0039 §7).
+       AND (${group}::bigint IS NULL OR c.pay_group_id = ${group}::bigint)
+       -- Paid once a period: a regular run leaves out who another regular run of the company pays for a period
+       -- that overlaps — read from those runs (a few) to their payslips by the run's index, not from every payslip.
+       AND (NOT ${regular}::boolean OR NOT EXISTS (
+             SELECT 1 FROM payroll_run r JOIN payroll_slip s ON s.run_id = r.id
+              WHERE r.company_id = ${run.company.id} AND r.id <> ${run.id} AND r.kind = 'regular'
+                AND r.state <> 'cancelled'
+                AND r.date_from <= ${to}::date AND r.date_to >= ${from}::date
+                AND s.employee_id = c.employee_id))
      ORDER BY c.employee_id
      LIMIT ${limit ?? 2_000_000_000}`;
   return rows.map((r) => Number(r.employee_id));
@@ -267,7 +305,7 @@ export async function startRun(env: Env, id: number): Promise<number> {
   const [run] = await env
     .model('payroll.run')
     .browse([id] as never)
-    .load({ company: true, correctionOf: true });
+    .load({ company: true, correctionOf: true, payGroup: true });
   if (run === undefined) return 0;
   // The slips the run had are replaced (their lines go with them, by the database).
   await env.flush();
@@ -305,7 +343,7 @@ export async function computeBatch(env: Env, id: number, limit: number = BATCH):
   for (const run of await env
     .model('payroll.run')
     .browse([id] as never)
-    .load({ company: true, correctionOf: true })) {
+    .load({ company: true, correctionOf: true, payGroup: true })) {
     const from = isoDate(run.dateFrom);
     const to = isoDate(run.dateTo);
     const cursor = (run as unknown as { computeCursor: number | null }).computeCursor ?? 0;
@@ -321,6 +359,11 @@ export async function computeBatch(env: Env, id: number, limit: number = BATCH):
             employee: inBatch,
             state: 'running',
             structure: { isNull: false },
+            ...(run.correctionOf === null &&
+            (run as unknown as { kind: string }).kind === 'regular' &&
+            (run as unknown as { payGroup: { id: number } | null }).payGroup !== null
+              ? { payGroup: (run as unknown as { payGroup: { id: number } }).payGroup.id as never }
+              : {}),
             dateStart: { lte: to },
             or: [{ dateEnd: { isNull: true } }, { dateEnd: { gte: from } }],
           },

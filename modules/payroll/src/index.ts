@@ -15,6 +15,7 @@ import { action, field, form, list, pivot, search, stat } from '@kosh/views';
 import { payrollDemo } from './demo.js';
 import {
   PayrollEmployeeValue,
+  PayrollGroup,
   PayrollInput,
   PayrollLoan,
   PayrollParameter,
@@ -66,6 +67,7 @@ export {
   ContractStructure,
   EmployeePay,
   PayrollEmployeeValue,
+  PayrollGroup,
   PayrollInput,
   PayrollLoan,
   PayrollLoanRepayment,
@@ -385,6 +387,16 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
       columns: [{ header: 'Name', field: 'name' }],
     },
     {
+      key: 'groups',
+      model: 'payroll.group',
+      label: 'Pay groups',
+      columns: [
+        { header: 'Name', field: 'name' },
+        { header: 'Code', field: 'code' },
+        { header: 'Note', field: 'note' },
+      ],
+    },
+    {
       key: 'rules',
       model: 'payroll.rule',
       label: 'Salary rules',
@@ -516,6 +528,10 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
       label: 'Final settlements',
       views: ['list', 'form'],
     }),
+    'payroll.action_groups': action(PayrollGroup, {
+      label: 'Pay groups',
+      views: ['list', 'form'],
+    }),
     'payroll.action_structures': action(PayrollStructure, {
       label: 'Salary structures',
       views: ['list', 'form'],
@@ -581,6 +597,13 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
       visibleTo: ['payroll.officer'],
     },
     {
+      id: 'payroll.groups',
+      parent: 'payroll.configuration',
+      label: 'Pay groups',
+      action: 'payroll.action_groups',
+      sequence: 0,
+    },
+    {
       id: 'payroll.structures',
       parent: 'payroll.configuration',
       label: 'Salary structures',
@@ -615,6 +638,7 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
         'name',
         'title',
         'kind',
+        'payGroup',
         'dateFrom',
         'dateTo',
         'slipCount',
@@ -648,6 +672,7 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
             'title',
             'kind',
             'correctionOf',
+            'payGroup',
             'dateFrom',
             'dateTo',
             'festival',
@@ -825,6 +850,16 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
       ],
       chatter: true,
     })),
+    'payroll.group.list': list(PayrollGroup, { columns: ['name', 'code'] }),
+    'payroll.group.form': form(PayrollGroup, (k) => ({
+      header: { buttons: [] },
+      sheet: [
+        k.group('main', ['name', 'code', 'note'], {
+          description:
+            'The people paid together. Name the group on their contracts; a run of the group pays them.',
+        }),
+      ],
+    })),
     'payroll.structure.list': list(PayrollStructure, { columns: ['name'] }),
     'payroll.structure.form': form(PayrollStructure, (k) => ({
       header: { buttons: [] },
@@ -927,7 +962,13 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
     {
       view: 'hr.contract.form',
       operations: [
-        { append: 'main', nodes: [field({ field: 'structure', id: 'contract_structure' })] },
+        {
+          append: 'main',
+          nodes: [
+            field({ field: 'structure', id: 'contract_structure' }),
+            field({ field: 'payGroup', id: 'contract_pay_group' }),
+          ],
+        },
       ],
     },
   ],
@@ -938,8 +979,9 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
         to_approve: { label: 'To approve', domain: { state: 'computed' }, group: 'state' },
         corrections: { label: 'Corrections', domain: { kind: 'correction' }, group: 'kind' },
       },
-      groupBy: ['state', 'dateFrom:year'],
+      groupBy: ['state', 'payGroup', 'dateFrom:year'],
     }),
+    'payroll.group': search(PayrollGroup, { fields: ['name', 'code'] }),
     'payroll.slip': search(PayrollSlip, {
       fields: ['employee.name', 'name'],
       filters: {

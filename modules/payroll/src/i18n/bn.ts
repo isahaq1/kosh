@@ -16,6 +16,8 @@ export const bn: Readonly<Record<string, string>> = {
   'A run of more than 200 people is computed in the background, 500 at a time: it can be approved once everybody is computed.':
     '২০০ জনের বেশি লোকের রান পটভূমিতে হিসাব হয়, একবারে ৫০০ জন করে: সবার হিসাব শেষ হলে এটি অনুমোদন করা যায়।',
   'A settlement formula is not in the payroll language.': 'নিষ্পত্তির একটি সূত্র পে-রোলের ভাষায় নেই।',
+  'A short name for files and reports: HO, FACTORY, DRIVERS.':
+    'ফাইল ও রিপোর্টের জন্য ছোট নাম: HO, FACTORY, DRIVERS।',
   'Account number': 'হিসাব নম্বর',
   Active: 'সক্রিয়',
   'Added by hand': 'হাতে যোগ করা',
@@ -23,6 +25,7 @@ export const bn: Readonly<Record<string, string>> = {
   Amount: 'অঙ্ক',
   'An amount is not negative: what is taken from the person is a line owed by them.':
     'পরিমাণ ঋণাত্মক হয় না: ব্যক্তির কাছ থেকে যা নেওয়া হয় তা তাঁর দেনার লাইন।',
+  'Another pay group has this code.': 'অন্য একটি পে গ্রুপের এই কোড আছে।',
   'Applies when': 'যখন প্রযোজ্য',
   Approve: 'অনুমোদন করুন',
   'Approve and lock this run?': 'এই রান অনুমোদন করে লক করবেন?',
@@ -164,6 +167,8 @@ export const bn: Readonly<Record<string, string>> = {
   'Paid on': 'পরিশোধের তারিখ',
   Parameters: 'প্যারামিটারসমূহ',
   Pay: 'পরিশোধ',
+  'Pay group': 'পে গ্রুপ',
+  'Pay groups': 'পে গ্রুপসমূহ',
   Payroll: 'বেতন প্রক্রিয়া',
   'Payroll {{name}} {{title}}': 'বেতন প্রক্রিয়া {{name}} {{title}}',
   'Payroll input': 'বেতন ইনপুট',
@@ -177,6 +182,8 @@ export const bn: Readonly<Record<string, string>> = {
   'Payroll run approved': 'বেতন রান অনুমোদিত',
   'Payroll summary': 'বেতনের সারসংক্ষেপ',
   'Payroll: own payslips': 'বেতন প্রক্রিয়া: নিজের বেতন স্লিপ',
+  'Pays only the contracts of this group; empty, everybody. Nobody is paid twice for a period: a regular run leaves out who another regular run of the period pays.':
+    'শুধু এই গ্রুপের চুক্তিগুলোর বেতন দেয়; খালি থাকলে সবার। কেউ এক সময়ের জন্য দুবার বেতন পান না: একটি নিয়মিত রান সেই সময়ের অন্য নিয়মিত রানে যাঁদের বেতন হয়েছে তাঁদের বাদ দেয়।',
   Payslip: 'বেতন স্লিপ',
   'Payslip line': 'বেতন স্লিপের লাইন',
   'Payslip reference': 'বেতন স্লিপের রেফারেন্স',
@@ -276,6 +283,10 @@ export const bn: Readonly<Record<string, string>> = {
   'The payslips are being computed: wait until everybody is computed, or set the run back to draft.':
     'পেস্লিপ হিসাব হচ্ছে: সবার হিসাব শেষ হওয়া পর্যন্ত অপেক্ষা করুন, অথবা রানটি খসড়ায় ফিরিয়ে নিন।',
   'The payslips’ basic and allowances.': 'বেতন স্লিপের মূল বেতন ও ভাতা।',
+  'The people paid together: a run of this group pays this contract.':
+    'যাঁদের একসাথে বেতন দেওয়া হয়: এই গ্রুপের রান এই চুক্তির বেতন দেয়।',
+  'The people paid together. Name the group on their contracts; a run of the group pays them.':
+    'যাঁদের একসাথে বেতন দেওয়া হয়। তাঁদের চুক্তিতে গ্রুপটি দিন; গ্রুপের রান তাঁদের বেতন দেয়।',
   'The person and the rule a formula failed on. Fix it, then compute again.':
     'যে ব্যক্তি ও যে নিয়মে সূত্র ব্যর্থ হয়েছে। ঠিক করে আবার হিসাব করুন।',
   'The rules this contract is paid by; without one, the person is left out of payroll runs.':

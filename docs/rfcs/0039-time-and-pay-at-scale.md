@@ -440,8 +440,33 @@ shipped shifts are `GEN` and `NIGHT` on new installations, an existing one types
 `SHIFT_<CODE>`: the approved days with hours worked on that shift, counted by PostgreSQL per batch; a shift not
 worked, or a code no shift has, reads as 0. A swapped day counts on the shift actually worked.
 
+## Implementation notes — pay groups (2026-11-29)
+
+Open question 2 answered: runs per **pay group**, the practice of large payrolls — the people paid together,
+each group a run of its own, computed side by side, approved and paid on its own.
+
+- **`payroll.group`** (*Payroll › Configuration › Pay groups*): a name, a unique code, a note; archivable; kept by
+  Payroll managers, read by officers; an import template. A contract names its group (`hr.contract.payGroup`).
+- **A run may name a group**: it pays only that group's contracts (the people and, in the batch, the contracts
+  read). A run without one pays everybody else. Corrections pay the people of the run they correct, settlements
+  their one person, as before.
+- **Paid once a period**: a regular run leaves out whoever another regular run of the company, not cancelled, pays
+  for a period that overlaps. The query starts from those runs (a handful) and reaches their payslips through
+  the run's index, so it does not grow with the payroll's history. Order does not matter: the groups' runs and a
+  run for the rest of the company can be computed in any order.
+- **The proof** gains `paid_once`: two runs computed at the same moment could both take a person before either
+  wrote its payslip; the approval's check names such people (at most five) and refuses the run.
+- **Measured** (`pnpm bench payroll`, 30 000 people, after the change): computed in 18.7 s (0.6 ms a person, as
+  before), proved in 0.30 s, approved in 0.55 s — the exclusion costs nothing measurable.
+- Demo: two groups, each demo contract in one; the demo's run pays everybody. Tests: a run per group pays its
+  group, a run for everybody the rest, a second run of a group for an overlapping period nobody, a forged
+  duplicate named by the proof and refused at approval; the batch-size test cancels each run before the next
+  pays the same people.
+- **Left**: a pay group's own calendar (paid twice a month, weekly) and payment day; one action that drafts the
+  month's run for every group.
+
 ## 7. Open questions
 
 1. Home office without a check-in: present or absent by default?
-2. Is a run per company enough, or are runs per unit / department / pay group needed (30 000 people are rarely
-   paid in one run)? Step 1 does not depend on the answer; pay groups would be a small addition.
+2. ~~Is a run per company enough, or are runs per unit / department / pay group needed?~~ Answered 2026-11-29:
+   pay groups (see their implementation notes); nobody is paid twice for a period.

@@ -84,22 +84,37 @@ export async function payrollDemo(ctx: DemoContext): Promise<string> {
           { name: 'Standard', rules: { create: STANDARD_RULES.map((r) => ({ ...r })) } } as never,
         ])
     ).ids[0];
+    // Pay groups: the people paid together; a run may pay one group (the demo's run pays everybody).
+    // A group that has the code already is used as it is.
+    const groupOf = async (name: string, code: string) => {
+      const found = await env.model('payroll.group').search({ where: { code }, limit: 1 });
+      return (
+        found.ids[0] ?? (await env.model('payroll.group').create([{ name, code } as never])).ids[0]
+      );
+    };
+    const office = await groupOf('Head office', 'HO');
+    const field = await groupOf('Field staff', 'FIELD');
     const start = ctx.date(-400);
     const people: Record<string, number> = {};
-    for (const [key, name, user, wage] of [
-      ['rahim', 'Rahim Uddin', users.rahim, '45000'],
-      ['sumi', 'Sumi Begum', users.sumi, '60000'],
+    for (const [key, name, user, wage, payGroup] of [
+      ['rahim', 'Rahim Uddin', users.rahim, '45000', office],
+      ['sumi', 'Sumi Begum', users.sumi, '60000', field],
     ] as const) {
       const found = await env.model('hr.employee').search({ where: { user }, limit: 1 });
       const employee =
         found.ids[0] ?? (await env.model('hr.employee').create([{ name, user } as never])).ids[0];
       if (employee === undefined) continue;
       people[key] = employee;
-      const contract = await env
-        .model('hr.contract')
-        .create([
-          { name: `${name} — employment`, employee, dateStart: start, wage, structure } as never,
-        ]);
+      const contract = await env.model('hr.contract').create([
+        {
+          name: `${name} — employment`,
+          employee,
+          dateStart: start,
+          wage,
+          structure,
+          payGroup,
+        } as never,
+      ]);
       await env.model('hr.contract').browse(contract.ids).start();
     }
     // Last month, whole.
@@ -131,5 +146,5 @@ export async function payrollDemo(ctx: DemoContext): Promise<string> {
     await env.flush();
     await env.model('payroll.run').browse(run.ids).compute();
   });
-  return 'Payroll: the Standard structure, two contracts on it, a loan, a bonus, last month’s run computed to approve.';
+  return 'Payroll: the Standard structure, two pay groups, two contracts on it, a loan, a bonus, last month’s run computed to approve.';
 }

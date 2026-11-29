@@ -1032,14 +1032,23 @@ fix the rule and press *Compute* again. Measured (`pnpm bench payroll`, a month 
 people in about 20 seconds, 0.7 ms a person whatever the size — before this, 7 500 people took 291 seconds and
 30 000 did not finish in half an hour. The *Payslips* tile on the run opens its payslips as a paged list.
 
+**Pay groups** (RFC 0039 §7, *Payroll › Configuration › Pay groups*, kept by Payroll managers): the people paid
+together — head office, the factory floor, drivers —, each with a name and a code. A contract names its group;
+a run given a group pays only that group's contracts, and a run without one pays everybody else. So a large
+workforce is paid in several runs that are **computed side by side** in the background, each approved and paid
+on its own, and a problem in one group does not hold the others. **Nobody is paid twice for a period**: a regular
+run leaves out whoever another regular run of the company already pays for an overlapping period (corrections
+and final settlements are their own), and the approval's proof checks it again in the database, which also
+catches two runs computed at the same moment. Runs are grouped by pay group in the list.
+
 **The proof of a run.** Before a run is approved the server proves it, over every payslip: everybody the run pays
-has exactly one payslip, every payslip is the sum of its lines to the poisha, and the run's figures are its
+has exactly one payslip, nobody is also paid by another regular run of the period, every payslip is the sum of its lines to the poisha, and the run's figures are its
 payslips'. A run that does not add up is not approved — it says which payslips and is computed again. The same
 proof at any time (a quarter of a second for 30 000 people):
 
 ```http
 GET /api/v1/payroll/runs/<id>/check
-→ { "ok": true, "checks": [ { "check": "people" | "one_each" | "payslips_add_up" | "totals", "ok", "detail" } ] }
+→ { "ok": true, "checks": [ { "check": "people" | "paid_once" | "one_each" | "payslips_add_up" | "totals", "ok", "detail" } ] }
 ```
 
 It proves the arithmetic, not the rules: a wrong formula gives payslips that add up. Read the explanation on each
