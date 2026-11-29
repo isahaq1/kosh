@@ -114,4 +114,5 @@ An app that needs an answer for somebody who is not signed in — Live chat's vi
 company now (`ok`, `off`, `budget`), and `json(about, request)` returns one answer constrained to a JSON schema.
 The rules are the assistant's own: off until an Administrator switched it on for the company, within the month's
 budget, every call logged with what it was for and its tokens — never its content, and nobody named when nobody
-was signed in. See *The assistant answers first* in docs/modules.md.
+was signed in. See *The assistant answers first* in docs/modules.md. Knowledge's *Ask* uses the same service for
+somebody who is signed in: the call names them, and it reads only the articles they may read.

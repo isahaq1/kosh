@@ -375,8 +375,17 @@ The trip of a Stockroom transfer from its gate details, drivers' licences from W
   editor reads it; wider than the parent both ways; handing an article over; links to a contact by someone with
   and without Contacts, to nothing, to an unknown model, from an article only read; a record's articles per
   person; search in the text, not in the markup, not across rules, a pattern taken as text; two browser tests.
-- **Left out**: the AI assistant reading articles (a bridge with `@kosh/assistant`, as Live chat's); versions of
-  an article's content (the activity log leaves rich text out); a panel of a record's articles on every form;
+- **Ask Knowledge** (2026-11-29): not a bridge module — the assistant is not an app — but a route of Knowledge's
+  own that finds `assistantService(context)` when it is asked, as Live chat's answerer does: `off` when the
+  assistant is missing, switched off or over budget. The articles are found by PostgreSQL by the question's
+  words (letters of any script, without words that say nothing in English and Bangla; a title counts three
+  times), then kept only where the asker's record rules allow — so a private article of someone else is never
+  sent to the model. At most twelve and 40 000 characters, each cut at 12 000. The answer names articles by the
+  numbers they were given under; any other number is dropped, and *found* without a source is not found. No
+  call when no article has the words. The page says the answer is the AI's and to check the articles. Tests:
+  the words; the text and its limits; the answer read; off; the asker's articles only, another's private one
+  neither read nor named; nothing asked; logged; a browser test with the fake client.
+- **Left out**: versions of an article's content (the activity log leaves rich text out); a panel of a record's articles on every form;
   favourites; templates; articles published on the website.
 
 ## Step 8 — Field service (design and notes, 2026-11-27)
@@ -400,7 +409,15 @@ The trip of a Stockroom transfer from its gate details, drivers' licences from W
   three ways; signing off site, without a name, as another technician, twice; the lines frozen; no signature
   asked; the route of a day, another technician's, a dispatcher's view; the invoice and none when not charged;
   two browser tests.
-- **Left out**: parts taken out of stock (a bridge with Stockroom, as Repairs'); the signing pad on the form (the
+- **`field_service_stock`** (2026-11-27): Field service now has the hooks Repairs has — `started`,
+  `finishing` (in the finish's `before`, so a refusal refuses the finish), `cancelled`. The transfer goes from
+  *Parts from* (an internal location: a van, a branch; refused otherwise) or the main stock to a *Field service*
+  location. Unlike Repairs, parts are added on site: at finishing the transfer is compared with the lines and,
+  when they differ and it is not done, cancelled and made again from them, then validated — or refused with what
+  is short. Tests: reserved at the start, a part added on site refused while short then taken out, the van, a
+  place without stock, cancelled and released, labour alone, the signature still asked first; as a technician
+  with no stock right.
+- **Left out**: the signing pad on the form (the
   route takes the drawing; the phone screen is to come); travel time and opening hours in the route; recurring
   visits from a maintenance contract; the customer told when the technician is on the way.
 

@@ -1848,10 +1848,18 @@ POST /api/v1/models/rental.order/<id>/transitions/confirm | pickup | receive | c
   that does not exist or that its maker may not read. A record's articles are those one may read.
 - **Search** finds the title and the text (not the markup), and only what one may read.
 - These are record rules: the same in lists, search, exports and the API.
+- **Ask** (Knowledge › Ask): a question answered by the AI assistant (docs/assistant.md) from the articles the
+  person asking may read — found by the database by the question's words, at most twelve, best first —, with
+  the articles it comes from as links. Another person's private article is never read, and an article the model
+  names that it was not given is dropped. When no article has the question's words, nothing is asked. Off until
+  an Administrator switched the assistant on for the company; within its budget; every question logged under
+  `knowledge` without its content.
 
 ```http
-GET /api/v1/knowledge/search?q=leave            # { items: [{ id, name, icon, snippet }] }
-GET /api/v1/knowledge/for?model=res.partner&id=7  # the record's articles
+GET  /api/v1/knowledge/search?q=leave            # { items: [{ id, name, icon, snippet }] }
+GET  /api/v1/knowledge/for?model=res.partner&id=7  # the record's articles
+POST /api/v1/knowledge/ask { "question": "How do I ask for leave?" }
+     # { state: ok | off | budget | refused | failed, found, answer, sources: [{ id, name, icon }], read }
 ```
 
 ## Field service
@@ -1873,6 +1881,11 @@ GET /api/v1/knowledge/for?model=res.partner&id=7  # the record's articles
   prints as a *Visit report*.
 - **With Accounting** (`@kosh/field_service_account` comes by itself): a charged visit that is done gets a draft
   customer invoice with its parts and labour. A technician needs no Accounting role.
+- **With Stockroom** (`@kosh/field_service_stock` comes by itself): the parts come from *Parts from* — a
+  technician's van, a branch — or the main stock. Starting the visit reserves the parts planned; the visit done
+  takes out the parts on its lines then, those added on site too, and is refused while some are short where they
+  are taken from (the message names them and what is missing); cancelling releases them. Labour moves nothing, and
+  a technician needs no Stockroom role.
 
 ```http
 GET  /api/v1/field-service/route?date=2026-11-28[&technician=<user>]   # { stops: [{ customer, legKm, … }], totalKm }
