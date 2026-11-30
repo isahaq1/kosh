@@ -8,6 +8,7 @@ import { helpdesk } from '@kosh/helpdesk';
 import { livechat } from '@kosh/livechat';
 import { defineModule } from '@kosh/modules-sdk';
 import { stat } from '@kosh/views';
+import { livechatHelpdeskDemo } from './demo.js';
 import { livechatHelpdeskShutro } from './module.js';
 
 export { ChatTicket, ChatTickets, livechatHelpdeskShutro } from './module.js';
@@ -15,6 +16,7 @@ export { ChatTicket, ChatTickets, livechatHelpdeskShutro } from './module.js';
 export const livechatHelpdesk: ReturnType<typeof defineModule> = defineModule({
   shutro: livechatHelpdeskShutro,
   kosh: '^0.1.0',
+  hooks: { demo: livechatHelpdeskDemo },
   depends: [livechat, helpdesk],
   bridge: [livechat, helpdesk],
   // Bangla for the labels it serves (RFC 0023 §3.1; `pnpm i18n:extract`).

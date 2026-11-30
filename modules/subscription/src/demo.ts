@@ -16,6 +16,9 @@ export async function subscriptionDemo(ctx: DemoContext): Promise<string> {
         { name: 'Yearly, 14 days to try', unit: 'year', interval: 1, trialDays: 14 },
       ])
     ).ids;
+    const vat = (
+      await env.model('account.tax').search({ where: { name: 'VAT 15%' } as never, limit: 1 })
+    ).ids[0];
     const [support, seats, messages] = (
       await env.model('product.product').create([
         { name: 'Support plan', kind: 'service', listPrice: '5000' },
@@ -39,7 +42,8 @@ export async function subscriptionDemo(ctx: DemoContext): Promise<string> {
         dateStart: ctx.date(-40),
         lines: {
           create: [
-            { product: support, quantity: '1' },
+            // The support line names its tax; the others take their product's.
+            { product: support, quantity: '1', taxes: { set: vat === undefined ? [] : [vat] } },
             { product: seats, quantity: '8' },
             { product: messages, kind: 'usage', quantity: '0' },
           ],

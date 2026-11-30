@@ -18,6 +18,7 @@ import {
 import { contacts } from '@kosh/contacts';
 import { defineModule, type KoshModule, type LocalizationSpec } from '@kosh/modules-sdk';
 import { field } from '@kosh/views';
+import { l10nBdDemo } from './demo.js';
 import { MUSHAK_DOCUMENTS } from './documents.js';
 import { l10nBdShutro } from './module.js';
 import { registerMushakRoutes } from './routes.js';
@@ -144,7 +145,7 @@ export const l10nBd: KoshModule = defineModule({
   localization: BANGLADESH,
   // The tax invoice, the credit note and the VDS certificate (printed when Reporting is installed).
   documents: MUSHAK_DOCUMENTS,
-  hooks: { defaults: (env) => localize(env) },
+  hooks: { defaults: (env) => localize(env), demo: l10nBdDemo },
   routes: registerMushakRoutes,
   // Accounting › Reporting › Mushak returns: the registers and the monthly return.
   actions: {

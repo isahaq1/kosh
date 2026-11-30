@@ -20,6 +20,7 @@ import { payroll } from '@kosh/payroll';
 import { audit, HttpProblem, type ModuleContext } from '@kosh/server';
 import { action, form, list, search } from '@kosh/views';
 import type { Env } from './.kosh/bindings.js';
+import { hrAccrualDemo } from './demo.js';
 import {
   AccrualBalance,
   AccrualEntry,
@@ -173,6 +174,7 @@ export const hrAccrual: ReturnType<typeof defineModule> = defineModule({
     user: { label: 'Leave balances', groups: ['hr_accrual.user'] },
   },
   routes: (context: ModuleContext) => registerAccrualRoutes(context),
+  hooks: { demo: hrAccrualDemo },
   // Exceptions to the module standard (RFC 0023), each with its reason.
   standard: {
     waive: [

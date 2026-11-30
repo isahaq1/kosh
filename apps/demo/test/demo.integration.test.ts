@@ -28,6 +28,8 @@ let dir: string;
 let host: AppHost;
 let company: number;
 let loaded: { module: string; summary: string }[];
+/** The tables the demo left empty, measured right after it loaded (before the tests sign anyone in). */
+const emptyAfterDemo: string[] = [];
 const tokens = new Map<string, string>();
 
 // biome-ignore lint/suspicious/noExplicitAny: test assertions read untyped JSON responses
@@ -62,6 +64,8 @@ beforeAll(async () => {
     parseNumeric: orm.toDecimal,
   });
   dir = await mkdtemp(join(tmpdir(), 'kosh-demo-'));
+  // A file store, as the demo app has: seeders attach files (documents, a message's file) when there is one.
+  process.env['KOSH_STORAGE_DIR'] = await mkdtemp(join(tmpdir(), 'kosh-demo-files-'));
   const catalogue = demoCatalogue();
   await recordInstalledApps(driver, [], [], 'test');
   await applyApps(
@@ -91,6 +95,16 @@ beforeAll(async () => {
     modules: host.server.registry.loaded.modules,
     company,
   });
+  for (const { t } of await driver.query<{ t: string }>({
+    text: "SELECT table_name AS t FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1",
+    params: [],
+  })) {
+    const [row] = await driver.query<{ any: boolean }>({
+      text: `SELECT EXISTS (SELECT 1 FROM "${t}") AS any`,
+      params: [],
+    });
+    if (row?.any !== true) emptyAfterDemo.push(t);
+  }
 }, 300_000);
 
 afterAll(async () => {
@@ -109,6 +123,7 @@ test('every app with demo data loaded it, once', async () => {
     'accounting',
     'approvals',
     'attendance',
+    'automation',
     'calendar',
     'contacts',
     'crm',
@@ -119,34 +134,54 @@ test('every app with demo data loaded it, once', async () => {
     'fleet',
     'helpdesk',
     'hr',
+    'hr_accrual',
     'hr_appraisal',
     'indent',
     'knowledge',
+    'l10n_bd',
     'livechat',
+    'livechat_crm',
+    'livechat_helpdesk',
     'loyalty',
     'maintenance',
+    'maintenance_stock',
     'marketing',
+    'messaging',
+    'notify',
+    'payment',
     'payroll',
+    'portal',
     'pos',
     'product',
     'production',
+    'production_account',
     'project',
+    'project_account',
+    'project_billing',
+    'project_purchase',
     'purchase',
     'purchase_account',
     'purchase_stock',
     'quality',
+    'quality_production',
+    'quality_stock',
     'recruitment',
     'rental',
     'repair',
+    'reporting',
     'sale_account',
     'sale_project',
     'sale_stock',
     'sales',
+    'settings',
+    'sign',
     'stock',
+    'stock_account',
     'subscription',
     'survey',
     'todo',
     'trade_finance',
+    'trade_finance_account',
     'website',
     'website_sale',
     'worktime',
@@ -178,18 +213,26 @@ test('every app with demo data loaded it, once', async () => {
     text: 'SELECT count(*)::text AS n FROM kosh_module WHERE demo_at IS NOT NULL',
     params: [],
   });
-  expect(Number(marks[0]?.n)).toBe(46);
+  expect(Number(marks[0]?.n)).toBe(67);
 });
 
 test('the salesperson sees the orders and the invoices made from them; the buyer the approvals', async () => {
   const orders = await get('/api/v1/models/sale.order?fields=state&order=id+asc', 'rahim');
-  expect(orders.items.map((o: Json) => o.state)).toEqual(['sale', 'sale', 'sale', 'sent', 'draft']);
+  expect(orders.items.map((o: Json) => o.state)).toEqual([
+    'sale',
+    'sale',
+    'sale',
+    'sent',
+    'draft',
+    // Filled from the quotation template.
+    'draft',
+  ]);
   const invoices = await get(
     `/api/v1/models/account.move?fields=state,paymentState&${filter({ kind: 'out_invoice' })}&order=id+asc`,
     'rahim',
   );
-  // Three posted by the accounting demo (one paid, one in part), three drafts from the confirmed orders, and three
-  // for the paid places at Event Hub's supplier day.
+  // Three posted by the accounting demo (one paid, one in part), three drafts from the confirmed orders, a project's
+  // billing statement posted, and three for the paid places at Event Hub's supplier day.
   expect(invoices.items.map((i: Json) => i.state)).toEqual([
     'posted',
     'posted',
@@ -197,6 +240,7 @@ test('the salesperson sees the orders and the invoices made from them; the buyer
     'draft',
     'draft',
     'draft',
+    'posted',
     'draft',
     'draft',
     'draft',
@@ -207,18 +251,23 @@ test('the salesperson sees the orders and the invoices made from them; the buyer
     'not_paid',
   ]);
   const purchases = await get('/api/v1/models/purchase.order?fields=state&order=id+asc', 'karim');
-  expect(purchases.items.map((o: Json) => o.state)).toEqual([
+  // The buyer's own orders at every stage of the approval policy; then the procurement chain's (requests for
+  // quotation, a comparative statement's orders, orders under agreements).
+  expect(purchases.items.map((o: Json) => o.state).slice(0, 5)).toEqual([
     'purchase',
     'purchase',
     'purchase',
     'to_approve',
     'draft',
   ]);
+  expect(purchases.items.length).toBeGreaterThan(5);
   const bills = await get(
     `/api/v1/models/account.move?fields=state&${filter({ kind: 'in_invoice' })}`,
     'dina',
   );
-  expect(bills.items).toHaveLength(2 + 3); // two posted bills, three drafts from the confirmed orders
+  // Two posted bills, three drafts from the confirmed orders, and three more: a project's costs and two
+  // landed-cost vendors.
+  expect(bills.items).toHaveLength(2 + 3 + 3);
   const inbox = await get('/api/v1/approvals/inbox', 'dina');
   const waitingPurchases = (inbox.requests as Json[]).filter(
     (r) => r.targetModel === 'purchase.order',
@@ -236,19 +285,24 @@ test('the salesperson sees the orders and the invoices made from them; the buyer
 test('projects, tasks and the timesheets of their authors; the service products create tasks', async () => {
   const projects = await get('/api/v1/models/project.project?fields=name,taskCount,hours', 'sumi');
   expect(projects.items.map((p: Json) => [p.name, p.taskCount])).toEqual([
-    ['Bengal Steel plant extension', 3],
+    ['Bengal Steel expansion programme', 0],
+    ['Bengal Steel plant extension', 4],
+    ['Meghna warehouse automation', 1],
     ['Customer support', 2],
   ]);
   const mine = await get('/api/v1/models/project.timesheet?fields=hours', 'sumi');
-  expect(mine.items).toHaveLength(3);
+  expect(mine.items).toHaveLength(5);
   const all = await get('/api/v1/models/project.timesheet?fields=hours', 'dina');
-  expect(all.items).toHaveLength(5);
+  expect(all.items).toHaveLength(7);
   const products = await get(
     `/api/v1/models/product.product?fields=name,serviceTracking&${filter({ kind: 'service', saleOk: true })}&order=name+asc`,
     'dina',
   );
   expect(products.items.map((p: Json) => [p.name, p.serviceTracking])).toEqual([
     ['Consulting day', 'none'],
+    // Landed costs' services, bought, not sold as work.
+    ['Customs duty', 'none'],
+    ['Inland freight', 'none'],
     ['Installation hours', 'task'],
     ['Site audit', 'project'],
     // Subscriptions' services: sold again and again, they make no task.
@@ -260,6 +314,75 @@ test('projects, tasks and the timesheets of their authors; the service products 
 
 // RFC 0039 §5b: a line's link to its parent is indexed by the server, whatever its module declared. (Approving a
 // payroll run of thirty thousand people took 172 seconds for want of one such index.)
+/**
+ * The tables a demo leaves empty, each with why: what only the running system, a person's own sign-in or an outside
+ * service fills. Every other table of every installed app holds demo data — a feature without any is not tried by
+ * anyone who opens the demo.
+ */
+const EMPTY_BY_NATURE: Readonly<Record<string, string>> = {
+  account_followup_sent: 'a reminder sent needs email or texts configured',
+  account_followup_sent_move_rel: 'a reminder sent needs email or texts configured',
+  account_opening: 'opening balances load once into books nothing was posted to',
+  account_opening_check: 'opening balances load once into books nothing was posted to',
+  account_tax_component: 'tax components split India’s GST; the demo is a Bangladesh company',
+  approval_link: 'one-time decision links are emailed to approvers',
+  attendance_device_punch: 'punches come from a real attendance machine',
+  auth_api_key: 'a secret made by a person for their own integration',
+  auth_passkey: 'a person’s own passkey',
+  auth_passkey_challenge: 'made during a passkey sign-in',
+  auth_policy:
+    'one row once an Administrator changes the security policy; its defaults apply until then',
+  auth_scim_group: 'filled by a directory (Entra, Okta) provisioning people',
+  auth_scim_member: 'filled by a directory provisioning people',
+  auth_scim_token: 'a secret for a directory',
+  auth_scim_user: 'filled by a directory provisioning people',
+  auth_session: 'made when someone signs in',
+  auth_sso_identity: 'made by a sign-in through an identity provider',
+  auth_sso_provider: 'an identity provider needs the company’s own registration',
+  auth_sso_state: 'made during a single sign-on',
+  automation_cursor: 'kept by the running automation engine',
+  automation_run: 'written when a rule runs on the running server',
+  calendar_feed: 'a person’s own secret calendar address',
+  calendar_sync_account: 'a person’s Google or Microsoft account',
+  calendar_sync_link: 'made by calendar sync with a real account',
+  calendar_sync_state: 'made by calendar sync with a real account',
+  kosh_app_snapshot: 'made when an app is uninstalled with its data',
+  kosh_idempotency: 'made by requests that carry an idempotency key',
+  kosh_image: 'thumbnails the browser uploads',
+  kosh_merge: 'made when duplicates are merged',
+  kosh_setting: 'a changed app setting; their defaults apply until then',
+  mail_inbound_message: 'mail received by the server',
+  mail_outgoing: 'mail the running server sends',
+  mail_outgoing_attachment_rel: 'mail the running server sends',
+  notify_delivery: 'deliveries of the running notification pipeline',
+  notify_preference: 'a person’s own choices; the defaults apply until then',
+  notify_push_subscription: 'a browser that allowed push notifications',
+  notify_settings: 'a person’s own choices; the defaults apply until then',
+  oauth_code: 'made during an OAuth sign-in',
+  oauth_grant: 'made when a person consents to an app',
+  oauth_token: 'made when a person consents to an app',
+  payment_transaction: 'made when a customer pays online',
+  portal_signature: 'a customer signs in the quotation portal, which the demo does not install',
+  report_output: 'made when a scheduled report runs',
+  report_output_res_users_rel: 'made when a scheduled report runs',
+  shutro_dead_event: 'events the running server could not handle',
+  shutro_job: 'the running server’s job queue',
+  shutro_role_field: 'a field-security override would change who may write a field for everyone',
+  shutro_subscription: 'kept by the running event subscribers',
+  webhook_delivery: 'deliveries to an outside system',
+  webhook_endpoint: 'points at an outside system',
+  webhook_inbound: 'calls from an outside system',
+  webhook_subscription: 'points at an outside system',
+};
+
+test('every table of every installed app holds demo data, but those only the running system fills', async () => {
+  const empty = emptyAfterDemo;
+  // A table empty without a reason is a feature nobody can try in the demo: give it demo data.
+  expect(empty.filter((t) => !(t in EMPTY_BY_NATURE))).toEqual([]);
+  // A reason that no longer holds (the table has data now) is taken out of the list.
+  expect(Object.keys(EMPTY_BY_NATURE).filter((t) => !empty.includes(t))).toEqual([]);
+});
+
 test('every line is indexed by its parent, in the database', async () => {
   const leading = async (table: string) =>
     (

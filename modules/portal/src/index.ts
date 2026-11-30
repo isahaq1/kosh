@@ -4,6 +4,7 @@
  * holding only `portal.user`, kept to the portal's API by the server — and how they get in: an invitation from a
  * portal access manager, a one-time link to choose a password, and revocation.
  */
+
 import { contacts } from '@kosh/contacts';
 import { mailerFromEnv } from '@kosh/mail';
 import { messaging } from '@kosh/messaging';
@@ -11,6 +12,7 @@ import { defineModule, type KoshModule } from '@kosh/modules-sdk';
 import { reporting } from '@kosh/reporting';
 import { base, type ModuleContext } from '@kosh/server';
 import { portalAnnouncer } from './announce.js';
+import { portalDemo } from './demo.js';
 import { portalShutro } from './module.js';
 import { type PortalRoutesOptions, registerPortalRoutes } from './routes.js';
 import { registerPortalDocumentRoutes } from './routes-documents.js';
@@ -53,6 +55,7 @@ export function createPortal(
     // Bangla for the labels it serves (RFC 0023 §3.1; `pnpm i18n:extract`).
     i18n: { bn: () => import('./i18n/bn.js') },
     accessLevels: { manager: { label: 'Portal access', groups: ['portal.manager'] } },
+    hooks: { demo: portalDemo },
     externalGroups: ['portal.user'],
     privateModels: ['portal.invitation', 'portal.signature', 'portal.announcement'],
     // "Portal access" on the contact form, under the ways to reach them.

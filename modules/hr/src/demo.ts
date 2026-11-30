@@ -1,6 +1,8 @@
 /**
- * Workforce's demo data (RFC 0008 §5.8): two departments, three employees — Dina heads Operations and manages Rahim
- * and Sumi — and Rahim's casual leave waiting for Dina's decision. People who are already employees are reused.
+ * Workforce's demo data (RFC 0008 §5.8): two departments with their approvers, four positions, three employees with
+ * their joining dates and tags — Dina heads Operations and manages Rahim and Sumi —, Rahim's casual leave waiting for
+ * Dina's decision, his tour to Chattogram approved and Sumi's to Sylhet waiting, Sumi's day of home office approved
+ * and Rahim's waiting. People who are already employees are reused.
  */
 import type { DemoContext } from '@kosh/modules-sdk';
 import { idByName } from '@kosh/modules-sdk';
@@ -21,7 +23,7 @@ async function workday(ctx: DemoContext, env: Env, from: number): Promise<string
 export async function hrDemo(ctx: DemoContext): Promise<string> {
   const rahimUser = await ctx.as(RAHIM, async (raw) => (raw as Env).userId);
   const sumiUser = await ctx.as(SUMI, async (raw) => (raw as Env).userId);
-  const rahim = await ctx.as(DINA, async (raw) => {
+  const people = await ctx.as(DINA, async (raw) => {
     const env = raw as Env;
     /** The user's employee: the existing one, else a new one with these details. */
     const employee = async (
@@ -36,20 +38,127 @@ export async function hrDemo(ctx: DemoContext): Promise<string> {
       }
       return (await env.model('hr.employee').create([{ name, user, ...details } as never])).ids[0];
     };
-    const ops = (await env.model('hr.department').create([{ name: 'Operations' }])).ids[0] ?? null;
-    await env.model('hr.department').create([{ name: 'Finance' }]);
+    // Dina approves for both departments when an approval level asks for the department's approvers.
+    const ops =
+      (
+        await env
+          .model('hr.department')
+          .create([{ name: 'Operations', approvalUsers: { set: [env.userId] } } as never])
+      ).ids[0] ?? null;
+    const finance =
+      (
+        await env
+          .model('hr.department')
+          .create([{ name: 'Finance', approvalUsers: { set: [env.userId] } } as never])
+      ).ids[0] ?? null;
+    const job = async (name: string, department: number | null) =>
+      (await env.model('hr.job').create([{ name, department } as never])).ids[0] ?? null;
+    const jobs = {
+      head: await job('Operations manager', ops),
+      store: await job('Store officer', ops),
+      field: await job('Field supervisor', ops),
+    };
+    await job('Accountant', finance);
+    const tags = (
+      await env.model('hr.employee.tag').create([
+        { name: 'Key holder', color: 2 },
+        { name: 'First aid', color: 4 },
+        { name: 'Night shift', color: 6 },
+      ] as never)
+    ).ids;
+    const [keyHolder, firstAid, night] = tags;
     const dina = await employee('Dina Rahman', env.userId, {
       department: ops,
+      job: jobs.head,
+      jobTitle: 'Head of Operations',
       workEmail: 'dina@example.test',
+      hireDate: ctx.date(-1500),
+      tags: { set: [keyHolder] },
     });
-    const r = await employee('Rahim Uddin', rahimUser, { department: ops, manager: dina });
-    await employee('Sumi Begum', sumiUser, { department: ops, manager: dina });
+    const r = await employee('Rahim Uddin', rahimUser, {
+      department: ops,
+      manager: dina,
+      job: jobs.store,
+      jobTitle: 'Store officer',
+      workPhone: '+880 2 5501 2234',
+      hireDate: ctx.date(-400),
+      tags: { set: [keyHolder, firstAid] },
+    });
+    const s = await employee('Sumi Begum', sumiUser, {
+      department: ops,
+      manager: dina,
+      job: jobs.field,
+      jobTitle: 'Field supervisor',
+      mobile: '+880 1711 223344',
+      hireDate: ctx.date(-700),
+      tags: { set: [night] },
+    });
     if (ops !== null)
       await env
         .model('hr.department')
         .browse([ops])
         .write({ head: dina ?? null });
-    return r;
+    return { rahim: r, sumi: s };
+  });
+  const rahim = people.rahim;
+  const sumi = people.sumi;
+  // Tours and home office: asked by the person, decided by Dina, their manager.
+  const asked = await ctx.as(RAHIM, async (raw) => {
+    const env = raw as Env;
+    const tour = await env.model('hr.tour').create([
+      {
+        employee: rahim as never,
+        dateFrom: await workday(ctx, env, -16),
+        dateTo: await workday(ctx, env, -14),
+        places: 'Chattogram depot, Feni warehouse',
+        purpose: 'Quarterly stock count at the Chattogram depot and the Feni warehouse.',
+        travelBy: 'rail',
+        advanceAmount: '8000',
+      } as never,
+    ]);
+    await env.model('hr.tour').browse(tour.ids).submit();
+    const day = await workday(ctx, env, 12);
+    const remote = await env.model('hr.remote').create([
+      {
+        employee: rahim as never,
+        dateFrom: day,
+        dateTo: day,
+        reason: 'Waiting at home for the gas line to be repaired.',
+      } as never,
+    ]);
+    await env.model('hr.remote').browse(remote.ids).submit();
+    return { tour: tour.ids };
+  });
+  const sumiAsked = await ctx.as(SUMI, async (raw) => {
+    const env = raw as Env;
+    const tour = await env.model('hr.tour').create([
+      {
+        employee: sumi as never,
+        dateFrom: await workday(ctx, env, 20),
+        dateTo: await workday(ctx, env, 22),
+        places: 'Sylhet, Moulvibazar',
+        purpose: 'Visiting the tea garden customers before the new season.',
+        travelBy: 'road',
+        advanceAmount: '12000',
+      } as never,
+    ]);
+    await env.model('hr.tour').browse(tour.ids).submit();
+    const day = await workday(ctx, env, 6);
+    const remote = await env.model('hr.remote').create([
+      {
+        employee: sumi as never,
+        dateFrom: day,
+        dateTo: day,
+        reason: 'Writing the monthly field report without interruptions.',
+      } as never,
+    ]);
+    await env.model('hr.remote').browse(remote.ids).submit();
+    return { remote: remote.ids };
+  });
+  await ctx.as(DINA, async (raw) => {
+    const env = raw as Env;
+    await env.model('hr.tour').browse(asked.tour).approve();
+    await env.model('hr.remote').browse(sumiAsked.remote).approve();
   });
   // Rahim asks for a day off; Dina decides.
   await ctx.as(RAHIM, async (raw) => {
@@ -77,5 +186,5 @@ export async function hrDemo(ctx: DemoContext): Promise<string> {
     ]);
     await env.model('hr.leave').browse(made.ids).submit();
   });
-  return 'Workforce: 2 departments, 3 employees, a leave request waiting.';
+  return 'Workforce: 2 departments with their approvers, 4 positions, 3 tags, 3 employees, a leave request waiting, 2 tours and 2 home-office requests (one of each approved).';
 }

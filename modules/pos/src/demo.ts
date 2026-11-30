@@ -51,9 +51,12 @@ export async function posDemo(ctx: DemoContext): Promise<string> {
       .create([{ shop: shop as never, openingCash: orm.toDecimal('5000') } as never]);
     const [sessionId] = session.ids;
     if (sessionId === undefined) return;
-    const products = await env
-      .model('product.product')
-      .search({ where: { saleOk: true, kind: 'goods' }, order: ['id asc'], limit: 2 });
+    // With their taxes, which a sale line takes as the register's route gives them (prices include them).
+    const products = await (
+      await env
+        .model('product.product')
+        .search({ where: { saleOk: true, kind: 'goods' }, order: ['id asc'], limit: 2 })
+    ).load({ taxes: true });
     const [first, second] = [...products];
     if (first === undefined) return;
     const sale = async (
@@ -72,6 +75,7 @@ export async function posDemo(ctx: DemoContext): Promise<string> {
               quantity: orm.toDecimal(l.quantity),
               priceUnit: l.product.listPrice,
               discount: orm.toDecimal(0),
+              taxes: { set: [...l.product.taxes].map((t) => t.id) },
             })),
           },
           payments: {

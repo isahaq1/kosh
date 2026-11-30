@@ -28,6 +28,7 @@ import { action, form, list, search } from '@kosh/views';
 import type { FastifyInstance } from 'fastify';
 import type { Env } from './.kosh/bindings.js';
 import { bkashFromEnvironment } from './bkash.js';
+import { paymentDemo } from './demo.js';
 import { PaymentProvider, PaymentTransaction, paymentShutro } from './module.js';
 import {
   ADAPTERS,
@@ -756,6 +757,7 @@ export function paymentModule(options: PaymentOptions = {}): KoshModule {
     accessLevels: {
       manager: { label: 'Payment providers', groups: ['account.manager'] },
     },
+    hooks: { demo: paymentDemo },
     inboundWebhooks: callbackHooks(adapters),
     actions: {
       'payment.action_providers': action(PaymentProvider, {

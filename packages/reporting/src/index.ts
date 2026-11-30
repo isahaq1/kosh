@@ -5,10 +5,12 @@
  * Playwright), scheduled reports (Shutro jobs, delivery adapters), dashboards and spreadsheets. Views are in
  * `@kosh/reporting/web`.
  */
+
 import { defineModule } from '@kosh/modules-sdk';
 import { base, type ModuleContext } from '@kosh/server';
 import type { Env } from '@kosh/server/orm';
 import { dashboard, form, list, spreadsheet } from '@kosh/views';
+import { reportingDemo } from './demo.js';
 import { closeDocuments } from './documents.js';
 import { reportingShutro } from './models.js';
 import { installOverviews, registerOverviewRoutes } from './overviews.js';
@@ -179,6 +181,8 @@ export const reporting: ReturnType<typeof defineModule> = defineModule({
   hooks: {
     defaults: async (env, modules) =>
       `${await installTemplates(env as Env, modules)} document template(s), ${await installOverviews(env as Env, modules)} overview(s) installed`,
+
+    demo: reportingDemo,
   },
   routes: (context: ModuleContext) => {
     registerReportRoutes(context);

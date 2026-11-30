@@ -72,8 +72,33 @@ export async function assetDemo(ctx: DemoContext): Promise<string> {
         rate: '30',
         lifeMonths: 60,
       },
+      {
+        name: 'Brick press',
+        code: 'FA-0003',
+        category: vehicles,
+        value: '1800000',
+        salvage: '100000',
+        dateAcquired: ctx.date(-75),
+        dateInUse: ctx.date(-70),
+        method: 'units',
+        totalUnits: '2000000',
+        lifeMonths: 60,
+      },
     ] as never);
     await env.flush();
+    // The press is depreciated by the bricks it makes: each month's count, on the month's last day.
+    const press = assets.ids[2];
+    const monthEnd = (back: number) => {
+      const today = new Date(`${ctx.date(0)}T00:00:00Z`);
+      return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - back + 1, 0))
+        .toISOString()
+        .slice(0, 10);
+    };
+    if (press !== undefined)
+      await env.model('account.asset.usage').create([
+        { asset: press, date: monthEnd(2), units: '38000' },
+        { asset: press, date: monthEnd(1), units: '41500' },
+      ] as never);
     await env.model('account.asset').browse(assets.ids).confirm();
     await env.flush();
     const posted = await env.asSuperuser({ reason: 'demo depreciation' }, async (su) => {
@@ -81,6 +106,6 @@ export async function assetDemo(ctx: DemoContext): Promise<string> {
       await su.flush();
       return n;
     });
-    return `Fixed assets: 3 categories, 2 assets, ${posted} months of depreciation posted.`;
+    return `Fixed assets: 3 categories, 3 assets (one by units produced), ${posted} months of depreciation posted.`;
   });
 }

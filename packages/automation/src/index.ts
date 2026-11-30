@@ -5,10 +5,12 @@
  * a record, run a module action") are records of the Automation app, evaluated by an engine on Shutro's audit
  * trail and outbox, exactly once per change, as the actor or the system, with a run log.
  */
+
 import { chatterContext, messaging } from '@kosh/messaging';
 import { type AutomationActionSpec, defineModule } from '@kosh/modules-sdk';
 import { base, type ModuleContext } from '@kosh/server';
 import { action, form, list, search } from '@kosh/views';
+import { automationDemo } from './demo.js';
 import { type AutomationContext, startAutomation } from './engine.js';
 import { automationShutro } from './models.js';
 import { installModuleRules } from './module-rules.js';
@@ -117,6 +119,8 @@ export function automationModule(options: AutomationOptions = {}): ReturnType<ty
           ? undefined
           : `module rules: ${created} created, ${updated} updated, ${archived} archived`;
       },
+
+      demo: automationDemo,
     },
     actions: {
       'automation.action_rules': action('automation.rule', {

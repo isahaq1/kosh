@@ -6,9 +6,11 @@
  * (`@kosh/notify/web`). Part 4 is the email channel (`@kosh/mail`), part 5 web push (VAPID, the service worker in
  * the starter's `public/sw.js`); digests, SMS and WhatsApp come next.
  */
+
 import { inboundConfigFromEnv, type Mailer, mailerFromEnv, replyAddress } from '@kosh/mail';
 import { defineModule } from '@kosh/modules-sdk';
 import { base, type ModuleContext } from '@kosh/server';
+import { notifyDemo } from './demo.js';
 import { type DeliveryContext, deliveryWorker } from './email.js';
 import { fallbackWorker } from './fallback.js';
 import { inboxWorkers, mayRead } from './inbox.js';
@@ -83,6 +85,7 @@ export function notifyModule(options: NotifyOptions = {}): ReturnType<typeof def
     shutro: notifyShutro,
     kosh: '^0.1.0',
     depends: [base],
+    hooks: { demo: notifyDemo },
     accessLevels: { user: { label: 'Notifications', groups: ['base.user'] } },
     privateModels: [
       'notify.notification',

@@ -10,6 +10,7 @@ import type { Env } from '@kosh/server/orm';
 import { storage } from '@kosh/storage';
 import { registerChatRoutes } from './chat-routes.js';
 import { installActivityTypes } from './chatter.js';
+import { messagingDemo } from './demo.js';
 import { messagingShutro } from './models.js';
 import { registerChatterRoutes } from './routes.js';
 
@@ -125,5 +126,6 @@ export const messaging: ReturnType<typeof defineModule> = defineModule({
   },
   hooks: {
     defaults: async (env) => `${await installActivityTypes(env as Env)} activity type(s) installed`,
+    demo: messagingDemo,
   },
 });

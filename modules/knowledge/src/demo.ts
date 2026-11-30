@@ -6,8 +6,10 @@ import type { DemoContext } from '@kosh/modules-sdk';
 import type { Env } from './.kosh/bindings.js';
 
 const NAFISA = { login: 'nafisa', name: 'Nafisa Haque', groups: ['knowledge.manager'] } as const;
+const RAHIM = { login: 'rahim', name: 'Rahim Uddin', groups: ['knowledge.user'] } as const;
 
 export async function knowledgeDemo(ctx: DemoContext): Promise<string> {
+  const rahim = await ctx.as(RAHIM, async (raw) => (raw as Env).userId as unknown as number);
   await ctx.as(NAFISA, async (raw) => {
     const env = raw as Env;
     const [handbook] = (
@@ -42,9 +44,37 @@ export async function knowledgeDemo(ctx: DemoContext): Promise<string> {
         name: 'Sales playbook',
         icon: '🎯',
         visibility: 'members',
+        // Read by the sales team, written with Rahim.
+        members: { set: [rahim] },
+        editors: { set: [rahim] },
         body: '<p>Qualify in the first call: budget, decision maker, need, timing. Quote within 24 hours.</p>',
       },
     ] as never);
   });
-  return 'Knowledge: a company handbook with two articles inside, and a sales playbook for its members';
+  // The playbook linked from a customer, where the salespeople look — by Nafisa as a Contacts user too (a link
+  // names a record its maker may read).
+  if (ctx.modules.some((m) => m.name === 'contacts'))
+    await ctx.as({ ...NAFISA, groups: ['knowledge.manager', 'contacts.user'] }, async (raw) => {
+      const env = raw as Env;
+      const [playbook] = (
+        await env
+          .model('knowledge.article')
+          .search({ where: { name: 'Sales playbook' } as never, limit: 1 })
+      ).ids;
+      const [customer] = (
+        await env
+          .model('res.partner')
+          .search({ where: { name: 'Acme Trading' } as never, limit: 1 })
+      ).ids;
+      if (playbook !== undefined && customer !== undefined)
+        await env.model('knowledge.link').create([
+          {
+            article: playbook,
+            resModel: 'res.partner',
+            resId: customer,
+            resName: 'Acme Trading',
+          },
+        ] as never);
+    });
+  return 'Knowledge: a company handbook with two articles inside, and a sales playbook for its members and editors, linked from a customer';
 }

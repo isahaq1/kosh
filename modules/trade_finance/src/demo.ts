@@ -71,6 +71,31 @@ export async function tradeFinanceDemo(ctx: DemoContext): Promise<string> {
     ).ids;
     if (presented !== undefined)
       await env.model('trade.lc.presentation').browse([presented]).accept();
+    // The vendor's mill was late: two more weeks to ship and to present, agreed by both banks.
+    const amendment = await env.model('trade.lc.amendment').create([
+      {
+        lc,
+        date: ctx.date(-1),
+        newShipmentDate: ctx.date(34),
+        newExpiryDate: ctx.date(49),
+        note: 'Shipment and expiry moved by 14 days: the rolling mill was down for maintenance.',
+      } as never,
+    ]);
+    await env.model('trade.lc.amendment').browse(amendment.ids).accept();
+    // The first shipment, on its way to Chattogram.
+    await env.model('trade.lc.shipment').create([
+      {
+        lc,
+        date: ctx.date(-4),
+        blNumber: 'MSKU 7731 0042',
+        vessel: 'Maersk Kalmar 214E',
+        portLoading: 'Kolkata',
+        portDischarge: 'Chattogram',
+        eta: ctx.date(3),
+        value: '60000',
+        note: 'Rebar 12 mm, 950 tonnes.',
+      } as never,
+    ]);
   });
-  return 'Trade Finance: a bank limit, an issued import LC with documents accepted, a draft LC.';
+  return 'Trade Finance: a bank limit, an issued import LC with documents accepted, an amendment accepted, a shipment under way, a draft LC.';
 }

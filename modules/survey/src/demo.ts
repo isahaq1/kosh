@@ -73,6 +73,18 @@ export async function surveyDemo(ctx: DemoContext): Promise<string> {
         },
       },
     ] as never);
+    // Asked by itself: whenever Helpdesk solves a ticket, its customer gets this survey (with Helpdesk; else each
+    // new contact).
+    const helpdesk = ctx.modules.some((m) => m.name === 'helpdesk');
+    await env.model('survey.trigger').create([
+      {
+        name: helpdesk ? 'After a ticket is solved' : 'A new contact',
+        survey: made.ids[0],
+        topic: helpdesk ? 'helpdesk.ticket.solved' : 'res.partner.created',
+        nameField: helpdesk ? 'subject' : 'name',
+        emailField: 'email',
+      } as never,
+    ]);
     const [first] = await made.load({ questions: { choices: true } });
     if (first === undefined) return null;
     const recommend = [...first.questions].find((q) => q.kind === 'nps');

@@ -10,6 +10,7 @@ import { production } from '@kosh/production';
 import { stock } from '@kosh/stock';
 import { stockAccount } from '@kosh/stock_account';
 import { action, field, form, list, search } from '@kosh/views';
+import { productionAccountDemo } from './demo.js';
 import { productionAccountShutro } from './module.js';
 import { ProductionCosting, ProductionOverheadAllocation } from './overhead.js';
 
@@ -31,6 +32,7 @@ export {
 export const productionAccount: ReturnType<typeof defineModule> = defineModule({
   shutro: productionAccountShutro,
   kosh: '^0.1.0',
+  hooks: { demo: productionAccountDemo },
   depends: [production, stock, stockAccount, accounting],
   bridge: [production, accounting],
   // Exceptions to the module standard (RFC 0023), each with its reason.

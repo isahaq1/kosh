@@ -8,6 +8,7 @@ import { crm } from '@kosh/crm';
 import { livechat } from '@kosh/livechat';
 import { defineModule } from '@kosh/modules-sdk';
 import { stat } from '@kosh/views';
+import { livechatCrmDemo } from './demo.js';
 import { livechatCrmShutro } from './module.js';
 
 export { ChatDeal, ChatDeals, livechatCrmShutro } from './module.js';
@@ -15,6 +16,7 @@ export { ChatDeal, ChatDeals, livechatCrmShutro } from './module.js';
 export const livechatCrm: ReturnType<typeof defineModule> = defineModule({
   shutro: livechatCrmShutro,
   kosh: '^0.1.0',
+  hooks: { demo: livechatCrmDemo },
   depends: [livechat, crm],
   bridge: [livechat, crm],
   // Bangla for the labels it serves (RFC 0023 §3.1; `pnpm i18n:extract`).

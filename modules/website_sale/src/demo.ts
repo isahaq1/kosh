@@ -8,7 +8,8 @@ import type { DemoContext } from '@kosh/modules-sdk';
 import { idByName } from '@kosh/modules-sdk';
 import { orm } from '@kosh/server/orm';
 import type { Env } from './.kosh/bindings.js';
-import { checkout, newCart, setLine } from './shop.js';
+import { draftShipments, refreshShipments } from './shipments.js';
+import { checkout, newCart, setCoupon, setLine } from './shop.js';
 
 const DINA = {
   login: 'dina',
@@ -69,6 +70,27 @@ export async function shopDemo(ctx: DemoContext): Promise<string> {
         sequence: 2,
       },
     ]);
+    // Coupons: a welcome percentage from a minimum, and free delivery for the Eid season.
+    await env.model('shop.coupon').create([
+      {
+        code: 'WELCOME10',
+        name: '10% off your first order',
+        kind: 'percent',
+        value: '10',
+        minimum: '1000',
+        oncePerCustomer: true,
+        maxUses: 500,
+      },
+      {
+        code: 'EIDFREE',
+        name: 'Free delivery for Eid',
+        kind: 'free_delivery',
+        value: '0',
+        minimum: '2000',
+        validFrom: ctx.date(-5),
+        validTo: ctx.date(20),
+      },
+    ] as never);
     await env.flush();
     // An order placed with cash on delivery, as a visitor would (the shop works as the system).
     return env.asSuperuser({ reason: 'demo shop order' }, async (su) => {
@@ -77,7 +99,8 @@ export async function shopDemo(ctx: DemoContext): Promise<string> {
       const cement = ids[0];
       if (cement === undefined) return null;
       await setLine(su, cart.id as never, cement, orm.toDecimal(4));
-      return checkout(su, shop, cart.id as never, {
+      await setCoupon(su, shop, cart.id as never, 'WELCOME10');
+      const placed = await checkout(su, shop, cart.id as never, {
         name: 'Rina Akter',
         email: 'rina@example.com',
         phone: '01700000000',
@@ -86,9 +109,23 @@ export async function shopDemo(ctx: DemoContext): Promise<string> {
         carrier: carriers.ids[0] as number,
         payment: 'cod',
       });
+      // Its shipment, drafted as the confirmed order's subscriber would, booked with the courier and tracked.
+      const [order] = (
+        await su.model('sale.order').search({ where: { name: placed.order }, limit: 1 })
+      ).ids;
+      if (order !== undefined) {
+        await draftShipments(su, [order]);
+        const shipments = await su.model('delivery.shipment').search({ where: { order } });
+        if (shipments.ids.length > 0) {
+          await su.model('delivery.shipment').browse(shipments.ids).book();
+          await refreshShipments(su, shipments.ids);
+        }
+      }
+      await su.flush();
+      return placed;
     });
   });
   return placed === null
     ? 'Shop: no site to sell on.'
-    : `Shop: 3 products published, 2 delivery methods, order ${placed.order} placed with cash on delivery.`;
+    : `Shop: 3 products published, 2 delivery methods, 2 coupons, order ${placed.order} placed with cash on delivery and a coupon, its shipment booked with the courier.`;
 }

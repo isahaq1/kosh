@@ -7,6 +7,7 @@ import type { Env } from './.kosh/bindings.js';
 
 /** The demo salesperson. */
 export const RAHIM = { login: 'rahim', name: 'Rahim Uddin', groups: ['sales.user'] } as const;
+const DINA = { login: 'dina', name: 'Dina Rahman', groups: ['sales.manager'] } as const;
 
 type Line = { readonly product: string; readonly quantity: string; readonly price: string };
 const ORDERS: readonly {
@@ -59,6 +60,32 @@ const ORDERS: readonly {
 ];
 
 export async function salesDemo(context: DemoContext): Promise<string> {
+  // A quotation template, kept by a Sales manager: the usual lines and the products offered as options.
+  const template = await context.as(DINA, async (raw) => {
+    const env = raw as Env;
+    const line = async (name: string, quantity: string, optional: boolean, sequence: number) => ({
+      product: orm.asId(await idByName(env, 'product.product', name), 'product.product'),
+      name,
+      quantity,
+      optional,
+      sequence,
+    });
+    const made = await env.model('sale.order.template').create([
+      {
+        name: 'Office lighting fit-out',
+        validityDays: 21,
+        note: 'Prices include installation in Dhaka city; 50% advance, the rest on completion.',
+        lines: {
+          create: [
+            await line('LED panel 40 W', '20', false, 1),
+            await line('Installation hours', '6', false, 2),
+            await line('Copper cable 2.5 mm²', '200', true, 3),
+          ],
+        },
+      } as never,
+    ]);
+    return made.ids[0] as number;
+  });
   return context.as(RAHIM, async (raw) => {
     const env = raw as Env;
     const [company] = await env
@@ -97,6 +124,37 @@ export async function salesDemo(context: DemoContext): Promise<string> {
         confirmed += 1;
       }
     }
-    return `${ORDERS.length} orders, ${confirmed} confirmed`;
+    // A quotation started from the template: its lines filled in, its options waiting for the customer.
+    const fitOut = await env.model('sale.order').create([
+      {
+        partner: orm.asId(await idByName(env, 'res.partner', 'Meghna Electronics'), 'res.partner'),
+        currency: company.currency.id,
+        dateOrder: context.date(0),
+        template,
+      } as never,
+    ]);
+    await env.model('sale.order').browse(fitOut.ids).fill();
+    // Saved views as tabs: the team's open quotations by customer, and Rahim's own large orders.
+    await env.model('kosh.saved_view' as never).create([
+      {
+        name: 'Quotations by customer',
+        targetModel: 'sale.order',
+        viewType: 'list',
+        state: { filters: ['quotations'], groupBy: ['partner'] },
+        shared: true,
+      },
+      {
+        name: 'My big orders',
+        targetModel: 'sale.order',
+        viewType: 'list',
+        state: {
+          filters: ['orders'],
+          custom: { amountTotal: { gte: '100000' } },
+          customLabel: 'Total from 1 lakh',
+          order: ['amountTotal desc'],
+        },
+      },
+    ] as never);
+    return `${ORDERS.length} orders, ${confirmed} confirmed; a quotation template with an option, a quotation filled from it, two saved views`;
   });
 }

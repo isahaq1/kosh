@@ -16,6 +16,7 @@ import { stock } from '@kosh/stock';
 import { action, field, form, list, pivot, search } from '@kosh/views';
 import type { Env } from './.kosh/bindings.js';
 import { stockAccountDataChecks } from './data-checks.js';
+import { stockAccountDemo } from './demo.js';
 import { landedCostFromBill, previewLandedCost, StockLandedCost } from './landed.js';
 import { StockValuationLayer, stockAccountShutro, stockAccountsOf } from './module.js';
 
@@ -116,7 +117,7 @@ export const stockAccount: ReturnType<typeof defineModule> = defineModule({
   },
   depends: [stock, accounting, product],
   bridge: [stock, accounting],
-  hooks: { defaults: async (env) => stockDefaults(env as Env) },
+  hooks: { defaults: async (env) => stockDefaults(env as Env), demo: stockAccountDemo },
   // Bangla for the labels it serves (RFC 0023 §3.1; `pnpm i18n:extract`).
   i18n: { bn: () => import('./i18n/bn.js') },
   accessLevels: {

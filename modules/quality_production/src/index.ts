@@ -9,6 +9,7 @@ import { product } from '@kosh/product';
 import { production } from '@kosh/production';
 import { quality } from '@kosh/quality';
 import { stat } from '@kosh/views';
+import { qualityProductionDemo } from './demo.js';
 import { qualityProductionShutro } from './module.js';
 
 export { ensureOrderChecks, OrderChecked, qualityProductionShutro } from './module.js';
@@ -16,6 +17,7 @@ export { ensureOrderChecks, OrderChecked, qualityProductionShutro } from './modu
 export const qualityProduction: ReturnType<typeof defineModule> = defineModule({
   shutro: qualityProductionShutro,
   kosh: '^0.1.0',
+  hooks: { demo: qualityProductionDemo },
   depends: [quality, production, product],
   bridge: [quality, production],
   // Bangla for the labels it serves (RFC 0023 §3.1; `pnpm i18n:extract`).

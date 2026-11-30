@@ -26,6 +26,7 @@ import { storageOf } from '@kosh/storage';
 import { action, form, list, search } from '@kosh/views';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Env } from './.kosh/bindings.js';
+import { signDemo } from './demo.js';
 import { SignRequest, SignTemplate, signShutro } from './module.js';
 import {
   configureSign,
@@ -297,6 +298,7 @@ export function signModule(options: SignOptions = {}): ReturnType<typeof defineM
   return defineModule({
     shutro: signShutro,
     kosh: '^0.1.0',
+    hooks: { demo: signDemo },
     depends: [contacts, messaging, documents, reporting],
     app: {
       code: 'sign',
@@ -361,11 +363,6 @@ export function signModule(options: SignOptions = {}): ReturnType<typeof defineM
     ],
     standard: {
       waive: [
-        {
-          rule: 'A1',
-          reason:
-            'Demo signature requests need a template made from an uploaded PDF, which the demo cannot ship; the app is tried with a document of your own.',
-        },
         {
           rule: 'I1',
           model: 'sign.request',

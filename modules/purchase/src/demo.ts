@@ -1,6 +1,7 @@
 /**
  * Demo data of Purchase (RFC 0008 §5.8): a buyer's orders at every stage of the approval policy: confirmed after
- * submission, approved by the manager, and one large enough to wait for the director.
+ * submission, approved by the manager, and one large enough to wait for the director; then the procurement chain
+ * (`demo-procurement.ts`).
  */
 
 import type { DemoContext } from '@kosh/modules-sdk';
@@ -8,6 +9,7 @@ import { idByName, maybeIdByName } from '@kosh/modules-sdk';
 import { decide, requestsOf } from '@kosh/permissions';
 import { orm } from '@kosh/server/orm';
 import type { Env } from './.kosh/bindings.js';
+import { procurementDemo } from './demo-procurement.js';
 
 /** The demo buyer and the manager who approves. */
 export const KARIM = {
@@ -109,5 +111,6 @@ export async function purchaseDemo(context: DemoContext): Promise<string> {
       for (const r of pending) await decide(env, r.id, 'approve', 'Within budget');
     }
   });
-  return `${made} orders (${toApprove.length} approved by the manager, 1 waiting for the director)`;
+  const procurement = await procurementDemo(context);
+  return `${made} orders (${toApprove.length} approved by the manager, 1 waiting for the director); ${procurement}`;
 }

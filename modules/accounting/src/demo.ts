@@ -9,7 +9,9 @@ import { idByName, maybeIdByName } from '@kosh/modules-sdk';
 import { orm } from '@kosh/server/orm';
 import type { Env } from './.kosh/bindings.js';
 import { installChart, installedChart } from './chart.js';
+import { followUp } from './followups.js';
 import { registerPayment } from './payments.js';
+import { importStatement } from './statements.js';
 
 const DINA = { login: 'dina', name: 'Dina Rahman', groups: ['account.manager'] } as const;
 const RAHIM = { login: 'rahim', name: 'Rahim Uddin', groups: ['account.user'] } as const;
@@ -100,6 +102,110 @@ async function document(
   return created.ids[0] as number;
 }
 
+/**
+ * The rest of the books, so every screen of Accounting has something in it: the company's bank account printed on
+ * invoices, a dollar rate, an export fiscal position (VAT removed, sales to their own account), a rule that writes
+ * bank charges off, a bank statement imported and reconciled — the customer's payment matched, the charge written
+ * off by the rule —, and a payment reminder to the customer who is late.
+ */
+async function booksInDepth(env: Env, context: DemoContext, bank: number): Promise<void> {
+  await env.model('res.bank.account').create([
+    {
+      bank: 'Sonali Bank PLC',
+      branch: 'Motijheel Corporate',
+      number: '0002-3301-0045',
+      holder: 'Padma Traders',
+      routing: '200274139',
+      swift: 'BSONBDDH',
+    } as never,
+  ]);
+  // The dollar, made by the system in this same transaction when no app made it yet.
+  const usd = await env.asSuperuser({ reason: 'demo: the dollar' }, async (su) => {
+    const found = await su.model('res.currency').search({ where: { name: 'USD' }, limit: 1 });
+    const id = (found.ids[0] ??
+      (await su.model('res.currency').create([{ name: 'USD' } as never])).ids[0]) as number;
+    await su.flush();
+    return id;
+  });
+  await env.model('res.currency.rate').create([
+    { currency: usd, date: context.date(-30), rate: '0.008190' },
+    { currency: usd, date: context.date(0), rate: '0.008180' },
+  ] as never);
+  const accounts = async (type: string) =>
+    [
+      ...(await (
+        await env.model('account.account').search({ where: { type } as never, order: ['code'] })
+      ).load(['code', 'name'])),
+    ].map((a) => ({ id: a.id as number, name: String(a.name) }));
+  const income = await accounts('income');
+  const expenses = await accounts('expense');
+  const vat = await maybeIdByName(env, 'account.tax', 'VAT 15%');
+  const sales = income[0];
+  const exportSales = income[1] ?? (await accounts('income_other'))[0];
+  await env.model('account.fiscal.position').create([
+    {
+      name: 'Export (zero-rated)',
+      autoApply: true,
+      countries: 'IN,US,GB,DE,CN,AE',
+      note: 'Zero-rated export: VAT 0% under the VAT and SD Act 2012, schedule 1.',
+      ...(vat === null ? {} : { taxes: { create: [{ taxSrc: vat }] } }),
+      ...(sales === undefined || exportSales === undefined || sales.id === exportSales.id
+        ? {}
+        : { accounts: { create: [{ accountSrc: sales.id, accountDest: exportSales.id }] } }),
+    } as never,
+  ]);
+  const charges = expenses.find((a) => /bank|charge/i.test(a.name)) ?? expenses[0];
+  if (charges !== undefined)
+    await env.model('account.reconcile.rule').create([
+      {
+        name: 'Bank charges',
+        journals: { set: [bank] },
+        labelContains: 'charge',
+        direction: 'out',
+        amountMax: '2000',
+        outcome: 'write_off',
+        writeOffAccount: charges.id,
+        writeOffLabel: 'Bank charges',
+      } as never,
+    ]);
+  // The statement: what the bank says happened — the payments the demo registered, a charge, a deposit to place.
+  const paid = [
+    ...(await (
+      await env
+        .model('account.payment')
+        .search({ where: { journal: bank } as never, order: ['date'] })
+    ).load(['date', 'amount', 'memo'])),
+  ];
+  await importStatement(env, {
+    journal: bank,
+    name: 'Sonali Bank, this month',
+    rows: [
+      ...paid.map((p) => ({
+        date: String(p.date).slice(0, 10),
+        label: `Deposit — ${String(p.memo ?? 'customer payment')}`,
+        amount: String((p.amount as { amount?: unknown })?.amount ?? p.amount),
+        reference: String(p.memo ?? ''),
+      })),
+      {
+        date: context.date(-3),
+        label: 'Monthly service charge',
+        amount: '-575.00',
+        reference: 'SC-11',
+      },
+      { date: context.date(-1), label: 'Cash deposit, branch counter', amount: '18000.00' },
+    ],
+  });
+  // The customer who is late reaches their follow-up level. Sending the reminder needs email or texts set up,
+  // which a demo has not: the level stays to be sent from Accounting › Follow-ups.
+  const late = await maybeIdByName(env, 'res.partner', 'Bengal Steel Ltd');
+  if (late !== null)
+    try {
+      await followUp(env, late, { force: true });
+    } catch {
+      // No mail or texts configured: nothing sent.
+    }
+}
+
 export async function accountingDemo(context: DemoContext): Promise<string> {
   const chart = await context.system('chart of accounts', async (raw) => {
     const env = raw as Env;
@@ -149,6 +255,7 @@ export async function accountingDemo(context: DemoContext): Promise<string> {
     const bill = await journal(env, 'BILL');
     const currency = await currencyOf(env);
     for (const doc of BILLS) await document(env, context, 'in_invoice', bill, currency, doc);
+    await booksInDepth(env, context, await journal(env, 'BNK'));
   });
-  return `${chart}, ${INVOICES.length} invoices (2 paid in full or in part) and ${BILLS.length} bills, posted`;
+  return `${chart}, ${INVOICES.length} invoices (2 paid in full or in part) and ${BILLS.length} bills, posted; a bank statement reconciled, a reconciliation rule, an export fiscal position, a payment reminder`;
 }

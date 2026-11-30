@@ -7,6 +7,7 @@
  * RFC 0019 §3.4). People (RFC 0019 §3.2) invites, deactivates
  * and gives roles to the installation's users (`settings.people`).
  */
+
 import { mailerFromEnv } from '@kosh/mail';
 import { defineModule, type KoshModule } from '@kosh/modules-sdk';
 import { base, baseShutro, type ModuleContext } from '@kosh/server';
@@ -14,6 +15,7 @@ import { orm } from '@kosh/server/orm';
 import { registerAppSettingsRoutes } from './app-settings.js';
 import { registerCompanyRoutes } from './company.js';
 import { registerDataHealthRoutes } from './data-health.js';
+import { settingsDemo } from './demo.js';
 import { registerNumberingRoutes } from './numbering.js';
 import { type PeopleOptions, registerPeopleRoutes } from './people.js';
 import { registerAppRoutes } from './routes.js';
@@ -78,6 +80,7 @@ export function settingsModule(options: Partial<PeopleOptions> = {}): KoshModule
     shutro: settingsShutro,
     kosh: '^0.1.0',
     depends: [base],
+    hooks: { demo: settingsDemo },
     app: {
       code: 'settings',
       label: 'Settings',

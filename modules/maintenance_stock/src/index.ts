@@ -10,6 +10,7 @@ import { defineModule } from '@kosh/modules-sdk';
 import { product } from '@kosh/product';
 import { stock } from '@kosh/stock';
 import { field } from '@kosh/views';
+import { maintenanceStockDemo } from './demo.js';
 import { maintenanceStockShutro } from './module.js';
 
 export { MaintenancePart, maintenanceStockShutro, RequestParts } from './module.js';
@@ -17,6 +18,7 @@ export { MaintenancePart, maintenanceStockShutro, RequestParts } from './module.
 export const maintenanceStock: ReturnType<typeof defineModule> = defineModule({
   shutro: maintenanceStockShutro,
   kosh: '^0.1.0',
+  hooks: { demo: maintenanceStockDemo },
   depends: [maintenance, stock, product],
   bridge: [maintenance, stock],
   // Bangla for the labels it serves (RFC 0023 §3.1; `pnpm i18n:extract`).

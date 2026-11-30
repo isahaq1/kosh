@@ -8,6 +8,7 @@ import { accounting } from '@kosh/accounting';
 import { defineModule } from '@kosh/modules-sdk';
 import { tradeFinance } from '@kosh/trade_finance';
 import { action, field, form, list, search } from '@kosh/views';
+import { tradeFinanceAccountDemo } from './demo.js';
 import { TradeCharge, tradeFinanceAccountShutro } from './module.js';
 
 export {
@@ -21,6 +22,7 @@ export {
 export const tradeFinanceAccount: ReturnType<typeof defineModule> = defineModule({
   shutro: tradeFinanceAccountShutro,
   kosh: '^0.1.0',
+  hooks: { demo: tradeFinanceAccountDemo },
   depends: [tradeFinance, accounting],
   bridge: [tradeFinance, accounting],
   // Bangla for the labels it serves (RFC 0023 §3.1; `pnpm i18n:extract`).

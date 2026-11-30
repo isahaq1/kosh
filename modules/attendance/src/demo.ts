@@ -1,7 +1,9 @@
 /**
- * Attendance's demo data (RFC 0008 §5.8): the head office as a site with its geofence, the General shift as Rahim's
- * and Sumi's usual one, and their check-ins of the last working days — one late arrival, one evening of overtime —
- * computed into days that wait for Dina's review.
+ * Attendance's demo data (RFC 0008 §5.8): the head office as a site with its geofence and its ZKTeco machine
+ * registered, the General shift as Rahim's and Sumi's usual one with their device numbers, and their check-ins of the
+ * last working days — one late arrival, one evening of overtime — computed into days that wait for Dina's review.
+ * Sumi is rostered on the night shift next week; Rahim swaps one of those nights with her — Sumi accepts, Dina
+ * approves.
  */
 import type { DemoContext } from '@kosh/modules-sdk';
 import { idByName } from '@kosh/modules-sdk';
@@ -19,12 +21,26 @@ export async function attendanceDemo(ctx: DemoContext): Promise<string> {
   await ctx.as(DINA, async (raw) => {
     const env = raw as Env;
     const general = await idByName(env as never, 'attendance.shift', 'General');
-    await env.model('attendance.site').create([
+    const night = await idByName(env as never, 'attendance.shift', 'Night');
+    const site = (
+      await env.model('attendance.site').create([
+        {
+          name: 'Head office',
+          latitude: '23.780600',
+          longitude: '90.407800',
+          radius: 200,
+        } as never,
+      ])
+    ).ids[0];
+    // The machine at the gate pushes its punches once registered by its serial number.
+    await env.model('attendance.device').create([
       {
-        name: 'Head office',
-        latitude: '23.780600',
-        longitude: '90.407800',
-        radius: 200,
+        name: 'Head office gate',
+        serial: 'CQZ7224560123',
+        protocol: 'zk_push',
+        status: 'active',
+        site,
+        allowedAddresses: '103.48.16.20',
       } as never,
     ]);
     const tz = await timeZoneOf(env);
@@ -40,9 +56,28 @@ export async function attendanceDemo(ctx: DemoContext): Promise<string> {
       await env
         .model('hr.employee')
         .browse([id])
-        .write({ attendanceShift: general } as never);
+        .write({ attendanceShift: general, deviceUserId: String(101 + people.length) } as never);
       people.push(id);
     }
+    // Next week Sumi works nights; Rahim stays on General, rostered for the same week.
+    const [rahim, sumi] = people;
+    if (rahim !== undefined && sumi !== undefined)
+      await env.model('attendance.roster').create([
+        {
+          employee: sumi,
+          shift: night,
+          dateFrom: ctx.date(7),
+          dateTo: ctx.date(13),
+          note: 'Night cover at the warehouse',
+        },
+        {
+          employee: rahim,
+          shift: general,
+          dateFrom: ctx.date(7),
+          dateTo: ctx.date(13),
+          note: 'Day shift',
+        },
+      ] as never);
     // Five weekdays back: Rahim late on the first, Sumi two hours over on the second.
     const days = [-5, -4, -3].map((d) => ctx.date(d));
     for (const [i, date] of days.entries())
@@ -64,5 +99,30 @@ export async function attendanceDemo(ctx: DemoContext): Promise<string> {
       await su.flush();
     });
   });
-  return 'Attendance: the head office site, the General shift, three days of check-ins to review.';
+  // Rahim asks to take one of Sumi's nights; she accepts; Dina, neither of the two, approves.
+  const swap = await ctx.as(RAHIM, async (raw) => {
+    const env = raw as Env;
+    const [rahim] = (await env.model('hr.employee').search({ where: { user: users.rahim } })).ids;
+    const [sumi] = (await env.model('hr.employee').search({ where: { user: users.sumi } })).ids;
+    if (rahim === undefined || sumi === undefined) return [];
+    const made = await env.model('attendance.swap').create([
+      {
+        employee: rahim,
+        withEmployee: sumi,
+        date: ctx.date(9),
+        reason: 'Sumi has her sister’s wedding holud that evening.',
+      } as never,
+    ]);
+    await env.model('attendance.swap').browse(made.ids).submit();
+    return made.ids;
+  });
+  if (swap.length > 0) {
+    await ctx.as(SUMI, async (raw) => {
+      await (raw as Env).model('attendance.swap').browse(swap).accept();
+    });
+    await ctx.as(DINA, async (raw) => {
+      await (raw as Env).model('attendance.swap').browse(swap).approve();
+    });
+  }
+  return 'Attendance: the head office site with its ZKTeco device, the General shift, three days of check-ins to review, next week’s rosters and a shift swap approved.';
 }

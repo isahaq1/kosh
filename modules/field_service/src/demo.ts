@@ -46,6 +46,11 @@ export async function fieldServiceDemo(ctx: DemoContext): Promise<string> {
     const at = (hour: number) => new Date(`${day}T${String(hour).padStart(2, '0')}:00:00Z`);
     const [clinic, tower, bank] = customers;
     if (clinic === undefined || tower === undefined || bank === undefined) return;
+    const cable = (
+      await env
+        .model('product.product')
+        .search({ where: { name: 'Copper cable 2.5 mm²' } as never, limit: 1 })
+    ).ids[0];
     const checks = (items: string[]) => ({
       create: items.map((name, i) => ({ name, sequence: i + 1 })),
     });
@@ -59,6 +64,28 @@ export async function fieldServiceDemo(ctx: DemoContext): Promise<string> {
         plannedStart: at(3),
         problem: 'The air conditioner of the server room drips water.',
         checks: checks(['Clean the drain', 'Check the gas pressure', 'Test for an hour']),
+        // What the technician expects to use and to charge.
+        lines: {
+          create: [
+            {
+              kind: 'labour',
+              name: 'Drain cleaning and gas check',
+              quantity: '2',
+              priceUnit: '900',
+            },
+            ...(cable === undefined
+              ? []
+              : [
+                  {
+                    kind: 'part',
+                    product: cable,
+                    name: 'Copper cable 2.5 mm²',
+                    quantity: '5',
+                    priceUnit: '75',
+                  },
+                ]),
+          ],
+        },
       },
       {
         partner: clinic,
@@ -82,5 +109,5 @@ export async function fieldServiceDemo(ctx: DemoContext): Promise<string> {
       },
     ] as never);
   });
-  return 'Field service: three visits in Dhaka tomorrow for one technician, each with its checklist';
+  return 'Field service: three visits in Dhaka tomorrow for one technician, each with its checklist, one with its parts and labour';
 }

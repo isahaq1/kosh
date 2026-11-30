@@ -120,6 +120,37 @@ export async function websiteDemo(ctx: DemoContext): Promise<string> {
     ]);
     const all = await env.model('website.page').search({ where: { site } });
     await all.publish();
+    // A visitor filled the contact form yesterday: the contact it made, and the submission kept with its data.
+    if (contact !== undefined)
+      await env.asSuperuser({ reason: 'demo: a website form submitted' }, async (su) => {
+        const [made] = (
+          await su.model('res.partner').create([
+            {
+              name: 'Farhana Yasmin',
+              email: 'farhana@greenleaf.example',
+              phone: '+8801911000077',
+              notes: 'Green Leaf Restaurants',
+            } as never,
+          ])
+        ).ids;
+        await su.model('website.submission').create([
+          {
+            form: contact,
+            site,
+            data: {
+              name: 'Farhana Yasmin',
+              email: 'farhana@greenleaf.example',
+              phone: '+8801911000077',
+              company: 'Green Leaf Restaurants',
+            },
+            state: 'received',
+            resModel: 'res.partner',
+            resId: made,
+            resName: 'Farhana Yasmin',
+          } as never,
+        ]);
+        await su.flush();
+      });
   });
-  return 'Sites: a site with 3 pages (one in Bangla) and a contact form';
+  return 'Sites: a site with 3 pages (one in Bangla), a contact form and a submission from it';
 }

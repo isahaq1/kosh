@@ -18,6 +18,7 @@ import { project } from '@kosh/project';
 import { projectAccount } from '@kosh/project_account';
 import { action, field, form, list, pivot, search, stat } from '@kosh/views';
 import type { Env } from './.kosh/bindings.js';
+import { projectBillingDemo } from './demo.js';
 import {
   BillingMilestone,
   installBillingGuards,
@@ -77,6 +78,7 @@ export const projectBilling: ReturnType<typeof defineModule> = defineModule({
     ],
   },
   hooks: {
+    demo: projectBillingDemo,
     // The delete guards, idempotent (with every seed and app install); gone before the module is.
     defaults: async (env) => {
       await installBillingGuards(env as Env);
