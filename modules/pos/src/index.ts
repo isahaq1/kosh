@@ -435,10 +435,10 @@ export function posModule(options: CounterOptions = {}): ReturnType<typeof defin
             'receiptFooter',
             'displayMessage',
           ]),
-          k.group('payment', ['cashNotes', 'receiptPrinting'], {
+          k.group('payment', ['cashNotes', 'receiptPrinting', 'cashierDiscount'], {
             label: 'Payment',
             description:
-              'The notes tapped to count the cash, and the receipt: a button, printed by itself, or never.',
+              'The notes tapped to count the cash; the receipt: a button, printed by itself, or never; the discount a cashier gives without a manager.',
           }),
           k.group('scale', ['weightPrefix', 'pricePrefix', 'scaleItemDigits'], {
             label: 'Scale labels',

@@ -678,3 +678,123 @@ test('the customer display shows what the register wrote, for the session’s ca
   expect((await call('sam', 'PUT', url, { shows: { stage: 'sale' } })).status).toBe(404);
   expect((await call('nadia', 'GET', url)).status).toBe(403);
 });
+
+test('a manager’s PIN allows a discount or cash out once; wrong PINs pause the register (RFC 0040 §6)', async () => {
+  const session = (await call('rahim', 'GET', `/api/v1/counter/session?shop=${ids['shop']}`)).json
+    .session.id as number;
+  // Only managers set a PIN, never a guessable one, never one another manager has.
+  expect((await call('rahim', 'PUT', '/api/v1/counter/pin', { pin: '2580' })).status).toBe(403);
+  for (const weak of ['1234', '1111', '98765', '12a4', '123'])
+    expect((await call('maria', 'PUT', '/api/v1/counter/pin', { pin: weak })).status, weak).toBe(
+      422,
+    );
+  expect((await call('maria', 'PUT', '/api/v1/counter/pin', { pin: '2580' })).status).toBe(200);
+  expect((await call('maria', 'GET', '/api/v1/counter/pin')).json).toEqual({
+    manager: true,
+    set: true,
+  });
+  expect((await call('rahim', 'GET', '/api/v1/counter/pin')).json).toEqual({
+    manager: false,
+    set: false,
+  });
+  const pins = (await call('maria', 'GET', '/api/v1/models/pos.pin?fields=pinHash')).status;
+  expect(pins).toBe(403);
+
+  // A discount beyond the cashier's limit (0 % here) needs a manager.
+  const sale = (extra: Record<string, unknown>, clientId: string) => ({
+    session,
+    clientId,
+    lines: [{ product: ids['tea'], quantity: '1', discount: '10', ...extra }],
+    payments: [{ method: ids['cash'], amount: '1000' }],
+  });
+  const alone = await call('rahim', 'POST', '/api/v1/counter/orders', sale({}, 'pin-1'));
+  expect(alone.status, JSON.stringify(alone.json)).toBe(403);
+  const approve = (pin: string, action = 'override') =>
+    call('rahim', 'POST', '/api/v1/counter/approvals', {
+      session,
+      pin,
+      action,
+      reason: 'Damaged box',
+    });
+  const wrong = await approve('9999');
+  expect(wrong.status).toBe(403);
+  expect(wrong.json.triesLeft).toBe(2);
+  const allowed = await approve('2580');
+  expect(allowed.status, JSON.stringify(allowed.json)).toBe(201);
+  expect(allowed.json.approval.manager).toBe('maria');
+  const sold = await call(
+    'rahim',
+    'POST',
+    '/api/v1/counter/orders',
+    sale({ approval: allowed.json.approval.id }, 'pin-2'),
+  );
+  expect(sold.status, JSON.stringify(sold.json)).toBe(201);
+  const [line] = (
+    await call(
+      'maria',
+      'GET',
+      `/api/v1/models/pos.order.line?fields=discount,approvedBy,overrideReason&filter=${encodeURIComponent(JSON.stringify({ order: sold.json.order.id }))}`,
+    )
+  ).json.items as { discount: string; approvedBy: unknown; overrideReason: string }[];
+  expect(Number(line?.discount)).toBe(10);
+  expect(line?.overrideReason).toBe('Damaged box');
+  expect(line?.approvedBy).toBeTruthy();
+  // Used once.
+  const again = await call(
+    'rahim',
+    'POST',
+    '/api/v1/counter/orders',
+    sale({ approval: allowed.json.approval.id }, 'pin-3'),
+  );
+  expect(again.status, JSON.stringify(again.json)).toBe(403);
+
+  // Cash in with its reason; cash out only with a manager's approval for it.
+  const expected = async () =>
+    Number(
+      (await call('rahim', 'GET', `/api/v1/counter/session?shop=${ids['shop']}`)).json.session
+        .expectedCash,
+    );
+  const before = await expected();
+  const cash = (body: Record<string, unknown>) =>
+    call('rahim', 'POST', `/api/v1/counter/sessions/${session}/cash`, body);
+  expect((await cash({ kind: 'in', amount: '500', reason: 'Float' })).status).toBe(201);
+  expect(await expected()).toBe(before + 500);
+  expect((await cash({ kind: 'out', amount: '200', reason: 'Milk supplier' })).status).toBe(403);
+  expect((await cash({ kind: 'in', amount: '0', reason: 'Nothing' })).status).toBe(400);
+  expect((await cash({ kind: 'in', amount: '5', reason: '' })).status).toBe(400);
+  // An approval for a discount does not take cash out.
+  const forPrice = await approve('2580');
+  expect(
+    (
+      await cash({
+        kind: 'out',
+        amount: '200',
+        reason: 'Milk',
+        approval: forPrice.json.approval.id,
+      })
+    ).status,
+  ).toBe(403);
+  const forCash = await approve('2580', 'cash_out');
+  expect(
+    (await cash({ kind: 'out', amount: '200', reason: 'Milk', approval: forCash.json.approval.id }))
+      .status,
+  ).toBe(201);
+  expect(await expected()).toBe(before + 300);
+  // Another cashier cannot use this register's approvals or move its cash.
+  expect(
+    (
+      await call('sam', 'POST', `/api/v1/counter/sessions/${session}/cash`, {
+        kind: 'in',
+        amount: '5',
+        reason: 'x',
+      })
+    ).status,
+  ).toBe(404);
+
+  // Three wrong PINs in a row pause the register: even the right one waits.
+  expect((await approve('1357')).status).toBe(403);
+  expect((await approve('1358')).status).toBe(403);
+  const paused = await approve('1359');
+  expect(paused.status).toBe(429);
+  expect((await approve('2580')).status).toBe(429);
+});

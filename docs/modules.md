@@ -1196,6 +1196,15 @@ sessions, and brings one back; a held sale is served once, even when two registe
 the same address on a tablet signed in as the cashier): each item as it is scanned, the savings and the total,
 while paying what was handed over, the change and the code to pay by, and between sales the shop's *Customer
 display message*. A window on the same computer follows at once; elsewhere it follows through the server.
+**The manager's PIN**: a Counter manager sets a PIN of 4 to 6 digits at the register (*Set my PIN*; kept hashed,
+never one digit repeated or a run like 1234, never another manager's). *Price / discount* (F5) changes the selected
+line's price or discount with the reason; a discount up to the shop's *Cashier discount limit %* is the cashier's,
+anything else asks for a manager's PIN — the line keeps who allowed it and why, and the approval is used once,
+within 15 minutes. *Cash in / out* (F10) records a float put into the drawer or cash taken out (a supplier paid
+from the till) with its reason; taking out needs a manager. Both count in the cash expected at closing. Three
+wrong PINs in a row pause the register's PIN for a minute. Managers ringing up themselves need no PIN (the
+`pos.override` permission). The server refuses any price or discount the till was not allowed to give. In the demo,
+Dina's PIN is 2580.
 
 **The customer of a sale** is named at the till by what they say: a phone number — matched on its digits,
 however it was written down — or an email address. The till finds **one** contact or none, never a list (two

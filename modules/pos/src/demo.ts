@@ -5,6 +5,7 @@
 import type { DemoContext } from '@kosh/modules-sdk';
 import { orm } from '@kosh/server/orm';
 import type { Env } from './.kosh/bindings.js';
+import { hashPin } from './routes.js';
 
 const DINA = { login: 'dina', name: 'Dina Rahman', groups: ['pos.manager'] } as const;
 const RAHIM = { login: 'rahim', name: 'Rahim Uddin', groups: ['pos.cashier'] } as const;
@@ -45,6 +46,13 @@ export async function posDemo(ctx: DemoContext): Promise<string> {
     ]);
     shop = made.ids[0] as number | undefined;
     if (shop === undefined) return;
+    // Dina's manager PIN, 2580 in the demo: typed at a register to allow a price, a discount or cash out.
+    await env.asSuperuser({ reason: 'demo manager PIN' }, async (su) => {
+      await su
+        .model('pos.pin')
+        .create([{ user: env.userId, pinHash: await hashPin('2580') } as never]);
+      await su.flush();
+    });
     const methods = await env
       .model('pos.payment.method')
       .search({ where: { shop: shop as never } });
@@ -115,6 +123,44 @@ export async function posDemo(ctx: DemoContext): Promise<string> {
       );
       void due;
     }
+    // The drawer: small notes put in, the milk supplier paid out with Dina's approval.
+    await env.model('pos.cash.move').create([
+      {
+        session: sessionId,
+        kind: 'in',
+        amount: orm.toDecimal('1000'),
+        reason: 'Small notes for change',
+      } as never,
+    ]);
+    const dina = await env.asSuperuser({ reason: 'demo approval' }, async (su) => {
+      const [manager] = await su
+        .model('res.users')
+        .search({ where: { login: DINA.login } as never, limit: 1 });
+      if (manager === undefined) return null;
+      const approval = await su.model('pos.approval').create([
+        {
+          session: sessionId,
+          action: 'cash_out',
+          reason: 'Milk supplier paid on delivery',
+          manager: manager.id,
+          cashier: env.userId,
+          used: true,
+        } as never,
+      ]);
+      await su.flush();
+      return { manager: manager.id, approval: approval.ids[0] };
+    });
+    if (dina !== null)
+      await env.model('pos.cash.move').create([
+        {
+          session: sessionId,
+          kind: 'out',
+          amount: orm.toDecimal('650'),
+          reason: 'Milk supplier paid on delivery',
+          approvedBy: dina.manager,
+        } as never,
+      ]);
+    await env.flush();
     // A customer gone back for the rice: their sale waits on hold for any register (RFC 0040 §6).
     await env.model('pos.held').create([
       {
@@ -127,5 +173,5 @@ export async function posDemo(ctx: DemoContext): Promise<string> {
     ]);
     await env.flush();
   });
-  return 'Counter: a shop with 3 payment methods, an open session, 2 sales, a sale on hold';
+  return 'Counter: a shop with 3 payment methods, an open session, 2 sales, cash in and out, a sale on hold; Dina’s PIN 2580';
 }

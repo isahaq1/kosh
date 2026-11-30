@@ -36,8 +36,8 @@ const MODELS: readonly RegExp[] = [
   // payslip and its run log; a run of 30 000 people does not write half a million rows of log besides.
   /^payroll\.slip\.line$/,
   /^marketing\.(delivery|link)$/,
-  // What a till's customer screen shows: rewritten at every scan.
-  /^pos\.display$/,
+  // What a till's customer screen shows (rewritten at every scan); a manager's PIN (its hash: never logged).
+  /^pos\.(display|pin)$/,
   // Named by what they are — not `.event`, `.run` or `.state`: Agenda's events, payroll runs and a country's
   // states are business records.
   /\.(log|cursor|presence)$/,

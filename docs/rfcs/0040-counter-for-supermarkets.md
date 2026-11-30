@@ -221,3 +221,27 @@ suites, and a commit.
   price check, and a display window following the sale to *Thank you!*.
 - **Next**: the manager PIN, price overrides and line discounts with their reasons, cash in / out of the drawer
   (step 5).
+
+## Implementation notes — step 5, the manager PIN, overrides and cash in / out (2026-11-30)
+
+- **PINs**: `pos.pin`, one per manager, a salted scrypt hash (Node's crypto), read only by the server and left out
+  of the activity log; set through `PUT /counter/pin` by holders of `pos.override` (Counter managers), refused when
+  one digit repeated, a run, or another manager's. The PIN names the manager: at `POST /counter/approvals` the
+  server finds whose it is and checks they still hold `pos.manager` in the session's company (`groupsOf`) and are
+  not the cashier. Three wrong PINs in a row (counted on the session, committed although the answer is an error)
+  pause it for a minute (429).
+- **Approvals**: `pos.approval` — the session, `override` or `cash_out`, the reason, the manager, the cashier,
+  when; used once (on a sale or a cash move) within 15 minutes. Cashiers read their own sessions' approvals,
+  managers all.
+- **The sale enforces it**: before, the counter route took any `priceUnit` or `discount` it was sent. Now a price
+  other than the one the server works out, or a discount beyond the shop's `cashierDiscount` (0 % by default),
+  needs an `approval` on the line, or `pos.override` with a `reason`; the line keeps `approvedBy` and
+  `overrideReason`. Held sales keep products and quantities only: a recalled sale asks again.
+- **Cash in / out**: `pos.cash.move` with its reason (and `approvedBy` for out), in the session's expected cash.
+- **Not built**: voids after a hold and refunds with the PIN — refunds already need the cashier's own open session
+  or `pos.refund_any`.
+- **Tests**: PINs refused and set, the hash out of reach of the API, a discount refused alone and allowed once,
+  an approval for one thing not used for another, cash in and out in the expected cash, another cashier refused,
+  three wrong PINs pausing even the right one; E2E: a manager sets a PIN, a cashier gets a discount (after a wrong
+  PIN said with the tries left) and takes cash out.
+- **Next**: partial returns, X and Z reports (step 6).

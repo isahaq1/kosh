@@ -14,9 +14,15 @@
  * - `POST /api/v1/counter/held/:id/recall`         the held sale's lines, and it is gone: served once
  * - `GET  /api/v1/counter/sessions/:id/display`    what the customer display shows (RFC 0040 §5)
  * - `PUT  /api/v1/counter/sessions/:id/display`    `{ shows }`: written by the register as the sale changes
+ * - `GET  /api/v1/counter/pin`, `PUT …/pin`        whether one's manager PIN is set; `{ pin }` sets it (RFC 0040 §6)
+ * - `POST /api/v1/counter/approvals`               `{ session, pin, action, reason }`: a manager allows, once
+ * - `POST /api/v1/counter/sessions/:id/cash`       `{ kind, amount, reason, approval? }`: cash in or out
  */
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 import { type Mailer, mailerFromEnv } from '@kosh/mail';
 import { type Messenger, messengerFromEnv } from '@kosh/notify';
+import { groupsOf } from '@kosh/permissions';
 import { priceFor } from '@kosh/product';
 import { documentFields, qrSvg, renderDocument } from '@kosh/reporting';
 import { HttpProblem, type ModuleContext, publicApiModels } from '@kosh/server';
@@ -32,6 +38,33 @@ const idOf = (value: unknown, what: string): number => {
 };
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
+const derive = promisify(scrypt) as (pin: string, salt: Buffer, length: number) => Promise<Buffer>;
+/** A manager's PIN as kept: `scrypt:<salt>:<key>`, hex. */
+export async function hashPin(pin: string): Promise<string> {
+  const salt = randomBytes(16);
+  return `scrypt:${salt.toString('hex')}:${(await derive(pin, salt, 32)).toString('hex')}`;
+}
+async function pinMatches(pin: string, kept: string): Promise<boolean> {
+  const [kind, salt, key] = kept.split(':');
+  if (kind !== 'scrypt' || salt === undefined || key === undefined) return false;
+  const expected = Buffer.from(key, 'hex');
+  const got = await derive(pin, Buffer.from(salt, 'hex'), expected.length);
+  return got.length === expected.length && timingSafeEqual(got, expected);
+}
+/** 4 to 6 digits, not all the same and not a run (1234, 9876): a PIN guessed first is no PIN. */
+export function pinRefused(pin: string): string | null {
+  if (!/^\d{4,6}$/.test(pin)) return 'A PIN is 4 to 6 digits.';
+  const steps = new Set([...pin].slice(1).map((d, i) => Number(d) - Number(pin[i])));
+  if (steps.size === 1 && [0, 1, -1].includes([...steps][0] ?? 2))
+    return 'Choose a PIN that is not one digit repeated or a run like 1234.';
+  return null;
+}
+/** Wrong PINs in a row that pause a register's PIN, and for how long (RFC 0040 §6). */
+const PIN_TRIES = 3;
+const PIN_PAUSE_MS = 60_000;
+/** How long an approval waits to be used. */
+const APPROVAL_MS = 15 * 60_000;
+
 export interface SaleInput {
   readonly session: number;
   readonly clientId?: string;
@@ -44,6 +77,10 @@ export interface SaleInput {
     readonly quantity: string;
     readonly priceUnit?: string;
     readonly discount?: string;
+    /** A manager's approval of the price or the discount (`POST /counter/approvals`), when the cashier needs one. */
+    readonly approval?: number;
+    /** Why the price or the discount, when the person ringing it up may change it themselves. */
+    readonly reason?: string;
   }[];
   readonly payments: readonly {
     readonly method: number;
@@ -230,6 +267,7 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
               .map((n) => n.trim())
               .filter((n) => n !== ''),
             receiptPrinting: s.receiptPrinting,
+            cashierDiscount: s.cashierDiscount?.toString() ?? '0',
             scale: {
               weightPrefix: s.weightPrefix ?? '',
               pricePrefix: s.pricePrefix ?? '',
@@ -663,6 +701,255 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
     );
   });
 
+  // Manager PINs (RFC 0040 §6). A manager sets their own; a register asks for one to allow a price, a discount
+  // beyond the cashier's or cash out of the drawer. Three wrong PINs in a row pause the register's PIN for a minute.
+  const mayOverride = (env: Env): boolean => {
+    try {
+      return env.access.has('pos.override');
+    } catch {
+      return false;
+    }
+  };
+  app.get('/api/v1/counter/pin', async (request) =>
+    request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        if (!mayOverride(env)) return { manager: false, set: false };
+        const [pin] = await env.asSuperuser({ reason: 'whether a manager set a PIN' }, (su) =>
+          su.model('pos.pin').search({ where: { user: env.userId as never }, limit: 1 }),
+        );
+        return { manager: true, set: pin !== undefined };
+      },
+      { write: true },
+    ),
+  );
+  app.put('/api/v1/counter/pin', async (request) => {
+    const pin = text((request.body as { pin?: unknown } | null)?.pin);
+    const refused = pinRefused(pin);
+    if (refused !== null) throw new HttpProblem(422, 'weak-pin', 'Choose another PIN', refused);
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        if (!mayOverride(env))
+          throw new HttpProblem(
+            403,
+            'forbidden',
+            'Forbidden',
+            'Only a Counter manager sets a PIN.',
+          );
+        return env.asSuperuser({ reason: 'a manager sets their PIN' }, async (su) => {
+          const pins = await su.model('pos.pin').search({});
+          // A PIN names its manager: two managers cannot share one.
+          for (const other of pins)
+            if (other.user.id !== env.userId && (await pinMatches(pin, other.pinHash)))
+              throw new HttpProblem(422, 'weak-pin', 'Choose another PIN', 'Choose another PIN.');
+          const mine = pins.filter((p) => p.user.id === env.userId);
+          const pinHash = await hashPin(pin);
+          if (mine.length > 0) await mine.write({ pinHash, setAt: new Date() } as never);
+          else await su.model('pos.pin').create([{ user: env.userId, pinHash } as never]);
+          await su.flush();
+          return { set: true };
+        });
+      },
+      { write: true },
+    );
+  });
+  app.post('/api/v1/counter/approvals', async (request, reply) => {
+    const body = (request.body ?? {}) as {
+      session?: unknown;
+      pin?: unknown;
+      action?: unknown;
+      reason?: unknown;
+    };
+    const session = idOf(body.session, 'session');
+    const pin = text(body.pin);
+    const reason = text(body.reason);
+    const action =
+      body.action === 'cash_out' ? 'cash_out' : body.action === 'override' ? 'override' : null;
+    if (action === null)
+      throw new HttpProblem(
+        400,
+        'invalid-action',
+        'Invalid action',
+        'An approval is for `override` or `cash_out`.',
+      );
+    if (reason === '' || reason.length > 200)
+      throw new HttpProblem(
+        400,
+        'reason-needed',
+        'Reason needed',
+        'Say why, in 1 to 200 characters.',
+      );
+    if (!/^\d{4,6}$/.test(pin))
+      throw new HttpProblem(400, 'invalid-pin', 'Invalid PIN', 'A PIN is 4 to 6 digits.');
+    // Wrong PINs are counted in a transaction that commits: the answer is sent, not thrown.
+    const outcome = await request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        const current = await openSession(env, session);
+        const now = new Date();
+        return env.asSuperuser({ reason: 'a manager’s PIN at the counter' }, async (su) => {
+          const [s] = await su.model('pos.session').browse([current.id]).load({ company: true });
+          if (s === undefined)
+            throw new HttpProblem(404, 'missing-record', 'Not found', 'No such session.');
+          if (s.pinPausedUntil !== null && s.pinPausedUntil > now)
+            return { paused: s.pinPausedUntil.toISOString() } as const;
+          const company = (s.company?.id as number | undefined) ?? null;
+          let manager: { id: number; name: string } | null = null;
+          for (const p of await (await su.model('pos.pin').search({})).load({ user: true })) {
+            if (!(await pinMatches(pin, p.pinHash))) continue;
+            // Still a Counter manager in the session's company, and not the cashier allowing themselves.
+            if (
+              p.user.id !== env.userId &&
+              (await groupsOf(su as never, p.user.id as number, company)).includes('pos.manager')
+            )
+              manager = { id: p.user.id as number, name: p.user.name };
+            break;
+          }
+          if (manager === null) {
+            const failures = (s.pinFailures ?? 0) + 1;
+            const pause = failures >= PIN_TRIES;
+            await su
+              .model('pos.session')
+              .browse([s.id])
+              .write({
+                pinFailures: pause ? 0 : failures,
+                ...(pause ? { pinPausedUntil: new Date(now.getTime() + PIN_PAUSE_MS) } : {}),
+              } as never);
+            await su.flush();
+            return pause
+              ? ({ paused: new Date(now.getTime() + PIN_PAUSE_MS).toISOString() } as const)
+              : ({ wrong: PIN_TRIES - failures } as const);
+          }
+          if ((s.pinFailures ?? 0) > 0)
+            await su
+              .model('pos.session')
+              .browse([s.id])
+              .write({ pinFailures: 0 } as never);
+          const made = await su.model('pos.approval').create([
+            {
+              session: s.id,
+              action,
+              reason,
+              manager: manager.id,
+              cashier: env.userId,
+              ...(company === null ? {} : { company }),
+            } as never,
+          ]);
+          await su.flush();
+          return { approval: { id: made.ids[0] as number, manager: manager.name } } as const;
+        });
+      },
+      { write: true },
+    );
+    if ('paused' in outcome)
+      return reply.status(429).send({
+        type: 'https://kosh.dev/problems/pin-paused',
+        title: 'PIN paused',
+        status: 429,
+        detail: 'Three wrong PINs: wait a minute before trying again.',
+        until: outcome.paused,
+      });
+    if ('wrong' in outcome)
+      return reply.status(403).send({
+        type: 'https://kosh.dev/problems/wrong-pin',
+        title: 'Wrong PIN',
+        status: 403,
+        detail: 'No manager has this PIN.',
+        triesLeft: outcome.wrong,
+      });
+    return reply.status(201).send(outcome);
+  });
+  // Cash in (a float) or out (a supplier paid from the till) of the drawer, with its reason. Taking cash out needs a
+  // manager: their approval (used once), or the person is one (`pos.override`).
+  app.post('/api/v1/counter/sessions/:id/cash', async (request, reply) => {
+    const session = idOf((request.params as { id?: unknown }).id, 'session');
+    const body = (request.body ?? {}) as {
+      kind?: unknown;
+      amount?: unknown;
+      reason?: unknown;
+      approval?: unknown;
+    };
+    const kind = body.kind === 'in' || body.kind === 'out' ? body.kind : null;
+    if (kind === null)
+      throw new HttpProblem(400, 'invalid-kind', 'Invalid kind', 'Cash goes `in` or `out`.');
+    const amount = text(body.amount);
+    if (!/^\d{1,12}(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0)
+      throw new HttpProblem(400, 'invalid-amount', 'Invalid amount', 'An amount above zero.');
+    const reason = text(body.reason);
+    if (reason === '' || reason.length > 200)
+      throw new HttpProblem(
+        400,
+        'reason-needed',
+        'Reason needed',
+        'Say why, in 1 to 200 characters.',
+      );
+    const made = await request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        const current = await openSession(env, session);
+        let approvedBy: number | null = null;
+        if (kind === 'out') {
+          if (body.approval === undefined || body.approval === null) {
+            if (!mayOverride(env))
+              throw new HttpProblem(
+                403,
+                'approval-needed',
+                'A manager’s PIN is needed',
+                'Taking cash out of the drawer needs a manager’s approval.',
+              );
+            approvedBy = env.userId as number;
+          } else {
+            const id = idOf(body.approval, 'approval');
+            approvedBy = await env.asSuperuser(
+              { reason: 'a manager’s approval of cash out' },
+              async (su) => {
+                const [a] = await (
+                  await su
+                    .model('pos.approval')
+                    .search({ where: { id: id as Id<'pos.approval'> }, limit: 1 })
+                ).load({ session: true, manager: true });
+                if (
+                  a === undefined ||
+                  a.session.id !== current.id ||
+                  a.action !== 'cash_out' ||
+                  a.used ||
+                  Date.now() - a.at.getTime() > APPROVAL_MS
+                )
+                  throw new HttpProblem(
+                    403,
+                    'approval-invalid',
+                    'Approval not valid',
+                    'The manager’s approval is used, too old, or for something else: ask again.',
+                  );
+                await su
+                  .model('pos.approval')
+                  .browse([a.id])
+                  .write({ used: true } as never);
+                await su.flush();
+                return a.manager.id as number;
+              },
+            );
+          }
+        }
+        const created = await env.model('pos.cash.move').create([
+          {
+            session: current.id,
+            kind,
+            amount: orm.toDecimal(amount),
+            reason,
+            ...(approvedBy === null ? {} : { approvedBy }),
+          } as never,
+        ]);
+        await env.flush();
+        const [s] = await env.model('pos.session').browse([current.id]);
+        return { id: created.ids[0] as number, session: s === undefined ? null : sessionOut(s) };
+      },
+      { write: true },
+    );
+    return reply.status(201).send(made);
+  });
+
   app.get('/api/v1/counter/session', async (request) =>
     request.env(async (raw) => {
       const env = raw as unknown as Env;
@@ -764,6 +1051,90 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
               .browse(input.lines.map((l) => idOf(l.product, 'product') as Id<'product.product'>))
               .load({ taxes: true, category: true });
             const byId = new Map(products.map((p) => [p.id as number, p]));
+            // A price other than the one worked out here, or a discount beyond the shop's limit for cashiers: a
+            // manager allowed it (their approval, used once) or the one ringing it up may (`pos.override`), and the
+            // line keeps who and why (RFC 0040 §6).
+            let mayOverride = false;
+            try {
+              mayOverride = env.access.has('pos.override');
+            } catch {
+              mayOverride = false;
+            }
+            const limit = current.shop.cashierDiscount ?? orm.toDecimal(0);
+            const allowed = new Map<number, { manager: number; reason: string }>();
+            const allowedOf = async (
+              l: SaleInput['lines'][number],
+              price: ReturnType<typeof orm.toDecimal>,
+            ): Promise<{ approvedBy: number; overrideReason: string } | null> => {
+              const typed = text(l.priceUnit);
+              const discount = orm.toDecimal(text(l.discount) || '0');
+              if (discount.lt(0) || discount.gt(100))
+                throw new HttpProblem(
+                  422,
+                  'invalid-discount',
+                  'Invalid discount',
+                  'A discount is 0 to 100 %.',
+                );
+              const changed = typed !== '' && !orm.toDecimal(typed).eq(price);
+              if (!changed && !discount.gt(limit)) return null;
+              if (l.approval === undefined || l.approval === null) {
+                if (!mayOverride)
+                  throw new HttpProblem(
+                    403,
+                    'approval-needed',
+                    'A manager’s PIN is needed',
+                    'This price or discount needs a manager’s approval.',
+                  );
+                const reason = text(l.reason);
+                if (reason === '')
+                  throw new HttpProblem(
+                    422,
+                    'reason-needed',
+                    'Reason needed',
+                    'Say why the price changes.',
+                  );
+                return { approvedBy: env.userId as number, overrideReason: reason.slice(0, 200) };
+              }
+              const id = idOf(l.approval, 'approval');
+              let found = allowed.get(id);
+              if (found === undefined) {
+                const [a] = await env.asSuperuser(
+                  { reason: 'a manager’s approval at the counter' },
+                  (su) =>
+                    su
+                      .model('pos.approval')
+                      .search({ where: { id: id as Id<'pos.approval'> }, limit: 1 })
+                      .then((r) => r.load({ session: true, manager: true })),
+                );
+                if (
+                  a === undefined ||
+                  a.session.id !== session ||
+                  a.action !== 'override' ||
+                  a.used ||
+                  Date.now() - a.at.getTime() > APPROVAL_MS
+                )
+                  throw new HttpProblem(
+                    403,
+                    'approval-invalid',
+                    'Approval not valid',
+                    'The manager’s approval is used, too old, or for something else: ask again.',
+                  );
+                found = { manager: a.manager.id as number, reason: a.reason };
+                allowed.set(id, found);
+              }
+              return { approvedBy: found.manager, overrideReason: found.reason };
+            };
+            const approvals: ({ approvedBy: number; overrideReason: string } | null)[] = [];
+            for (const l of input.lines) {
+              const product = byId.get(idOf(l.product, 'product'));
+              if (product === undefined) {
+                approvals.push(null);
+                continue;
+              }
+              const price =
+                listed.get(`${String(l.product)}:${text(l.quantity) || '1'}`) ?? product.listPrice;
+              approvals.push(await allowedOf(l, price));
+            }
             const created = await env.model('pos.order').create([
               {
                 session: session as Id<'pos.session'>,
@@ -774,7 +1145,7 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
                   : { partner: idOf(input.partner, 'partner') }),
                 ...(text(input.note) === '' ? {} : { note: text(input.note) }),
                 lines: {
-                  create: input.lines.map((l) => {
+                  create: input.lines.map((l, i) => {
                     const product = byId.get(idOf(l.product, 'product'));
                     if (product === undefined)
                       throw new HttpProblem(
@@ -794,6 +1165,7 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
                             product.listPrice),
                       discount: orm.toDecimal(text(l.discount) || '0'),
                       taxes: { set: [...product.taxes].map((t) => t.id) },
+                      ...(approvals[i] ?? {}),
                     };
                   }),
                 },
@@ -802,6 +1174,18 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
             await env.flush();
             const orders = env.model('pos.order').browse(created.ids);
             const orderId = created.ids[0] as Id<'pos.order'>;
+            // Each approval used once, on this sale.
+            if (allowed.size > 0)
+              await env.asSuperuser(
+                { reason: 'a manager’s approval used on a sale' },
+                async (su) => {
+                  await su
+                    .model('pos.approval')
+                    .browse([...allowed.keys()] as Id<'pos.approval'>[])
+                    .write({ used: true, order: orderId } as never);
+                  await su.flush();
+                },
+              );
             // What other apps take off it: worked out by them, as the system, on what the sale comes to.
             const cents = (value: unknown): number =>
               Number(

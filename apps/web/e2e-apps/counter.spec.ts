@@ -233,6 +233,72 @@ test('hold (F7) and recall (Shift+F7), a price check (F6), the customer display 
   await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
 });
 
+test('a manager sets a PIN; a cashier gets a discount and cash out with it, a wrong PIN said (RFC 0040 §6)', async ({
+  page,
+}) => {
+  const openRegister = async (cash: string) => {
+    await page.goto('/counter/a/counter.action_register');
+    const shopButton = page.getByRole('button', { name: 'E2E Shop' });
+    if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+    await page.getByLabel('Cash in the drawer').fill(cash);
+    await page.getByRole('button', { name: 'Open the session' }).click();
+    await expect(page.getByRole('combobox', { name: 'Search or scan' })).toBeFocused();
+  };
+  const closeRegister = async () => {
+    await page.getByRole('button', { name: 'Close the session' }).click();
+    const closing = page.getByRole('dialog');
+    await closing.getByLabel('Cash counted').fill('100');
+    await closing.getByLabel('If it differs, why').fill('E2E');
+    await closing.getByRole('button', { name: 'Close the session' }).click();
+    await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
+  };
+  // The manager sets their PIN at the register.
+  await signIn(page, 'dina');
+  await openRegister('100');
+  await page.getByRole('button', { name: /my PIN/ }).click();
+  await page.getByRole('dialog').getByLabel('New PIN').fill('2580');
+  await page.getByRole('button', { name: 'Save the PIN' }).click();
+  await expect(page.getByText('Your PIN is set.')).toBeVisible();
+  await closeRegister();
+  await page.context().clearCookies();
+
+  // The cashier: a 10 % discount needs the manager.
+  await signIn(page, 'karim');
+  await openRegister('100');
+  await page.keyboard.type('steel beam');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: /Quantity of Steel beam/ })).toHaveValue('1');
+  await page.keyboard.press('F5');
+  const price = page.getByRole('dialog', { name: /Price of Steel beam/ });
+  await price.getByLabel('Discount %').fill('10');
+  await price.getByLabel('Why').fill('Dented');
+  await price.getByLabel('Manager’s PIN').fill('1111');
+  await price.getByRole('button', { name: 'Apply' }).click();
+  await expect(price.getByRole('alert')).toContainText('2 tries left');
+  await price.getByLabel('Manager’s PIN').fill('2580');
+  await price.getByRole('button', { name: 'Apply' }).click();
+  await expect(price).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Sale' })).toContainText('−10%');
+  await page.keyboard.press('F9');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Exact/ })
+    .click();
+  await expect(page.getByRole('dialog').getByLabel('Cash', { exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(sold(page)).toContainText(/R\//);
+  // Cash out of the drawer, allowed by the manager.
+  await page.keyboard.press('F10');
+  const cash = page.getByRole('dialog', { name: 'Cash in / out' });
+  await cash.getByRole('button', { name: 'Cash out' }).first().click();
+  await cash.getByLabel('Amount').fill('50');
+  await cash.getByLabel('Why').fill('Milk supplier');
+  await cash.getByLabel('Manager’s PIN').fill('2580');
+  await cash.getByRole('button', { name: 'Cash out' }).last().click();
+  await expect(page.getByText(/50 taken out of the drawer/)).toBeVisible();
+  await closeRegister();
+});
+
 /** An EAN-13 label as a shop's scale prints it: prefix, item, value, check digit. */
 function scaleLabel(prefix: string, item: string, value: string): string {
   const first = `${prefix}${item}${value}`;

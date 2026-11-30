@@ -28,6 +28,8 @@ interface Shop {
   readonly quickKeys?: readonly number[];
   /** How the shop's scale prints its labels (RFC 0040 §2). */
   readonly scale?: ScaleLayout;
+  /** The line discount a cashier gives without a manager, in percent (RFC 0040 §6). */
+  readonly cashierDiscount?: string;
   /** The notes tapped to count the cash handed over, largest first. */
   readonly cashNotes?: readonly string[];
   /** After a sale: a Print button (`ask`), printed by itself (`always`), or not at all (`off`). */
@@ -126,7 +128,24 @@ export const displayChannel = (session: number): string => `kosh-counter-display
 interface CartLine {
   readonly product: Product;
   quantity: number;
+  /** A price other than the catalogue's, a discount in percent — allowed by a manager or by the cashier's limit. */
+  readonly price?: number;
+  readonly discount?: number;
+  readonly approval?: number;
+  readonly reason?: string;
 }
+/** A line's unit price after its own price and discount. */
+const unitOf = (line: CartLine): number =>
+  (line.price ?? Number(line.product.price)) * (1 - (line.discount ?? 0) / 100);
+/** What the server is told of a line: the product, the quantity and, when changed, the price and who allowed it. */
+const lineOut = (l: CartLine) => ({
+  product: l.product.id,
+  quantity: String(l.quantity),
+  ...(l.price === undefined ? {} : { priceUnit: l.price.toFixed(2) }),
+  ...(l.discount === undefined || l.discount === 0 ? {} : { discount: String(l.discount) }),
+  ...(l.approval === undefined ? {} : { approval: l.approval }),
+  ...(l.reason === undefined ? {} : { reason: l.reason }),
+});
 /** The customer named on the sale being rung up; `note` is what an app says about them (a loyalty card). */
 interface Customer {
   readonly partner: number;
@@ -168,7 +187,7 @@ const money = (n: number): string => n.toFixed(2);
 
 /** The line's amount as the customer pays it (taxes added when the shop's prices do not include them). */
 function lineAmount(line: CartLine, pricesIncludeTax: boolean): number {
-  const gross = Number(line.product.price) * line.quantity;
+  const gross = unitOf(line) * line.quantity;
   if (pricesIncludeTax) return gross;
   const percent = line.product.taxes
     .filter((t) => t.amountType === 'percent')
@@ -182,7 +201,7 @@ function lineAmount(line: CartLine, pricesIncludeTax: boolean): number {
 /** The VAT inside (prices with tax) or added to (prices without) a line's amount. */
 function lineTax(line: CartLine, pricesIncludeTax: boolean): number {
   const amount = lineAmount(line, pricesIncludeTax);
-  if (!pricesIncludeTax) return amount - Number(line.product.price) * line.quantity;
+  if (!pricesIncludeTax) return amount - unitOf(line) * line.quantity;
   const percent = line.product.taxes
     .filter((t) => t.amountType === 'percent')
     .reduce((sum, t) => sum + Number(t.rate), 0);
@@ -304,7 +323,12 @@ export function Register({ api }: PageProps): ReactElement {
   // Without the network there is no quote: the sale is then what the till itself adds up.
   const [asked, setAsked] = useState<Record<string, string>>({});
   const [typed, setTyped] = useState<Record<string, string>>({});
-  const cartKey = cart.map((l) => `${l.product.id}:${l.quantity}`).join(',');
+  const cartKey = cart
+    .map(
+      (l) =>
+        `${l.product.id}:${l.quantity}:${l.price ?? ''}:${l.discount ?? ''}:${l.approval ?? ''}`,
+    )
+    .join(',');
   const sessionId = session.data?.id ?? null;
   const quote = useQuery({
     queryKey: ['counter', 'quote', sessionId, customer?.partner ?? null, cartKey, asked],
@@ -312,7 +336,7 @@ export function Register({ api }: PageProps): ReactElement {
       api.call<Quote>('POST', '/api/v1/counter/quote', {
         session: sessionId,
         ...(customer === null ? {} : { partner: customer.partner }),
-        lines: cart.map((l) => ({ product: l.product.id, quantity: String(l.quantity) })),
+        lines: cart.map(lineOut),
         extras: asked,
       }),
     enabled: sessionId !== null && cart.length > 0,
@@ -351,7 +375,7 @@ export function Register({ api }: PageProps): ReactElement {
       const i = lines.findIndex((l) => l.product.id === p.id);
       if (i < 0) return [...lines, { product: p, quantity }];
       const next = [...lines];
-      next[i] = { product: p, quantity: (next[i]?.quantity ?? 0) + quantity };
+      next[i] = { ...next[i], product: p, quantity: (next[i]?.quantity ?? 0) + quantity };
       return next;
     });
     setSelected(p.id);
@@ -359,7 +383,7 @@ export function Register({ api }: PageProps): ReactElement {
   const setQuantity = (id: number, quantity: number): void =>
     setCart((lines) =>
       lines
-        .map((l) => (l.product.id === id ? { product: l.product, quantity } : l))
+        .map((l) => (l.product.id === id ? { ...l, quantity } : l))
         .filter((l) => l.quantity > 0 || l.quantity === 0),
     );
   const removeLine = (id: number): void =>
@@ -471,7 +495,18 @@ export function Register({ api }: PageProps): ReactElement {
   // The register's keys (RFC 0040 §3): F2 customer, F3 browse, F4 quantity of the selected line, F9 pay.
   const keysRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keysRef.current = (e: KeyboardEvent) => {
-    if (paying || closing || browsing || family !== null || checking || recalling) return;
+    if (
+      paying ||
+      closing ||
+      browsing ||
+      family !== null ||
+      checking ||
+      recalling ||
+      overriding ||
+      cashMoving ||
+      settingPin
+    )
+      return;
     if (e.key === 'F2') {
       e.preventDefault();
       customerBox.current?.focus();
@@ -488,6 +523,14 @@ export function Register({ api }: PageProps): ReactElement {
       // While the server prices the sale again, the payment opens once the new total is in.
       if (quote.isFetching) setPayNext(true);
       else setPaying(true);
+    } else if (e.key === 'F5' && selected !== null) {
+      e.preventDefault();
+      openOverride();
+    } else if (e.key === 'F10') {
+      e.preventDefault();
+      setPin('');
+      setPinProblem(null);
+      setCashMoving(true);
     } else if (e.key === 'F6') {
       e.preventDefault();
       setChecked(null);
@@ -614,7 +657,7 @@ export function Register({ api }: PageProps): ReactElement {
         session: session.data?.id,
         clientId: clientId.current,
         ...(customer === null ? {} : { partner: customer.partner }),
-        lines: cart.map((l) => ({ product: l.product.id, quantity: String(l.quantity) })),
+        lines: cart.map(lineOut),
         // What the server quoted is asked for again with the sale; without a quote, the sale is as shown.
         ...(extras === undefined ? {} : { extras: asked }),
         payments: Object.entries(payments)
@@ -758,6 +801,152 @@ export function Register({ api }: PageProps): ReactElement {
       setError(e instanceof Error ? e.message : String(e));
     }
   };
+
+  // A manager's PIN (RFC 0040 §6): whether the person at the register is a manager, and whether they set one.
+  const pinState = useQuery({
+    queryKey: ['counter', 'pin'],
+    queryFn: () => api.call<{ manager: boolean; set: boolean }>('GET', '/api/v1/counter/pin'),
+  });
+  const isManager = pinState.data?.manager === true;
+  const [settingPin, setSettingPin] = useState(false);
+  const [newPin, setNewPin] = useState('');
+  const savePin = useMutation({
+    mutationFn: () => api.call('PUT', '/api/v1/counter/pin', { pin: newPin }),
+    onSuccess: () => {
+      setSettingPin(false);
+      setNewPin('');
+      setNotice(t('pinSaved'));
+      void queryClient.invalidateQueries({ queryKey: ['counter', 'pin'] });
+      backToScan();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : String(e)),
+  });
+  // A manager's approval: the PIN typed, a problem said in words (wrong — with the tries left —, or paused).
+  const [pin, setPin] = useState('');
+  const [pinProblem, setPinProblem] = useState<string | null>(null);
+  const askManager = async (
+    action: 'override' | 'cash_out',
+    why: string,
+  ): Promise<number | null> => {
+    try {
+      const r = await api.call<{ approval: { id: number; manager: string } }>(
+        'POST',
+        '/api/v1/counter/approvals',
+        { session: sessionId, pin, action, reason: why },
+      );
+      setPin('');
+      setPinProblem(null);
+      return r.approval.id;
+    } catch (e) {
+      const problem = (e as { problem?: { status?: number; triesLeft?: number } }).problem;
+      setPin('');
+      setPinProblem(
+        problem?.status === 429
+          ? t('pinPaused')
+          : problem?.status === 403 && problem.triesLeft !== undefined
+            ? t('pinWrong', { count: problem.triesLeft })
+            : e instanceof Error
+              ? e.message
+              : String(e),
+      );
+      return null;
+    }
+  };
+  // F5: the selected line's price or discount, with the reason; beyond the cashier's limit, a manager's PIN.
+  const [overriding, setOverriding] = useState(false);
+  const [overridePrice, setOverridePrice] = useState('');
+  const [overrideDiscount, setOverrideDiscount] = useState('');
+  const [overrideReason, setOverrideReason] = useState('');
+  const overrideLine = cart.find((l) => l.product.id === selected);
+  const openOverride = (): void => {
+    if (overrideLine === undefined) return;
+    setOverridePrice(String(overrideLine.price ?? Number(overrideLine.product.price)));
+    setOverrideDiscount(String(overrideLine.discount ?? 0));
+    setOverrideReason(overrideLine.reason ?? '');
+    setPin('');
+    setPinProblem(null);
+    setOverriding(true);
+  };
+  const overrideNeedsPin = (() => {
+    if (overrideLine === undefined || isManager) return false;
+    const price = numberOf(overridePrice);
+    const discount = numberOf(overrideDiscount || '0');
+    return (
+      (Number.isFinite(price) && Math.abs(price - Number(overrideLine.product.price)) > 0.004) ||
+      discount > Number(shop?.cashierDiscount ?? 0)
+    );
+  })();
+  const applyOverride = async (): Promise<void> => {
+    if (overrideLine === undefined) return;
+    const price = numberOf(overridePrice);
+    const discount = numberOf(overrideDiscount || '0');
+    if (!Number.isFinite(price) || price < 0 || !(discount >= 0 && discount <= 100)) {
+      setPinProblem(t('overrideInvalid'));
+      return;
+    }
+    const why = overrideReason.trim();
+    const changedPrice = Math.abs(price - Number(overrideLine.product.price)) > 0.004;
+    if ((changedPrice || discount > 0) && why === '') {
+      setPinProblem(t('reasonNeeded'));
+      return;
+    }
+    let approval: number | undefined;
+    if (overrideNeedsPin) {
+      const got = await askManager('override', why);
+      if (got === null) return;
+      approval = got;
+    }
+    setCart((lines) =>
+      lines.map((l) => {
+        if (l.product.id !== overrideLine.product.id) return l;
+        const { price: _p, discount: _d, approval: _a, reason: _r, ...plain } = l;
+        return {
+          ...plain,
+          ...(changedPrice ? { price } : {}),
+          ...(discount > 0 ? { discount } : {}),
+          ...(approval === undefined ? {} : { approval }),
+          ...(changedPrice || discount > 0 ? { reason: why } : {}),
+        };
+      }),
+    );
+    setOverriding(false);
+    backToScan();
+  };
+  // F10: cash in (a float) or out (a supplier paid) of the drawer, with the reason; out needs a manager.
+  const [cashMoving, setCashMoving] = useState(false);
+  const [cashKind, setCashKind] = useState<'in' | 'out'>('in');
+  const [cashAmount, setCashAmount] = useState('');
+  const [cashReason, setCashReason] = useState('');
+  const moveCash = useMutation({
+    mutationFn: async () => {
+      let approval: number | undefined;
+      if (cashKind === 'out' && !isManager) {
+        const got = await askManager('cash_out', cashReason.trim());
+        if (got === null) return null;
+        approval = got;
+      }
+      return api.call<{ id: number }>('POST', `/api/v1/counter/sessions/${sessionId}/cash`, {
+        kind: cashKind,
+        amount: String(numberOf(cashAmount)),
+        reason: cashReason.trim(),
+        ...(approval === undefined ? {} : { approval }),
+      });
+    },
+    onSuccess: (r) => {
+      if (r === null) return;
+      setNotice(
+        t(cashKind === 'in' ? 'cashInNote' : 'cashOutNote', {
+          amount: format.decimal(String(numberOf(cashAmount))),
+        }),
+      );
+      setCashMoving(false);
+      setCashAmount('');
+      setCashReason('');
+      void queryClient.invalidateQueries({ queryKey: ['counter', 'session'] });
+      backToScan();
+    },
+    onError: (e) => setPinProblem(e instanceof Error ? e.message : String(e)),
+  });
 
   // F9 pressed while the sale was being priced again: the payment opens with the new total.
   const [payNext, setPayNext] = useState(false);
@@ -1308,7 +1497,21 @@ export function Register({ api }: PageProps): ReactElement {
                         </span>
                       </td>
                       <td className="hidden px-2 py-2 text-end tabular-nums text-muted-foreground sm:table-cell">
-                        {format.decimal(l.product.price)}
+                        {l.price === undefined && (l.discount ?? 0) === 0 ? (
+                          format.decimal(l.product.price)
+                        ) : (
+                          <span title={l.reason}>
+                            <s className="me-1 opacity-60">{format.decimal(l.product.price)}</s>
+                            <span className="text-foreground">
+                              {format.decimal(money(unitOf(l)))}
+                            </span>
+                            {(l.discount ?? 0) > 0 ? (
+                              <span className="ms-1 text-xs text-success">
+                                −{format.decimal(String(l.discount))}%
+                              </span>
+                            ) : null}
+                          </span>
+                        )}
                       </td>
                       <td className="px-2 py-2 text-end text-base font-semibold tabular-nums">
                         {format.decimal(money(lineAmount(l, pricesIncludeTax)))}
@@ -1414,6 +1617,184 @@ export function Register({ api }: PageProps): ReactElement {
               )}
             </ul>
           </div>
+        </Dialog>
+        <Dialog
+          open={overriding}
+          onOpenChange={(o) => {
+            setOverriding(o);
+            if (!o) backToScan();
+          }}
+          title={t('overrideTitle', { name: overrideLine?.product.name ?? '' })}
+        >
+          <form
+            className="grid gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void applyOverride();
+            }}
+          >
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1">
+                <Label htmlFor="override-price">{t('overridePrice')}</Label>
+                <Input
+                  id="override-price"
+                  inputMode="decimal"
+                  autoFocus
+                  value={overridePrice}
+                  onChange={(e) => setOverridePrice(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label htmlFor="override-discount">{t('overrideDiscount')}</Label>
+                <Input
+                  id="override-discount"
+                  inputMode="decimal"
+                  value={overrideDiscount}
+                  onChange={(e) => setOverrideDiscount(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="grid gap-1">
+              <Label htmlFor="override-reason">{t('overrideReason')}</Label>
+              <Input
+                id="override-reason"
+                value={overrideReason}
+                maxLength={200}
+                onChange={(e) => setOverrideReason(e.target.value)}
+              />
+            </div>
+            {overrideNeedsPin ? (
+              <div className="grid gap-1">
+                <Label htmlFor="override-pin">{t('managerPin')}</Label>
+                <Input
+                  id="override-pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={6}
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t('pinNeeded', {
+                    limit: format.decimal(shop?.cashierDiscount ?? '0'),
+                  })}
+                </p>
+              </div>
+            ) : null}
+            {pinProblem === null ? null : <Alert tone="danger">{pinProblem}</Alert>}
+            <Button type="submit" variant="primary">
+              {t('apply')}
+            </Button>
+          </form>
+        </Dialog>
+        <Dialog
+          open={cashMoving}
+          onOpenChange={(o) => {
+            setCashMoving(o);
+            if (!o) backToScan();
+          }}
+          title={t('cashMove')}
+        >
+          <form
+            className="grid gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!moveCash.isPending) moveCash.mutate();
+            }}
+          >
+            {/* biome-ignore lint/a11y/useSemanticElements: two buttons that choose, not a form's fieldset */}
+            <div role="group" aria-label={t('cashMove')} className="grid grid-cols-2 gap-2">
+              {(['in', 'out'] as const).map((k) => (
+                <Button
+                  key={k}
+                  type="button"
+                  variant={cashKind === k ? 'primary' : 'secondary'}
+                  aria-pressed={cashKind === k}
+                  onClick={() => setCashKind(k)}
+                >
+                  {t(k === 'in' ? 'cashIn' : 'cashOut')}
+                </Button>
+              ))}
+            </div>
+            <div className="grid gap-1">
+              <Label htmlFor="cash-amount">{t('cashAmount')}</Label>
+              <Input
+                id="cash-amount"
+                inputMode="decimal"
+                autoFocus
+                value={cashAmount}
+                onChange={(e) => setCashAmount(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-1">
+              <Label htmlFor="cash-reason">{t('cashReason')}</Label>
+              <Input
+                id="cash-reason"
+                value={cashReason}
+                maxLength={200}
+                onChange={(e) => setCashReason(e.target.value)}
+              />
+            </div>
+            {cashKind === 'out' && !isManager ? (
+              <div className="grid gap-1">
+                <Label htmlFor="cash-pin">{t('managerPin')}</Label>
+                <Input
+                  id="cash-pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={6}
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+                />
+              </div>
+            ) : null}
+            {pinProblem === null ? null : <Alert tone="danger">{pinProblem}</Alert>}
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={
+                moveCash.isPending || !(numberOf(cashAmount) > 0) || cashReason.trim() === ''
+              }
+            >
+              {t(cashKind === 'in' ? 'cashIn' : 'cashOut')}
+            </Button>
+          </form>
+        </Dialog>
+        <Dialog
+          open={settingPin}
+          onOpenChange={(o) => {
+            setSettingPin(o);
+            if (!o) backToScan();
+          }}
+          title={pinState.data?.set === true ? t('changePin') : t('setPin')}
+        >
+          <form
+            className="grid gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!savePin.isPending) savePin.mutate();
+            }}
+          >
+            <div className="grid gap-1">
+              <Label htmlFor="new-pin">{t('newPin')}</Label>
+              <Input
+                id="new-pin"
+                type="password"
+                inputMode="numeric"
+                autoComplete="new-password"
+                autoFocus
+                maxLength={6}
+                value={newPin}
+                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))}
+              />
+              <p className="text-xs text-muted-foreground">{t('pinRules')}</p>
+            </div>
+            <Button type="submit" variant="primary" disabled={newPin.length < 4}>
+              {t('savePin')}
+            </Button>
+          </form>
         </Dialog>
         <Dialog
           open={checking}
@@ -1720,9 +2101,37 @@ export function Register({ api }: PageProps): ReactElement {
             {key('⇧F7')}
           </Button>
         </div>
-        <Button variant="ghost" size="sm" aria-pressed={displayOn} onClick={openDisplay}>
-          {t('customerDisplay')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={overrideLine === undefined}
+            onClick={openOverride}
+          >
+            {t('override')}
+            {key('F5')}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setPin('');
+              setPinProblem(null);
+              setCashMoving(true);
+            }}
+          >
+            {t('cashMove')}
+            {key('F10')}
+          </Button>
+          <Button variant="ghost" size="sm" aria-pressed={displayOn} onClick={openDisplay}>
+            {t('customerDisplay')}
+          </Button>
+          {isManager ? (
+            <Button variant="ghost" size="sm" onClick={() => setSettingPin(true)}>
+              {pinState.data?.set === true ? t('changePin') : t('setPin')}
+            </Button>
+          ) : null}
+        </div>
         {notice === null ? null : (
           <p aria-live="polite" className="text-sm text-muted-foreground">
             {notice}

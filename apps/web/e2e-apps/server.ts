@@ -483,6 +483,8 @@ for (const [login, name, groups] of [
     ['expense.user', 'indent.user', 'attendance.user', 'payroll.user', 'messaging.user'],
   ],
   ['gate', 'Main gate kiosk', ['attendance.kiosk']],
+  // A cashier and nothing else: a manager's PIN allows what they may not (RFC 0040 §6).
+  ['karim', 'Karim Hasan', ['pos.cashier', 'messaging.user']],
   [
     'rahim',
     'Rahim Uddin',

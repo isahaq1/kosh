@@ -69,6 +69,13 @@ export const PosShop = defineModel('pos.shop', {
       label: 'Cash notes',
       help: 'The notes and coins tapped to count the cash a customer hands over, largest first, separated by commas.',
     }),
+    cashierDiscount: f.decimal({
+      scale: 2,
+      required: true,
+      default: '0',
+      label: 'Cashier discount limit %',
+      help: 'The line discount a cashier gives alone; beyond it, and for any other price, a manager’s PIN.',
+    }),
     receiptPrinting: f.selection(
       { ask: 'With a button', always: 'By itself', off: 'Never' },
       {
@@ -218,6 +225,14 @@ export const PosShop = defineModel('pos.shop', {
       message:
         'Scale labels start with two digits from 20 to 29, different for weights and prices, and name the item in 4 to 6 digits.',
     },
+    cashierDiscount: {
+      ...check('pos.shop', ['cashierDiscount'], (shops) =>
+        [...shops]
+          .filter((s) => s.cashierDiscount.lt(0) || s.cashierDiscount.gt(100))
+          .map((s) => s.id),
+      ),
+      message: 'The cashier discount limit is a percentage from 0 to 100.',
+    },
     cashNotes: {
       ...check('pos.shop', ['cashNotes'], (shops) =>
         [...shops]
@@ -348,7 +363,7 @@ export const PosSession = defineModel('pos.session', {
       scale: 2,
       store: true,
       label: 'Cash expected',
-      help: 'The opening cash plus the cash taken on paid sales, less the change given back.',
+      help: 'The opening cash plus the cash taken on paid sales, less the change given back, plus the cash put in and less the cash taken out.',
       ...compute(
         'pos.session',
         'expectedCash',
@@ -358,10 +373,15 @@ export const PosSession = defineModel('pos.session', {
           'orders.change',
           'orders.payments.amount',
           'orders.payments.kind',
+          'cashMoves.amount',
+          'cashMoves.kind',
         ],
         (sessions) => {
           for (const s of sessions) {
             let cash = s.openingCash;
+            // Cash put in (a float) or taken out (a supplier paid from the till) with its reason.
+            for (const m of s.cashMoves)
+              cash = m.kind === 'in' ? cash.plus(m.amount) : cash.minus(m.amount);
             for (const o of s.orders) {
               if (o.state !== 'paid') continue;
               for (const p of o.payments) if (p.kind === 'cash') cash = cash.plus(p.amount);
@@ -389,6 +409,10 @@ export const PosSession = defineModel('pos.session', {
       ),
     }),
     differenceReason: f.char({ size: 200, label: 'Difference explained' }),
+    cashMoves: f.one2many('pos.cash.move', 'session', { label: 'Cash in and out' }),
+    /** Wrong manager PINs typed at this register in a row; three pause it (RFC 0040 §6). */
+    pinFailures: f.integer({ required: true, default: 0, label: 'Wrong PINs' }),
+    pinPausedUntil: f.datetime({ label: 'PIN paused until' }),
     /** The journal entry of the closed session (one per session; none without a sales journal). */
     entry: f.many2one('account.move', { ondelete: 'set null', label: 'Journal entry' }),
     orders: f.one2many('pos.order', 'session'),
@@ -698,6 +722,9 @@ export const PosOrderLine = defineModel('pos.order.line', {
     /** The unit price as shown on the register (taxes included when the shop's prices include them). */
     priceUnit: f.decimal({ scale: 2, required: true, default: '0', label: 'Unit price' }),
     discount: f.decimal({ scale: 2, required: true, default: '0', label: 'Discount %' }),
+    /** Who allowed a price or a discount beyond the cashier's, and why (RFC 0040 §6). */
+    approvedBy: f.many2one('res.users', { ondelete: 'restrict', label: 'Price allowed by' }),
+    overrideReason: f.char({ size: 200, label: 'Why the price changed' }),
     /** What another app took off the sale: a promotion, points, a gift card (`saleExtras`). */
     extra: f.char({
       size: 20,
@@ -752,6 +779,84 @@ export const PosOrderPayment = defineModel('pos.order.payment', {
           .map((p) => p.id),
       ),
       message: 'The payment method belongs to another shop.',
+    },
+  },
+});
+
+/**
+ * A manager's PIN (RFC 0040 §6): 4 to 6 digits typed at a register to allow what a cashier may not do alone. Kept as
+ * a salted scrypt hash, set by the manager, read only by the server.
+ */
+export const PosPin = defineModel('pos.pin', {
+  label: 'Manager PIN',
+  order: ['id asc'],
+  access: {},
+  fields: {
+    user: f.many2one('res.users', { required: true, ondelete: 'cascade' }),
+    pinHash: f.char({ size: 200, required: true, label: 'PIN (hashed)' }),
+    setAt: f.datetime({ required: true, default: () => new Date(), label: 'Set' }),
+  },
+  sqlConstraints: {
+    onePin: { unique: ['user'], message: 'A manager has one PIN.' },
+  },
+});
+
+/**
+ * What a manager allowed at a register with their PIN (RFC 0040 §6): a price or a discount on a sale, or cash
+ * taken out of the drawer — with the reason, the cashier and the manager. Each is used once, within 15 minutes.
+ */
+export const PosApproval = defineModel('pos.approval', {
+  label: 'Manager approval',
+  order: ['id desc'],
+  companyScoped: { required: true },
+  access: { 'pos.cashier': ['read'], 'pos.manager': ['read', 'export'] },
+  rules: {
+    own: { groups: ['pos.cashier'], perms: ['read'], domain: { 'session.cashier': me } },
+    all: { groups: ['pos.manager'], perms: ['read'], domain: {} },
+  },
+  fields: {
+    session: f.many2one('pos.session', { required: true, ondelete: 'cascade' }),
+    action: f.selection(
+      { override: 'Price or discount', cash_out: 'Cash out of the drawer' },
+      { required: true, help: 'What the manager allowed.' },
+    ),
+    reason: f.char({ size: 200, required: true }),
+    manager: f.many2one('res.users', { required: true, ondelete: 'restrict' }),
+    cashier: f.many2one('res.users', { required: true, ondelete: 'restrict' }),
+    at: f.datetime({ required: true, default: () => new Date(), label: 'Allowed at' }),
+    order: f.many2one('pos.order', { ondelete: 'set null', label: 'Used on sale' }),
+    used: f.boolean({ required: true, default: false }),
+  },
+});
+
+/** Cash put into the drawer (a float) or taken out (a supplier paid from the till), with its reason (§6). */
+export const PosCashMove = defineModel('pos.cash.move', {
+  label: 'Cash in or out',
+  order: ['id asc'],
+  companyScoped: { required: true },
+  access: { 'pos.cashier': ['read', 'create'], 'pos.manager': [...ALL, 'export'] },
+  rules: {
+    own: { groups: ['pos.cashier'], perms: ['read', 'create'], domain: { 'session.cashier': me } },
+    all: { groups: ['pos.manager'], perms: [...ALL], domain: {} },
+  },
+  fields: {
+    session: f.many2one('pos.session', { required: true, ondelete: 'cascade' }),
+    kind: f.selection(
+      { in: 'Cash in', out: 'Cash out' },
+      { required: true, help: 'Into or out of the drawer.' },
+    ),
+    amount: f.decimal({ scale: 2, required: true }),
+    reason: f.char({ size: 200, required: true }),
+    by: f.many2one('res.users', { required: true, default: (env: Env) => env.userId, label: 'By' }),
+    approvedBy: f.many2one('res.users', { ondelete: 'restrict', label: 'Allowed by' }),
+    at: f.datetime({ required: true, default: () => new Date(), label: 'At' }),
+  },
+  constraints: {
+    positive: {
+      ...check('pos.cash.move', ['amount'], (moves) =>
+        [...moves].filter((m) => !m.amount.gt(0)).map((m) => m.id),
+      ),
+      message: 'Cash in or out is an amount above zero.',
     },
   },
 });
@@ -826,6 +931,12 @@ export const posShutro = defineModule({
       label: 'Refund any sale (not only those of one’s own open session)',
       groups: ['pos.manager'],
     }),
+    orm.definePermission({
+      code: 'pos.override',
+      label:
+        'Change prices and discounts and take cash out at the register without a PIN; set one’s own PIN',
+      groups: ['pos.manager'],
+    }),
   ],
   sequences: [
     orm.defineSequence({ code: 'pos.session', prefix: 'S/{year}/', padding: 5, reset: 'yearly' }),
@@ -840,5 +951,8 @@ export const posShutro = defineModule({
     PosOrderPayment,
     PosHeld,
     PosDisplay,
+    PosPin,
+    PosApproval,
+    PosCashMove,
   ],
 });

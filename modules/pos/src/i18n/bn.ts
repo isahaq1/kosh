@@ -1,29 +1,42 @@
 /** Bangla for the module's labels, keyed by their English text (RFC 0023 §3.1; `pnpm i18n:extract`). */
 export const bn: Readonly<Record<string, string>> = {
+  'A manager has one PIN.': 'একজন ম্যানেজারের একটিই পিন থাকে।',
   'A sale is paid when its lines are in, the payments cover the total and the session is open.':
     'লাইন যোগ হলে, পেমেন্টে মোট অঙ্ক পূরণ হলে এবং সেশন খোলা থাকলে বিক্রয়টি পরিশোধিত হয়।',
   'A session has one customer display.': 'একটি সেশনের একটিই গ্রাহক ডিসপ্লে থাকে।',
+  Action: 'কাজ',
   Active: 'সক্রিয়',
   'After each sale: a Print button, printed by itself on the register’s printer, or not at all.':
     'প্রতিটি বিক্রির পর: একটি প্রিন্ট বোতাম, রেজিস্টারের প্রিন্টারে নিজে থেকেই প্রিন্ট, অথবা একেবারেই না।',
+  'Allowed at': 'অনুমতির সময়',
+  'Allowed by': 'অনুমতি দিয়েছেন',
   Amount: 'অঙ্ক',
+  At: 'সময়',
   'Average sale': 'গড় বিক্রয়',
   'Bank transfer': 'ব্যাংক ট্রান্সফার',
   'Being paid': 'পরিশোধ চলছে',
   'Being paid while the sale is at the register; paid once the payments cover the total, or voided when it is abandoned.':
     'বিক্রয়টি রেজিস্টারে থাকাকালীন পরিশোধ চলছে; পেমেন্টে মোট অঙ্ক পূরণ হলে পরিশোধিত, আর বাদ দেওয়া হলে বাতিলকৃত।',
   'Best sellers': 'সর্বাধিক বিক্রিত',
+  By: 'যিনি করেছেন',
   'By itself': 'নিজে থেকেই',
   'By payment method': 'পেমেন্ট পদ্ধতি অনুযায়ী',
   Card: 'কার্ড',
   Cash: 'নগদ',
   'Cash difference account': 'নগদ পার্থক্যের হিসাব',
   'Cash expected': 'প্রত্যাশিত নগদ',
+  'Cash in': 'নগদ জমা',
+  'Cash in and out': 'নগদ জমা ও উত্তোলন',
+  'Cash in or out': 'নগদ জমা বা উত্তোলন',
+  'Cash in or out is an amount above zero.': 'নগদ জমা বা উত্তোলনের অঙ্ক শূন্যের বেশি।',
   'Cash notes': 'নগদ নোট',
   'Cash notes are amounts above zero separated by commas: 1000,500,100.':
     'নগদ নোট হলো কমা দিয়ে আলাদা শূন্যের বেশি অঙ্ক: 1000,500,100।',
+  'Cash out': 'নগদ উত্তোলন',
+  'Cash out of the drawer': 'ড্রয়ার থেকে নগদ উত্তোলন',
   Cashier: 'ক্যাশিয়ার',
   'Cashier (sell in own sessions)': 'ক্যাশিয়ার (নিজের সেশনে বিক্রয়)',
+  'Cashier discount limit %': 'ক্যাশিয়ারের ছাড়ের সীমা %',
   Change: 'ফেরত টাকা',
   'Close the session': 'সেশন বন্ধ করুন',
   Closed: 'বন্ধ',
@@ -59,6 +72,7 @@ export const bn: Readonly<Record<string, string>> = {
   'How many digits of the label are the item: the number of its product code (P00012 is 00012). From 4 to 6.':
     'লেবেলের কত অঙ্ক পণ্যটি: এর পণ্য কোডের সংখ্যা (P00012 হলো 00012)। ৪ থেকে ৬।',
   ID: 'আইডি',
+  'Into or out of the drawer.': 'ড্রয়ারে বা ড্রয়ার থেকে।',
   Item: 'আইটেম',
   Journal: 'জার্নাল',
   'Journal entry': 'জার্নাল এন্ট্রি',
@@ -69,7 +83,10 @@ export const bn: Readonly<Record<string, string>> = {
     'খোলা পণ্য ও ব্যাগ রেজিস্টারে এক ট্যাপ বা এক বোতামে বিক্রি হয়।',
   'Loose goods weighed at the scale come with a label: the register reads the item and its weight or price.':
     'স্কেলে ওজন করা খোলা পণ্যে লেবেল থাকে: রেজিস্টার পণ্য ও এর ওজন বা দাম পড়ে।',
+  Manager: 'ম্যানেজার',
   'Manager (shops, methods, every session)': 'ব্যবস্থাপক (দোকান, পদ্ধতি, সব সেশন)',
+  'Manager approval': 'ম্যানেজারের অনুমতি',
+  'Manager PIN': 'ম্যানেজারের পিন',
   'Mark paid': 'পরিশোধিত চিহ্নিত করুন',
   Method: 'পদ্ধতি',
   'Mobile money': 'মোবাইল ব্যাংকিং',
@@ -94,11 +111,15 @@ export const bn: Readonly<Record<string, string>> = {
   'Payment methods › Kind': 'পেমেন্ট পদ্ধতি › ধরন',
   'Payment methods › Name': 'পেমেন্ট পদ্ধতি › নাম',
   Payments: 'পেমেন্ট',
+  'PIN (hashed)': 'পিন (হ্যাশ করা)',
+  'PIN paused until': 'পিন বন্ধ থাকবে যতক্ষণ',
   'Point of sale: sessions, split payments, receipts, the register on a tablet':
     'বিক্রয় কাউন্টার: সেশন, ভাগ করা পেমেন্ট, রসিদ, ট্যাবলেটে রেজিস্টার',
   Price: 'মূল্য',
+  'Price allowed by': 'দামের অনুমতি দিয়েছেন',
   'Price labels start with': 'দামের লেবেল শুরু হয়',
   'Price list': 'মূল্যতালিকা',
+  'Price or discount': 'দাম বা ছাড়',
   'Prices include taxes': 'মূল্যে কর অন্তর্ভুক্ত',
   'Print the receipt': 'রসিদ প্রিন্ট',
   Product: 'পণ্য',
@@ -107,6 +128,7 @@ export const bn: Readonly<Record<string, string>> = {
   Qty: 'পরিমাণ',
   Quantity: 'পরিমাণ',
   'Quick keys': 'দ্রুত বোতাম',
+  Reason: 'কারণ',
   Receipt: 'রসিদ',
   'Receipt footer': 'রসিদের ফুটার',
   Reference: 'রেফারেন্স',
@@ -131,6 +153,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Session {{name}}': 'সেশন {{name}}',
   'Session report': 'সেশন প্রতিবেদন',
   Sessions: 'সেশন',
+  Set: 'ঠিক করা হয়েছে',
   'Set on a line another app added to take something off the sale: a promotion, points, a gift card. Such a sale is refunded whole.':
     'অন্য অ্যাপ বিক্রি থেকে কিছু বাদ দিতে যে লাইন যোগ করেছে তাতে থাকে: প্রোমোশন, পয়েন্ট, গিফট কার্ড। এমন বিক্রি পুরোটাই ফেরত হয়।',
   Shop: 'দোকান',
@@ -145,17 +168,20 @@ export const bn: Readonly<Record<string, string>> = {
   Taxes: 'কর',
   'The cash counted at closing less the cash expected; negative when cash is missing.':
     'বন্ধের সময় গণনাকৃত নগদ থেকে প্রত্যাশিত নগদ বাদ দিয়ে; নগদ কম থাকলে ঋণাত্মক।',
+  'The cashier discount limit is a percentage from 0 to 100.': 'ক্যাশিয়ারের ছাড়ের সীমা ০ থেকে ১০০ শতাংশ।',
   'The kind of payment; only cash payments count toward the cash expected in the drawer.':
     'পেমেন্টের ধরন; কেবল নগদ পেমেন্টই ড্রয়ারের প্রত্যাশিত নগদে গণ্য হয়।',
   'The kind of the payment’s method, copied from the method.':
     'পেমেন্ট পদ্ধতির ধরন, পদ্ধতি থেকে নেওয়া।',
+  'The line discount a cashier gives alone; beyond it, and for any other price, a manager’s PIN.':
+    'ক্যাশিয়ার নিজে যে ছাড় দিতে পারেন; এর বেশি ছাড়ে আর অন্য কোনো দামে ম্যানেজারের পিন লাগে।',
   'The line’s amount before taxes, after the discount.': 'ছাড়ের পরে লাইনের করবিহীন অঙ্ক।',
   'The notes and coins tapped to count the cash a customer hands over, largest first, separated by commas.':
     'গ্রাহকের দেওয়া নগদ গুনতে যে নোট ও কয়েন চাপা হয়, বড়টি আগে, কমা দিয়ে আলাদা।',
-  'The notes tapped to count the cash, and the receipt: a button, printed by itself, or never.':
-    'নগদ গুনতে যে নোট চাপা হয়, আর রসিদ: একটি বোতাম, নিজে থেকেই প্রিন্ট, অথবা কখনো না।',
-  'The opening cash plus the cash taken on paid sales, less the change given back.':
-    'শুরুর নগদের সাথে পরিশোধিত বিক্রয়ে নেওয়া নগদ যোগ করে, ফেরত দেওয়া খুচরা বাদ দিয়ে।',
+  'The notes tapped to count the cash; the receipt: a button, printed by itself, or never; the discount a cashier gives without a manager.':
+    'নগদ গুনতে যে নোট চাপা হয়; রসিদ: একটি বোতাম, নিজে থেকেই প্রিন্ট, অথবা কখনো না; ম্যানেজার ছাড়া ক্যাশিয়ার যে ছাড় দিতে পারেন।',
+  'The opening cash plus the cash taken on paid sales, less the change given back, plus the cash put in and less the cash taken out.':
+    'শুরুর নগদ, তার সাথে পরিশোধিত বিক্রয়ে নেওয়া নগদ, বাদ ফেরত দেওয়া টাকা, যোগ জমা রাখা নগদ, বাদ তোলা নগদ।',
   'The payment method belongs to another shop.': 'পেমেন্ট পদ্ধতিটি অন্য দোকানের।',
   'The sum of the lines’ amounts before taxes.': 'লাইনগুলোর করবিহীন অঙ্কের যোগফল।',
   'The sum of the payments received for the sale.': 'বিক্রয়ের জন্য পাওয়া পেমেন্টগুলোর যোগফল।',
@@ -178,6 +204,9 @@ export const bn: Readonly<Record<string, string>> = {
   Untaxed: 'করবিহীন',
   'Updated At': 'হালনাগাদের সময়',
   'Updated By': 'হালনাগাদ করেছেন',
+  Used: 'ব্যবহৃত',
+  'Used on sale': 'যে বিক্রয়ে ব্যবহৃত',
+  User: 'ব্যবহারকারী',
   Void: 'বাতিল করুন',
   Voided: 'বাতিলকৃত',
   'Weight labels start with': 'ওজনের লেবেল শুরু হয়',
@@ -187,8 +216,11 @@ export const bn: Readonly<Record<string, string>> = {
     'পেমেন্ট মোট অঙ্কের বেশি হলে ক্যাশিয়ার যা ফেরত দেন।',
   'What the customer pays: the untaxed amount plus the taxes.':
     'গ্রাহক যা পরিশোধ করেন: করবিহীন অঙ্কের সাথে কর যোগ করে।',
+  'What the manager allowed.': 'ম্যানেজার যার অনুমতি দিয়েছেন।',
   'What the screen facing the customer shows between sales: a welcome, today’s offer.':
     'দুই বিক্রির মাঝে গ্রাহকমুখী পর্দায় যা দেখায়: স্বাগত বার্তা, আজকের অফার।',
   Why: 'কারণ',
+  'Why the price changed': 'দাম কেন বদলেছে',
   'With a button': 'বোতাম দিয়ে',
+  'Wrong PINs': 'ভুল পিন',
 };
