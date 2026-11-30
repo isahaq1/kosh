@@ -889,3 +889,44 @@ test('part of a sale back, never more than sold; the X report while open, the Z 
   ).json.items as { net: string }[];
   expect(totals.length).toBe(x.json.byMethod.length);
 });
+
+test('the catalogue whole, then only what changed since: products saved, those no longer on sale (RFC 0040 §8)', async () => {
+  const url = (since?: string) =>
+    `/api/v1/counter/catalogue?shop=${ids['shop']}${since === undefined ? '' : `&since=${encodeURIComponent(since)}`}`;
+  const first = await call('rahim', 'GET', url());
+  expect(first.status, JSON.stringify(first.json)).toBe(200);
+  expect(first.json.full).toBe(true);
+  expect(first.json.products.length).toBeGreaterThan(0);
+  // Taxes sent once, products naming them by id.
+  for (const p of first.json.products as { taxes: unknown[] }[])
+    for (const t of p.taxes) expect(typeof t).toBe('number');
+  // Nothing changed: nothing sent.
+  const quiet = await call('rahim', 'GET', url(first.json.version));
+  expect(quiet.json).toMatchObject({ full: false, products: [], removed: [] });
+  // A product made, one taken off sale: the one comes, the other is named gone.
+  const made = await call('maria', 'POST', '/api/v1/models/product.product', {
+    name: 'Rice 5 kg',
+    listPrice: '480',
+  });
+  expect(made.status).toBe(201);
+  const gone = await call('maria', 'POST', '/api/v1/models/product.product', {
+    name: 'Old stock',
+    listPrice: '10',
+  });
+  const between = await call('rahim', 'GET', url(first.json.version));
+  expect(between.json.products.map((p: { id: number }) => p.id)).toEqual(
+    expect.arrayContaining([made.json.id, gone.json.id]),
+  );
+  await call('maria', 'PATCH', `/api/v1/models/product.product/${gone.json.id}`, { saleOk: false });
+  const after = await call('rahim', 'GET', url(between.json.version));
+  expect(after.json.full).toBe(false);
+  expect(after.json.removed).toContain(gone.json.id);
+  expect(after.json.products.map((p: { id: number }) => p.id)).not.toContain(gone.json.id);
+  // A category renamed: every product shows its category, so the whole catalogue comes again.
+  const aisle = await call('maria', 'POST', '/api/v1/models/product.category', { name: 'Aisle 9' });
+  expect(aisle.status, JSON.stringify(aisle.json)).toBe(201);
+  expect((await call('rahim', 'GET', url(after.json.version))).json.full).toBe(true);
+  // A version older than a day, or none that reads as a date: the whole catalogue.
+  expect((await call('rahim', 'GET', url('2020-01-01T00:00:00Z'))).json.full).toBe(true);
+  expect((await call('rahim', 'GET', url('yesterday'))).json.full).toBe(true);
+});

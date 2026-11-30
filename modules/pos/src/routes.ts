@@ -4,7 +4,8 @@
  * closed with its count.
  *
  * - `GET  /api/v1/counter/shops`                  the shops the cashier may sell in, with their payment methods
- * - `GET  /api/v1/counter/catalogue?shop=`         products for the register: price, taxes, barcode, picture
+ * - `GET  /api/v1/counter/catalogue?shop=&since=`  products for the register: price, taxes, barcode, picture;
+ *                                                    with `since`, only what changed (RFC 0040 §8)
  * - `GET  /api/v1/counter/session?shop=`           the cashier's open session at the shop, or null
  * - `POST /api/v1/counter/sessions`                `{ shop, openingCash }`: a session opened
  * - `POST /api/v1/counter/orders`                  a sale: `{ session, clientId, partner?, lines, payments, note? }`
@@ -24,7 +25,7 @@ import { promisify } from 'node:util';
 import { type Mailer, mailerFromEnv } from '@kosh/mail';
 import { type Messenger, messengerFromEnv } from '@kosh/notify';
 import { groupsOf } from '@kosh/permissions';
-import { priceFor } from '@kosh/product';
+import { priceFor, pricesFor } from '@kosh/product';
 import { documentFields, qrSvg, renderDocument } from '@kosh/reporting';
 import { HttpProblem, type ModuleContext, publicApiModels } from '@kosh/server';
 import { type Id, orm } from '@kosh/server/orm';
@@ -393,7 +394,8 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
   app.get('/api/v1/counter/catalogue', async (request) =>
     request.env(async (raw) => {
       const env = raw as unknown as Env;
-      const shopId = Number((request.query as { shop?: unknown } | null)?.shop);
+      const query = (request.query ?? {}) as { shop?: unknown; partner?: unknown; since?: unknown };
+      const shopId = Number(query.shop);
       const [shop] =
         Number.isSafeInteger(shopId) && shopId > 0
           ? await env
@@ -401,14 +403,62 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
               .browse([shopId as Id<'pos.shop'>])
               .load({ pricelist: true })
           : [];
-      const partner = Number((request.query as { partner?: unknown } | null)?.partner);
+      const partner = Number(query.partner);
       const own = Number.isSafeInteger(partner) && partner > 0 ? await ownList(env, partner) : null;
       const list = own ?? (shop?.pricelist?.id as number | undefined) ?? null;
       const today = env.today();
-      const products = await (
-        await env
+      // Taken before reading: a change made while this runs comes again with the next `since`.
+      const version = new Date().toISOString();
+      // `since`: only what changed after it — products saved since (and those no longer on sale, by id). The whole
+      // catalogue instead when a customer's own prices are asked for, when it is older than a day, or when the
+      // shop's price list, a tax or a category changed since.
+      const sinceText = typeof query.since === 'string' ? query.since : '';
+      const since = sinceText === '' ? null : new Date(sinceText);
+      let full =
+        since === null ||
+        Number.isNaN(since.getTime()) ||
+        own !== null ||
+        Date.now() - since.getTime() > 86_400_000;
+      // A tax's rate or a category's name changed: every product that has it shows it, so all of them come again.
+      if (!full && since !== null)
+        for (const model of ['account.tax', 'product.category'] as const)
+          if (
+            !full &&
+            (
+              await env
+                .withFlags({ activeTest: false })
+                .model(model as never)
+                .search({ where: { updatedAt: { gt: since } } as never, limit: 1 })
+            ).length > 0
+          )
+            full = true;
+      if (!full && list !== null && since !== null) {
+        const changed = await env
+          .model('product.pricelist.rule')
+          .search({ where: { pricelist: list, updatedAt: { gt: since } } as never, limit: 1 });
+        const listChanged = await env
+          .withFlags({ activeTest: false })
+          .model('product.pricelist')
+          .search({ where: { id: list, updatedAt: { gt: since } } as never, limit: 1 });
+        full = changed.length > 0 || listChanged.length > 0;
+      }
+      const removed: number[] = [];
+      if (!full && since !== null)
+        for (const p of await env
+          .withFlags({ activeTest: false })
           .model('product.product')
-          .search({ where: { saleOk: true }, order: ['name asc'], limit: 2000 })
+          .search({
+            where: {
+              updatedAt: { gt: since },
+              or: [{ active: false }, { saleOk: false }],
+            } as never,
+          }))
+          removed.push(p.id as number);
+      const products = await (
+        await env.model('product.product').search({
+          where: (full ? { saleOk: true } : { saleOk: true, updatedAt: { gt: since } }) as never,
+          order: ['name asc'],
+        })
       ).load({
         taxes: true,
         category: true,
@@ -417,36 +467,47 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
         template: true,
         attributeValues: true,
       });
-      const prices = new Map<number, ReturnType<typeof orm.toDecimal>>();
-      if (list !== null)
-        for (const p of products)
-          prices.set(
-            p.id as number,
-            (await priceFor(env as never, list, p.id as number, '1', today)).price,
-          );
+      // Every price at once (RFC 0040 §8): a 20 000-item shop is priced in a few queries, not four per product.
+      const prices =
+        list === null
+          ? new Map<number, { price: ReturnType<typeof orm.toDecimal> }>()
+          : await pricesFor(
+              env as never,
+              list,
+              products.map((p) => p.id as number),
+              '1',
+              today,
+            );
+      // The taxes once, the products naming them by id: a large shop's catalogue is mostly products.
+      const taxes = new Map<number, Record<string, unknown>>();
+      for (const p of products)
+        for (const t of p.taxes)
+          if (!taxes.has(t.id as number))
+            taxes.set(t.id as number, {
+              id: t.id,
+              name: t.name,
+              amountType: t.amountType,
+              rate: t.rate.toString(),
+              fixedAmount: t.fixedAmount.toString(),
+            });
       return {
+        version,
+        full,
+        removed,
+        taxes: [...taxes.values()],
         products: products.map((p) => ({
           id: p.id,
           name: p.name,
           code: p.code,
           barcode: p.barcode,
-          price: (list === null
-            ? p.listPrice
-            : (prices.get(p.id as number) ?? p.listPrice)
-          ).toString(),
+          price: (prices.get(p.id as number)?.price ?? p.listPrice).toString(),
           category: p.category?.name ?? null,
           uom: p.uom?.name ?? null,
           image: p.image?.id ?? null,
           // A variant: its family and the values that tell it apart (RFC 0030 §3.4), so the register groups them.
           template: p.template === null ? null : { id: p.template.id, name: p.template.name },
           values: [...p.attributeValues].map((v) => v.name),
-          taxes: [...p.taxes].map((t) => ({
-            id: t.id,
-            name: t.name,
-            amountType: t.amountType,
-            rate: t.rate.toString(),
-            fixedAmount: t.fixedAmount.toString(),
-          })),
+          taxes: [...p.taxes].map((t) => t.id as number),
         })),
       };
     }),

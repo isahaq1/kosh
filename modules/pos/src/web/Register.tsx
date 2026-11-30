@@ -19,6 +19,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { codeMatches, readScaleBarcode, type ScaleLayout } from '../barcodes.js';
+import { keptCatalogue, loadCatalogue } from './catalogue.js';
 import { type Figures, printFigures, ReportView } from './Report.js';
 
 interface Shop {
@@ -254,18 +255,21 @@ export function Register({ api }: PageProps): ReactElement {
   const [customerMissing, setCustomerMissing] = useState(false);
   // A customer with prices of their own sees them: the catalogue is asked for again at their price list.
   const pricedFor = customer?.ownPrices === true ? customer.partner : null;
+  // The catalogue kept on the device (RFC 0040 §8): shown at once, then brought up to date with what changed.
+  const kept = useQuery({
+    queryKey: ['counter', 'catalogue-kept', shop?.id],
+    queryFn: () => keptCatalogue(shop?.id ?? 0),
+    enabled: shop !== undefined,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
   const catalogue = useQuery({
     queryKey: ['counter', 'catalogue', shop?.id, pricedFor],
-    queryFn: () =>
-      api
-        .call<{ products: Product[] }>(
-          'GET',
-          `/api/v1/counter/catalogue?shop=${shop?.id ?? 0}${pricedFor === null ? '' : `&partner=${pricedFor}`}`,
-        )
-        .then((r) => r.products),
+    queryFn: (): Promise<Product[]> => loadCatalogue(api, shop?.id ?? 0, pricedFor),
     enabled: shop !== undefined,
     // The tiles stay while the other prices load.
     placeholderData: keepPreviousData,
+    // What changed since, every minute: a price changed in the back office reaches the till.
+    refetchInterval: pricedFor === null ? 60_000 : false,
   });
   const [query, setQuery] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -284,7 +288,16 @@ export function Register({ api }: PageProps): ReactElement {
   const clientId = useRef<string>(crypto.randomUUID());
   const search = useRef<HTMLInputElement>(null);
 
-  const products = catalogue.data ?? [];
+  const products = catalogue.data ?? kept.data ?? [];
+  // A scan is found by its barcode or code in one step, however large the shop.
+  const byCode = useMemo(() => {
+    const index = new Map<string, Product>();
+    for (const p of products) {
+      if (p.code) index.set(p.code.toLowerCase(), p);
+      if (p.barcode) index.set(p.barcode.toLowerCase(), p);
+    }
+    return index;
+  }, [products]);
   const [family, setFamily] = useState<Extract<Tile, { kind: 'family' }> | null>(null);
   // Without a search, variants of one template fold into a family tile; a search finds variants by name.
   const shown = useMemo((): Tile[] => {
@@ -475,13 +488,7 @@ export function Register({ api }: PageProps): ReactElement {
       return;
     }
     const lower = q.toLowerCase();
-    const exact =
-      lower === ''
-        ? undefined
-        : products.find(
-            (p) =>
-              (p.barcode ?? '').toLowerCase() === lower || (p.code ?? '').toLowerCase() === lower,
-          );
+    const exact = lower === '' ? undefined : byCode.get(lower);
     const picked = exact === undefined ? results[resultIndex] : undefined;
     const quantity = multiplier ?? 1;
     if (exact !== undefined) add(exact, quantity);
@@ -499,7 +506,17 @@ export function Register({ api }: PageProps): ReactElement {
   // biome-ignore lint/correctness/useExhaustiveDependencies: focused again when the session changes
   useEffect(() => {
     // After the page settles: the shell puts the focus on the page's title when it loads.
-    const timer = setTimeout(() => search.current?.focus(), 150);
+    // Never taken from a box the cashier went to meanwhile (the customer's, a quantity).
+    const timer = setTimeout(() => {
+      const typing = document.activeElement;
+      if (
+        typing instanceof HTMLElement &&
+        typing !== search.current &&
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(typing.tagName)
+      )
+        return;
+      search.current?.focus();
+    }, 150);
     return () => clearTimeout(timer);
   }, [sessionId]);
   // The register's keys (RFC 0040 §3): F2 customer, F3 browse, F4 quantity of the selected line, F9 pay.

@@ -1213,6 +1213,9 @@ taken out, the cash expected, the sale numbers from first to last, the prices a 
 prints it on the receipt roll. Closing shows the *Z report* with the count and the difference; its figures are
 written on the session when it closes and never change, and the session's *Z report* document (80 mm) prints them
 again at any time.
+**Large shops**: the register keeps the shop's catalogue on the device and asks the server only for what changed
+since, every minute — a 20 000-item catalogue loads whole in about a second and a change in under a tenth of one
+(`pnpm bench counter`). Products' `pricesFor` prices many products on a price list at once.
 
 **The customer of a sale** is named at the till by what they say: a phone number — matched on its digits,
 however it was written down — or an email address. The till finds **one** contact or none, never a list (two

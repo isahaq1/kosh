@@ -1,6 +1,6 @@
 # RFC 0040 — A Counter for supermarkets: scan-first, keyboard-fast, touch-easy
 
-Status: **accepted 2026-11-30** (the owner asked for the point-of-sale screen to be "the most advanced, the most
+Status: **accepted 2026-11-30, complete 2026-11-30** (the owner asked for the point-of-sale screen to be "the most advanced, the most
 modern and the easiest to use — a super shop can use it")
 
 ## 1. Why
@@ -265,3 +265,25 @@ suites, and a commit.
   people outside the Counter; the Z figures equal the X before closing and stay on the session; E2E: three sold,
   one back with its reason, the X report, the Z report at the close.
 - **Next**: speed — the cached catalogue, virtualization, budgets with a 20 000-item shop (step 7).
+
+## Implementation notes — step 7, speed (2026-11-30)
+
+- **Found on the way**: the catalogue stopped at 2 000 products (`limit: 2000`) — a larger shop's registers could
+  not find the rest — and a shop with a price list priced each product with `priceFor`, four queries a product.
+- **Prices in bulk**: `pricesFor` in Products — the products, every category's parent and the list's rules read
+  once, products whose rule starts from another list priced on it together. `priceFor` is now `pricesFor` of one
+  product, so there is one way to price; the price-list tests of Products, Sales, Counter and Loyalty pass as they
+  were.
+- **The catalogue**: every product on sale, the taxes sent once and named by id, a `version`; with `since`, only the
+  products saved after it and the ids of those no longer on sale. The whole catalogue again when the shop's price
+  list, a tax or a category changed, when `since` is older than a day, or for a customer's own prices (never kept).
+- **On the device**: the register keeps the shop's catalogue in IndexedDB (`kvGet` / `kvSet`, now exported by
+  `@kosh/ui`), shows it at once — offline too — and asks for what changed every minute; scans are found through an
+  index by barcode and code.
+- **Measured** (`pnpm bench counter`, 20 000 products with VAT in 20 aisles, a price list on one): the whole
+  catalogue in 1.3 s (budget 2 s), 3.3 MB, 174 bytes a product; nothing changed 73 ms; ten changed 47 ms. In the
+  browser (E2E): a scan's line on screen within 50 ms, timed in the page; Enter on the payment to the next sale
+  ready within a second.
+- **Not done**: the cart is not virtualized — a supermarket trolley is tens of lines, matches are capped at 8 and
+  Browse at 200 tiles; worth it only if a sale of hundreds of lines appears. Left from earlier steps: stock in the
+  price check (the catalogue does not carry it), holding a sale offline, the PIN for voids after a hold.

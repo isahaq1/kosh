@@ -23,7 +23,13 @@ import { ProductAttribute, ProductTemplate } from './variants.js';
 
 export { type Grid, type GridVariant, registerGridRoutes, templateGrid } from './grid.js';
 export { AccountTax, ProductCategory, ProductProduct, productShutro, UomUom } from './module.js';
-export { type PriceFound, ProductPricelist, ProductPricelistRule, priceFor } from './pricelist.js';
+export {
+  type PriceFound,
+  ProductPricelist,
+  ProductPricelistRule,
+  priceFor,
+  pricesFor,
+} from './pricelist.js';
 export {
   computeTaxes,
   ordered,

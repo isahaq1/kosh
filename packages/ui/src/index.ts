@@ -60,6 +60,7 @@ export { cn } from './lib/cn.js';
 export { bcp47, createFormatter, type Formatter } from './lib/format.js';
 export { type LiveRecord, useLiveFigures, useLiveModel, useLiveRecord } from './live.js';
 export { CountUp, Flash, FormSkeleton, useChanged } from './motion.js';
+export { kvAvailable, kvDelete, kvGet, kvSet } from './offline/db.js';
 export { useOnline } from './offline/persist.js';
 export {
   type ChangeStatus,

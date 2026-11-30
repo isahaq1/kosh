@@ -205,62 +205,101 @@ export async function priceFor(
   date: string,
   depth = 0,
 ): Promise<PriceFound> {
+  const found = (await pricesFor(env, pricelist, [product], quantity, date, depth)).get(product);
+  if (found === undefined)
+    throw new orm.ValidationError('product.pricelist', [], 'No such product.', '');
+  return found;
+}
+
+/**
+ * {@link priceFor} for many products at once (a till's whole catalogue, RFC 0040 §8): the products, their
+ * categories and the list's rules are read once, and the products of a rule based on another list are priced on
+ * that list together. A product the caller may not read is left out of the map.
+ */
+export async function pricesFor(
+  env: Env,
+  pricelist: number | null,
+  products: readonly number[],
+  quantity: Decimal | string | number,
+  date: string,
+  depth = 0,
+): Promise<Map<number, PriceFound>> {
   // Read with the caller's rights (product users read price lists): no system scope, so it runs in reads too.
   const su = env;
-  {
-    const [p] = (
-      await su
-        .model('product.product')
-        .browse([product as never])
-        .load({ category: true })
-    ).map((x) => ({
-      listPrice: dec(x.listPrice),
-      cost: dec(x.standardPrice),
-      category: (x.category as { id: number } | null)?.id ?? null,
-    }));
-    if (p === undefined)
-      throw new orm.ValidationError('product.pricelist', [], 'No such product.', '');
-    if (pricelist === null || depth > 5)
-      return { price: p.listPrice, rule: null, explanation: 'List price.' };
-    const [list] = await (
+  const out = new Map<number, PriceFound>();
+  const ids = [...new Set(products)];
+  if (ids.length === 0) return out;
+  // Archived products too, as a browse would read them.
+  const rows = (
+    await (
       await su
         .withFlags({ activeTest: false })
-        .model('product.pricelist')
-        .search({
-          where: { id: pricelist } as never,
-          limit: 1,
-        })
-    ).load([]);
-    if (list === undefined) return { price: p.listPrice, rule: null, explanation: 'List price.' };
-    const listName = String((list as unknown as Row)['name'] ?? '');
-    // The product's category and those above it, nearest first.
-    const categories: number[] = [];
-    for (let c = p.category, guard = 0; c !== null && guard < 20; guard += 1) {
-      categories.push(c);
-      const [row] = await (
-        await su.model('product.category').search({ where: { id: c } as never, limit: 1 })
-      ).load({ parent: true });
-      c = (row?.parent as { id: number } | null)?.id ?? null;
+        .model('product.product')
+        .search({ where: { id: { in: ids } } as never })
+    ).load({ category: true })
+  ).map((x) => ({
+    id: x.id as number,
+    listPrice: dec(x.listPrice),
+    cost: dec(x.standardPrice),
+    category: (x.category as { id: number } | null)?.id ?? null,
+  }));
+  if (pricelist === null || depth > 5) {
+    for (const p of rows)
+      out.set(p.id, { price: p.listPrice, rule: null, explanation: 'List price.' });
+    return out;
+  }
+  const [list] = await (
+    await su
+      .withFlags({ activeTest: false })
+      .model('product.pricelist')
+      .search({
+        where: { id: pricelist } as never,
+        limit: 1,
+      })
+  ).load([]);
+  if (list === undefined) {
+    for (const p of rows)
+      out.set(p.id, { price: p.listPrice, rule: null, explanation: 'List price.' });
+    return out;
+  }
+  const listName = String((list as unknown as Row)['name'] ?? '');
+  // Every category's parent, read once: a product's categories are its own and those above it, nearest first.
+  const parents = new Map<number, number | null>();
+  for (const c of await (await su.model('product.category').search({})).load({ parent: true }))
+    parents.set(c.id as number, (c.parent as { id: number } | null)?.id ?? null);
+  const categoriesOf = (category: number | null): number[] => {
+    const chain: number[] = [];
+    for (let c = category, guard = 0; c !== null && guard < 20; guard += 1) {
+      chain.push(c);
+      c = parents.get(c) ?? null;
     }
-    const qty = dec(quantity);
-    const rules = (
-      await (
-        await su.model('product.pricelist.rule').search({ where: { pricelist } as never })
-      ).load({ product: true, category: true, basePricelist: true })
-    )
-      .map((r) => r as unknown as Row & { id: number })
-      .filter((r) => {
-        const from = r['dateFrom'] === null ? null : String(r['dateFrom']).slice(0, 10);
-        const to = r['dateTo'] === null ? null : String(r['dateTo']).slice(0, 10);
-        if (from !== null && date < from) return false;
-        if (to !== null && date > to) return false;
-        if (qty.lt(dec(r['minQuantity']))) return false;
-        const kind = r['appliesTo'];
-        if (kind === 'product') return (r['product'] as { id: number } | null)?.id === product;
-        if (kind === 'category')
-          return categories.includes((r['category'] as { id: number } | null)?.id ?? -1);
-        return true;
-      });
+    return chain;
+  };
+  const qty = dec(quantity);
+  const listRules = (
+    await (
+      await su.model('product.pricelist.rule').search({ where: { pricelist } as never })
+    ).load({ product: true, category: true, basePricelist: true })
+  )
+    .map((r) => r as unknown as Row & { id: number })
+    .filter((r) => {
+      const from = r['dateFrom'] === null ? null : String(r['dateFrom']).slice(0, 10);
+      const to = r['dateTo'] === null ? null : String(r['dateTo']).slice(0, 10);
+      if (from !== null && date < from) return false;
+      if (to !== null && date > to) return false;
+      if (qty.lt(dec(r['minQuantity']))) return false;
+      return true;
+    });
+  // Each product's rule, as `priceFor` always chose it.
+  const chosen = rows.map((p) => {
+    const categories = categoriesOf(p.category);
+    const rules = listRules.filter((r) => {
+      const kind = r['appliesTo'];
+      if (kind === 'product') return (r['product'] as { id: number } | null)?.id === p.id;
+      if (kind === 'category')
+        return categories.includes((r['category'] as { id: number } | null)?.id ?? -1);
+      return true;
+    });
     const rank = (r: Row): number =>
       r['appliesTo'] === 'product'
         ? 0
@@ -274,38 +313,49 @@ export async function priceFor(
         Number(a['sequence']) - Number(b['sequence']) ||
         a.id - b.id,
     );
-    const rule = rules[0];
-    if (rule === undefined)
-      return {
+    return { product: p, rule: rules[0] };
+  });
+  // The products whose rule starts from another list: priced on it, together.
+  const onBase = new Map<number, number[]>();
+  for (const { product, rule } of chosen)
+    if (rule !== undefined && rule['compute'] !== 'fixed' && String(rule['base']) === 'pricelist') {
+      const base = (rule['basePricelist'] as { id: number } | null)?.id ?? null;
+      if (base !== null) onBase.set(base, [...(onBase.get(base) ?? []), product.id]);
+    }
+  const basePrices = new Map<number, Map<number, PriceFound>>();
+  for (const [base, ofBase] of onBase)
+    basePrices.set(base, await pricesFor(su, base, ofBase, qty, date, depth + 1));
+  for (const { product: p, rule } of chosen) {
+    if (rule === undefined) {
+      out.set(p.id, {
         price: p.listPrice,
         rule: null,
         explanation: `List price (no rule of ${listName}).`,
-      };
+      });
+      continue;
+    }
     const fromQty = dec(rule['minQuantity']).gt(0)
       ? ` from ${dec(rule['minQuantity']).toString()}`
       : '';
-    if (rule['compute'] === 'fixed')
-      return {
+    if (rule['compute'] === 'fixed') {
+      out.set(p.id, {
         price: dec(rule['fixedPrice']),
         rule: rule.id,
         explanation: `${listName}: a fixed price${fromQty}.`,
-      };
+      });
+      continue;
+    }
     const baseKind = String(rule['base']);
+    const baseList = (rule['basePricelist'] as { id: number } | null)?.id ?? null;
     const based =
       baseKind === 'cost'
         ? { price: p.cost, label: 'the cost' }
         : baseKind === 'pricelist'
           ? {
-              price: (
-                await priceFor(
-                  su,
-                  (rule['basePricelist'] as { id: number } | null)?.id ?? null,
-                  product,
-                  qty,
-                  date,
-                  depth + 1,
-                )
-              ).price,
+              // A base list nobody names prices at the list price, as `priceFor` of no list does.
+              price:
+                (baseList === null ? undefined : basePrices.get(baseList)?.get(p.id))?.price ??
+                p.listPrice,
               label: 'another list',
             }
           : { price: p.listPrice, label: 'the list price' };
@@ -318,10 +368,11 @@ export async function priceFor(
       if (rule['maxMargin'] !== null && price.gt(p.cost.plus(dec(rule['maxMargin']))))
         price = p.cost.plus(dec(rule['maxMargin']));
     }
-    return {
+    out.set(p.id, {
       price: price.toDecimalPlaces(2, 4),
       rule: rule.id,
       explanation: `${listName}: ${off.toString()} % off ${based.label}${fromQty}.`,
-    };
+    });
   }
+  return out;
 }

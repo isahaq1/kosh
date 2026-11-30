@@ -348,6 +348,66 @@ test('part of a sale back, the X report, the Z report at the close (RFC 0040 §7
   await expect(z.getByRole('button', { name: 'Print the report' })).toBeVisible();
 });
 
+test('budgets: a scan on screen within 50 ms, ready for the next sale within a second (RFC 0040 §8)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  await page.goto('/counter/a/counter.action_register');
+  const shopButton = page.getByRole('button', { name: 'E2E Shop' });
+  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  await page.getByLabel('Cash in the drawer').fill('100');
+  await page.getByRole('button', { name: 'Open the session' }).click();
+  const scan = page.getByRole('combobox', { name: 'Search or scan' });
+  await expect(scan).toBeFocused();
+  const code = await page.evaluate(async () => {
+    const filter = encodeURIComponent(JSON.stringify({ name: 'Steel beam' }));
+    const response = await fetch(`/api/v1/models/product.product?filter=${filter}&fields=code`, {
+      credentials: 'include',
+    });
+    return ((await response.json()) as { items: { code: string }[] }).items[0]?.code ?? '';
+  });
+  expect(code).not.toBe('');
+  await page.keyboard.type(code);
+  // From the scanner's Enter to the line on screen, timed in the page.
+  const ms = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const box = document.querySelector<HTMLInputElement>('[role="combobox"]');
+        const shown = () => document.querySelector('input[aria-label^="Quantity of Steel beam"]');
+        const start = performance.now();
+        const watch = new MutationObserver(() => {
+          if (shown() !== null) {
+            watch.disconnect();
+            resolve(performance.now() - start);
+          }
+        });
+        watch.observe(document.body, { subtree: true, childList: true });
+        box?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      }),
+  );
+  expect(ms).toBeLessThan(50);
+  // Paid: the next customer can be scanned within a second.
+  await page.keyboard.press('F9');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Exact/ })
+    .click();
+  await expect(page.getByRole('dialog').getByLabel('Cash', { exact: true })).toBeFocused();
+  const paid = Date.now();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(scan).toBeFocused();
+  await expect(page.getByRole('region', { name: 'Sale' })).not.toContainText('Steel beam');
+  expect(Date.now() - paid).toBeLessThan(1_000);
+
+  await page.getByRole('button', { name: 'Close the session' }).click();
+  const closing = page.getByRole('dialog');
+  await closing.getByLabel('Cash counted').fill('100');
+  await closing.getByLabel('If it differs, why').fill('E2E');
+  await closing.getByRole('button', { name: 'Close the session' }).click();
+  await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
+});
+
 /** An EAN-13 label as a shop's scale prints it: prefix, item, value, check digit. */
 function scaleLabel(prefix: string, item: string, value: string): string {
   const first = `${prefix}${item}${value}`;
