@@ -151,6 +151,16 @@ beforeAll(async () => {
   expect(shops.status, JSON.stringify(shops.json)).toBe(200);
   for (const m of shops.json.shops[0].methods as { id: number; kind: string }[]) ids[m.kind] = m.id;
   expect(shops.json.shops[0].quickKeys).toEqual([ids['tea']]);
+  // How its scale prints labels (RFC 0040 §2): weights after 21, prices after 22, five digits of the item.
+  expect(shops.json.shops[0].scale).toEqual({
+    weightPrefix: '21',
+    pricePrefix: '22',
+    itemDigits: 5,
+  });
+  for (const bad of [{ weightPrefix: '19' }, { pricePrefix: '21' }, { scaleItemDigits: 8 }])
+    expect(
+      (await call('maria', 'PATCH', `/api/v1/models/pos.shop/${ids['shop']}`, bad)).status,
+    ).toBe(422);
 }, 240_000);
 
 afterAll(async () => {

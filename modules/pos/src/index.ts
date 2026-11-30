@@ -425,6 +425,11 @@ export function posModule(options: CounterOptions = {}): ReturnType<typeof defin
             'differenceAccount',
             'receiptFooter',
           ]),
+          k.group('scale', ['weightPrefix', 'pricePrefix', 'scaleItemDigits'], {
+            label: 'Scale labels',
+            description:
+              'Loose goods weighed at the scale come with a label: the register reads the item and its weight or price.',
+          }),
           k.group('keys', ['quickKeys'], {
             label: 'Quick keys',
             description: 'Loose goods and bags rung up with one tap or key at the register.',

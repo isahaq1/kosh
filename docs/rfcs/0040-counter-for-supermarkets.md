@@ -162,3 +162,19 @@ suites, and a commit.
   payments on the new screen, Browse with F3, and a sale rung up with the keyboard only (`2*` before an item, the
   same item again, + and −, `*1`, F9, Enter, the focus back in the scan box).
 - **Next**: weight and price barcodes (step 2).
+
+## Implementation notes — step 2, weight and price barcodes (2026-11-30)
+
+- **As built**: `modules/pos/src/barcodes.ts`, shared by the register and the tests — the EAN-13 check digit,
+  `readScaleBarcode` (prefix, item, weight in grams or price in poisha), `codeMatches` (the item is the product whose
+  code has the same number: P00012 ↔ 00012), `scaleBarcode` to make one. The shop's `weightPrefix` (21),
+  `pricePrefix` (22) and `scaleItemDigits` (5), refused when a prefix is not 20–29, both are the same, or the item
+  is not 4 to 6 digits; sent to the register with the shop.
+- **At the register**: a label adds its item with the weight as the quantity, or with the quantity a price label
+  comes to (to three decimals: a label made by the scale from the weight gives the weight back); a second bag of
+  the same item adds to its line; a label naming no product says so and adds nothing. Anything else in the box is
+  read as before.
+- **Tests**: real EAN-13 check digits, labels read and refused (a product's own barcode, a wrong check digit,
+  another prefix, nothing weighed); the shop's scale settings sent and checked; E2E: a weight label scanned at the
+  register, a label of an unknown item refused.
+- **Next**: the payment screen — notes, exact cash, the change, printing and the drawer (step 3).

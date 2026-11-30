@@ -57,6 +57,24 @@ export const PosShop = defineModel('pos.shop', {
     /** The receipt's footer line (thanks, the return policy). */
     receiptFooter: f.char({ size: 200, label: 'Receipt footer' }),
     // RFC 0040: the loose goods and bags a cashier rings up without a barcode, one tap or one key away.
+    // RFC 0040 §2: the labels of the shop's scale — an EAN-13 of a prefix, the item's code, the weight or price.
+    weightPrefix: f.char({
+      size: 2,
+      default: '21',
+      label: 'Weight labels start with',
+      help: 'The two digits (20–29) the scale prints before the item and its weight in grams. Empty: none.',
+    }),
+    pricePrefix: f.char({
+      size: 2,
+      default: '22',
+      label: 'Price labels start with',
+      help: 'The two digits (20–29) the scale prints before the item and its price. Empty: none.',
+    }),
+    scaleItemDigits: f.integer({
+      default: 5,
+      label: 'Digits of the item',
+      help: 'How many digits of the label are the item: the number of its product code (P00012 is 00012). From 4 to 6.',
+    }),
     quickKeys: f.many2many('product.product', {
       relation: 'pos_shop_quick_key',
       label: 'Quick keys',
@@ -158,6 +176,27 @@ export const PosShop = defineModel('pos.shop', {
       if (one === undefined || another !== undefined) return null;
       return { partner: one.id as number, name: one.name, note: null };
     }),
+  },
+  constraints: {
+    scaleLabels: {
+      ...check('pos.shop', ['weightPrefix', 'pricePrefix', 'scaleItemDigits'], (shops) =>
+        [...shops]
+          .filter((s) => {
+            const prefix = (p: string | null) => p === null || p === '' || /^2\d$/.test(p);
+            const digits = s.scaleItemDigits ?? 5;
+            return (
+              !prefix(s.weightPrefix) ||
+              !prefix(s.pricePrefix) ||
+              digits < 4 ||
+              digits > 6 ||
+              ((s.weightPrefix ?? '') !== '' && s.weightPrefix === s.pricePrefix)
+            );
+          })
+          .map((s) => s.id),
+      ),
+      message:
+        'Scale labels start with two digits from 20 to 29, different for weights and prices, and name the item in 4 to 6 digits.',
+    },
   },
 });
 

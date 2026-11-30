@@ -39,9 +39,12 @@ export const bn: Readonly<Record<string, string>> = {
   'Device reference': 'ডিভাইস রেফারেন্স',
   Difference: 'পার্থক্য',
   'Difference explained': 'পার্থক্যের ব্যাখ্যা',
+  'Digits of the item': 'পণ্যের অঙ্ক',
   'Discount %': 'ছাড় %',
   'Display Name': 'প্রদর্শিত নাম',
   'Expected cash': 'প্রত্যাশিত নগদ',
+  'How many digits of the label are the item: the number of its product code (P00012 is 00012). From 4 to 6.':
+    'লেবেলের কত অঙ্ক পণ্যটি: এর পণ্য কোডের সংখ্যা (P00012 হলো 00012)। ৪ থেকে ৬।',
   ID: 'আইডি',
   Item: 'আইটেম',
   Journal: 'জার্নাল',
@@ -50,6 +53,8 @@ export const bn: Readonly<Record<string, string>> = {
   Lines: 'লাইন',
   'Loose goods and bags rung up with one tap or key at the register.':
     'খোলা পণ্য ও ব্যাগ রেজিস্টারে এক ট্যাপ বা এক বোতামে বিক্রি হয়।',
+  'Loose goods weighed at the scale come with a label: the register reads the item and its weight or price.':
+    'স্কেলে ওজন করা খোলা পণ্যে লেবেল থাকে: রেজিস্টার পণ্য ও এর ওজন বা দাম পড়ে।',
   'Manager (shops, methods, every session)': 'ব্যবস্থাপক (দোকান, পদ্ধতি, সব সেশন)',
   'Mark paid': 'পরিশোধিত চিহ্নিত করুন',
   Method: 'পদ্ধতি',
@@ -77,6 +82,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Point of sale: sessions, split payments, receipts, the register on a tablet':
     'বিক্রয় কাউন্টার: সেশন, ভাগ করা পেমেন্ট, রসিদ, ট্যাবলেটে রেজিস্টার',
   Price: 'মূল্য',
+  'Price labels start with': 'দামের লেবেল শুরু হয়',
   'Price list': 'মূল্যতালিকা',
   'Prices include taxes': 'মূল্যে কর অন্তর্ভুক্ত',
   Product: 'পণ্য',
@@ -101,6 +107,9 @@ export const bn: Readonly<Record<string, string>> = {
   'Sales this month': 'এ মাসের বিক্রয়',
   'Say why the cash counted differs from the cash expected.':
     'গণনাকৃত নগদ কেন প্রত্যাশিত নগদ থেকে আলাদা তা লিখুন।',
+  'Scale labels': 'স্কেল লেবেল',
+  'Scale labels start with two digits from 20 to 29, different for weights and prices, and name the item in 4 to 6 digits.':
+    'স্কেল লেবেল ২০ থেকে ২৯-এর দুই অঙ্কে শুরু হয়, ওজন ও দামের জন্য আলাদা, এবং ৪ থেকে ৬ অঙ্কে পণ্য বোঝায়।',
   Sequence: 'ক্রম',
   Session: 'সেশন',
   'Session {{name}}': 'সেশন {{name}}',
@@ -135,6 +144,10 @@ export const bn: Readonly<Record<string, string>> = {
   'The till prices products by this list; a sale for a customer with a list of their own uses theirs.':
     'ক্যাশ কাউন্টার এই তালিকায় পণ্যের মূল্য ধরে; নিজস্ব তালিকা থাকা গ্রাহকের বিক্রয়ে তাঁর তালিকা ব্যবহৃত হয়।',
   'The total of the session’s paid sales.': 'সেশনের পরিশোধিত বিক্রয়গুলোর মোট।',
+  'The two digits (20–29) the scale prints before the item and its price. Empty: none.':
+    'পণ্য ও এর দামের আগে স্কেল যে দুই অঙ্ক (২০–২৯) ছাপে। খালি: নেই।',
+  'The two digits (20–29) the scale prints before the item and its weight in grams. Empty: none.':
+    'পণ্য ও গ্রামে এর ওজনের আগে স্কেল যে দুই অঙ্ক (২০–২৯) ছাপে। খালি: নেই।',
   'This cashier already has an open session; close it first.':
     'এই ক্যাশিয়ারের একটি সেশন ইতিমধ্যে খোলা আছে; আগে সেটি বন্ধ করুন।',
   'This sale was already received from the device.': 'এই বিক্রয়টি ডিভাইস থেকে আগেই গ্রহণ করা হয়েছে।',
@@ -147,6 +160,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Updated By': 'হালনাগাদ করেছেন',
   Void: 'বাতিল করুন',
   Voided: 'বাতিলকৃত',
+  'Weight labels start with': 'ওজনের লেবেল শুরু হয়',
   'What the cashier gives back when the payments exceed the total.':
     'পেমেন্ট মোট অঙ্কের বেশি হলে ক্যাশিয়ার যা ফেরত দেন।',
   'What the customer pays: the untaxed amount plus the taxes.':

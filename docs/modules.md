@@ -1174,6 +1174,12 @@ Enter to add); a receipt's number brings its sale back. **Keys**: F2 the custome
 pictures, F4 the selected line's quantity, F9 pay, ↑ ↓ choose a line, + − one more or one less, Delete remove it,
 Esc clear — every key has its button, for touch screens. In the payment, Enter confirms the sale. **Quick keys**
 (*Counter › Shops*, a shop's *Quick keys*): the loose goods and bags rung up most, as buttons under the sale.
+**Scale labels**: loose goods weighed at the shop's scale come with an EAN-13 label — two digits from 20 to 29
+(GS1 keeps them for use inside a shop), the item, the weight in grams or the price, the check digit. The register
+reads it: the item is the product whose code has the same number (program the scale with P00012 as 00012), the
+weight is the quantity, a price becomes the quantity that comes to it. The shop says the prefixes (*Weight labels
+start with* 21, *Price labels start with* 22 by default; empty for none) and how many digits name the item (4 to
+6).
 
 **The customer of a sale** is named at the till by what they say: a phone number — matched on its digits,
 however it was written down — or an email address. The till finds **one** contact or none, never a list (two

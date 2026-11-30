@@ -18,6 +18,7 @@ import {
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { codeMatches, readScaleBarcode, type ScaleLayout } from '../barcodes.js';
 
 interface Shop {
   readonly id: number;
@@ -25,6 +26,8 @@ interface Shop {
   readonly pricesIncludeTax: boolean;
   /** Products rung up without a barcode, one tap or key away (RFC 0040). */
   readonly quickKeys?: readonly number[];
+  /** How the shop's scale prints its labels (RFC 0040 §2). */
+  readonly scale?: ScaleLayout;
   readonly methods: readonly {
     readonly id: number;
     readonly name: string;
@@ -383,6 +386,25 @@ export function Register({ api }: PageProps): ReactElement {
     if (set !== null && selectedLine !== undefined) {
       setQuantity(selectedLine.product.id, numberOf(set[1] ?? ''));
       setQuery('');
+      return;
+    }
+    // A label from the shop's scale: the item by the number of its code, its weight (or its price) as the
+    // quantity; a second bag of the same item adds its weight to the line.
+    const label = shop?.scale === undefined ? null : readScaleBarcode(q, shop.scale);
+    if (label !== null) {
+      const item = products.find((p) => codeMatches(p.code, label.item));
+      if (item === undefined) {
+        setError(t('noScaleItem', { item: label.item }));
+      } else {
+        const quantity =
+          label.kind === 'weight'
+            ? label.value
+            : Math.round((label.value / (Number(item.price) || 1)) * 1000) / 1000;
+        add(item, quantity);
+        setError(null);
+      }
+      setQuery('');
+      setMultiplier(null);
       return;
     }
     const lower = q.toLowerCase();

@@ -124,6 +124,56 @@ test('a sale rung up with the keyboard only: 2* before an item, + and −, F9, E
   await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
 });
 
+/** An EAN-13 label as a shop's scale prints it: prefix, item, value, check digit. */
+function scaleLabel(prefix: string, item: string, value: string): string {
+  const first = `${prefix}${item}${value}`;
+  let sum = 0;
+  for (let i = 0; i < first.length; i++) {
+    const n = Number(first[first.length - 1 - i]);
+    sum += i % 2 === 0 ? n * 3 : n;
+  }
+  return `${first}${(10 - (sum % 10)) % 10}`;
+}
+
+test('a label from the scale: the item by its code, its weight as the quantity (RFC 0040 §2)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  await page.goto('/counter/a/counter.action_register');
+  const shopButton = page.getByRole('button', { name: 'E2E Shop' });
+  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  await page.getByLabel('Cash in the drawer').fill('200');
+  await page.getByRole('button', { name: 'Open the session' }).click();
+  const scan = page.getByRole('combobox', { name: 'Search or scan' });
+  await expect(scan).toBeFocused();
+  // The item's code (P000nn): the scale is programmed with its number.
+  const code = await page.evaluate(async () => {
+    const filter = encodeURIComponent(JSON.stringify({ name: 'Steel beam' }));
+    const response = await fetch(`/api/v1/models/product.product?filter=${filter}&fields=code`, {
+      credentials: 'include',
+    });
+    return ((await response.json()) as { items: { code: string }[] }).items[0]?.code ?? '';
+  });
+  const item = code.replace(/\D/g, '').padStart(5, '0').slice(-5);
+  // 742 grams, as weighed.
+  await page.keyboard.type(scaleLabel('21', item, '00742'));
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: /Quantity of Steel beam/ })).toHaveValue('0.742');
+  await expect(scan).toHaveValue('');
+  // A label of an item nobody has: said, nothing added.
+  await page.keyboard.type(scaleLabel('21', '99999', '00500'));
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('99999');
+  await expect(page.getByRole('row')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Close the session' }).click();
+  const closing = page.getByRole('dialog');
+  await closing.getByLabel('Cash counted').fill('200');
+  await closing.getByLabel('If it differs, why').fill('E2E');
+  await closing.getByRole('button', { name: 'Close the session' }).click();
+  await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
+});
+
 test('the customer of a sale is named at the till by what they say, and is on the sale', async ({
   page,
 }) => {
