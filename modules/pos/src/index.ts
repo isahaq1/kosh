@@ -147,6 +147,59 @@ export function posModule(options: CounterOptions = {}): ReturnType<typeof defin
         },
       },
       {
+        // The Z report (RFC 0040 §7): a closed session's figures, frozen at the close, on the receipt roll.
+        key: 'z_report',
+        name: 'Z report',
+        model: 'pos.session',
+        layout: {
+          paper: 'Receipt80',
+          blocks: [
+            { kind: 'heading', id: 'title', text: 'Z report {{name}}', level: 1 },
+            {
+              kind: 'fields',
+              id: 'session',
+              items: [
+                { label: 'Shop', bind: 'shop.name' },
+                { label: 'Cashier', bind: 'cashier.name' },
+                { label: 'Opened', bind: 'openedAt' },
+                { label: 'Closed', bind: 'closedAt' },
+                { label: 'Sales', bind: 'salesCount' },
+                { label: 'Sold', bind: 'salesTotal' },
+                { label: 'Returns', bind: 'returnCount' },
+                { label: 'Returned', bind: 'returnTotal' },
+                { label: 'First sale', bind: 'firstSale' },
+                { label: 'Last sale', bind: 'lastSale' },
+              ],
+            },
+            {
+              kind: 'table',
+              id: 'totals',
+              bind: 'totals',
+              columns: [
+                { label: 'Method', bind: 'method.name' },
+                { label: 'Taken', bind: 'sales' },
+                { label: 'Back', bind: 'returns' },
+                { label: 'Net', bind: 'net' },
+              ],
+            },
+            {
+              kind: 'fields',
+              id: 'cash',
+              items: [
+                { label: 'Opening cash', bind: 'openingCash' },
+                { label: 'Cash put in', bind: 'cashIn' },
+                { label: 'Cash taken out', bind: 'cashOut' },
+                { label: 'Expected cash', bind: 'expectedCash' },
+                { label: 'Counted cash', bind: 'closingCash' },
+                { label: 'Difference', bind: 'closingDifference' },
+                { label: 'Why', bind: 'differenceReason' },
+              ],
+            },
+            { kind: 'signature', id: 'sign', labels: ['Cashier', 'Manager'] },
+          ],
+        },
+      },
+      {
         key: 'receipt',
         name: 'Receipt',
         model: 'pos.order',

@@ -1205,6 +1205,14 @@ from the till) with its reason; taking out needs a manager. Both count in the ca
 wrong PINs in a row pause the register's PIN for a minute. Managers ringing up themselves need no PIN (the
 `pos.override` permission). The server refuses any price or discount the till was not allowed to give. In the demo,
 Dina's PIN is 2580.
+**Returns and the shift's reports**: a receipt scanned brings its sale back; *Return items* takes back some of its
+lines — a quantity each, the reason, paid back in cash or by another of the shop's methods —, never more than was
+sold less what earlier returns took (the whole sale goes back with *Refund* as before). The *X report* shows the
+open session at any time: sales and returns, each payment method net of change and refunds, the cash put in and
+taken out, the cash expected, the sale numbers from first to last, the prices a manager allowed; *Print the report*
+prints it on the receipt roll. Closing shows the *Z report* with the count and the difference; its figures are
+written on the session when it closes and never change, and the session's *Z report* document (80 mm) prints them
+again at any time.
 
 **The customer of a sale** is named at the till by what they say: a phone number — matched on its digits,
 however it was written down — or an email address. The till finds **one** contact or none, never a list (two

@@ -245,3 +245,23 @@ suites, and a commit.
   three wrong PINs pausing even the right one; E2E: a manager sets a PIN, a cashier gets a discount (after a wrong
   PIN said with the tries left) and takes cash out.
 - **Next**: partial returns, X and Z reports (step 6).
+
+## Implementation notes — step 6, returns, X and Z reports (2026-11-30)
+
+- **Returns**: the refund route already took `lines`; it did not subtract what earlier returns of the same sale
+  took back, so an item could be refunded twice. Now each line may come back up to what was sold less what was
+  returned, and a sale's lines say what was returned (`returned`). The till's *Return items*: a quantity per line,
+  the reason, the method paid back in (the shop's cash by default). One reason per return, not per line.
+- **X / Z**: `sessionFigures` — sales and returns (count and amount), each method's money taken and paid back net
+  of the change, cash in and out, the cash expected, counted and the difference, the first and last sale number,
+  the lines a manager allowed — at `GET /counter/sessions/:id/report`, as the caller (their own session, managers
+  any). At the close the figures are written on the session (`salesCount`, `returnTotal`, `cashIn`, `firstSale`
+  and the rest, `pos.session.total` per method) once, by the server: the `z_report` document (Receipt80) prints
+  them identically ever after. Not kept as a PDF: the figures are kept, and a PDF would need file storage at the
+  till. The X and Z print through a hidden frame at 80 mm.
+- **Demo**: yesterday's session closed with its Z report; the demo's methods now have journals (cash, bank), which
+  a session needs to close.
+- **Tests**: one back then the rest, then nothing left; the X report's figures, closed to another cashier and to
+  people outside the Counter; the Z figures equal the X before closing and stay on the session; E2E: three sold,
+  one back with its reason, the X report, the Z report at the close.
+- **Next**: speed — the cached catalogue, virtualization, budgets with a 20 000-item shop (step 7).

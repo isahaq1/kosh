@@ -19,6 +19,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { codeMatches, readScaleBarcode, type ScaleLayout } from '../barcodes.js';
+import { type Figures, printFigures, ReportView } from './Report.js';
 
 interface Shop {
   readonly id: number;
@@ -181,6 +182,15 @@ interface Sale {
   readonly amountTax: string;
   readonly amountPaid: string;
   readonly change: string;
+  /** A return (a negative sale), not a sale. */
+  readonly refund?: boolean;
+  readonly lines?: readonly {
+    readonly product: number;
+    readonly name: string;
+    readonly quantity: string;
+    /** What earlier returns of the sale took back. */
+    readonly returned?: string;
+  }[];
 }
 
 const money = (n: number): string => n.toFixed(2);
@@ -504,6 +514,8 @@ export function Register({ api }: PageProps): ReactElement {
       recalling ||
       overriding ||
       cashMoving ||
+      returning ||
+      reporting ||
       settingPin
     )
       return;
@@ -718,20 +730,60 @@ export function Register({ api }: PageProps): ReactElement {
   });
   const close = useMutation({
     mutationFn: () =>
-      api.call<{ session: Session }>('POST', `/api/v1/counter/sessions/${session.data?.id}/close`, {
-        closingCash,
-        differenceReason: reason,
-      }),
+      api.call<{ session: Session; report?: Figures }>(
+        'POST',
+        `/api/v1/counter/sessions/${session.data?.id}/close`,
+        {
+          closingCash,
+          differenceReason: reason,
+        },
+      ),
     onSuccess: (r) => {
       setClosing(false);
       setLastSale(null);
       setError(null);
       void queryClient.invalidateQueries({ queryKey: ['counter', 'session'] });
       setClosedInfo(r.session);
+      setClosedReport(r.report ?? null);
     },
     onError: (e) => setError(e instanceof Error ? e.message : String(e)),
   });
   const [closedInfo, setClosedInfo] = useState<Session | null>(null);
+  // The Z report of the session just closed (RFC 0040 §7).
+  const [closedReport, setClosedReport] = useState<Figures | null>(null);
+  // The X report: the open session's figures, asked for when shown.
+  const [reporting, setReporting] = useState(false);
+  const xReport = useQuery({
+    queryKey: ['counter', 'report', session.data?.id],
+    queryFn: () => api.call<Figures>('GET', `/api/v1/counter/sessions/${session.data?.id}/report`),
+    enabled: reporting && session.data !== null && session.data !== undefined,
+  });
+  // Part of the last sale back: a quantity per line, the reason, paid back by the method chosen.
+  const [returning, setReturning] = useState(false);
+  const [backQty, setBackQty] = useState<Record<number, string>>({});
+  const [backReason, setBackReason] = useState('');
+  const [backMethod, setBackMethod] = useState<number | null>(null);
+  const returnItems = useMutation({
+    mutationFn: (id: number) =>
+      api.call<{ order: Sale }>('POST', `/api/v1/counter/orders/${id}/refund`, {
+        session: session.data?.id,
+        reason: backReason.trim(),
+        ...(backMethod === null ? {} : { method: backMethod }),
+        lines: Object.entries(backQty)
+          .filter(([, q]) => numberOf(q) > 0)
+          .map(([product, q]) => ({ product: Number(product), quantity: String(numberOf(q)) })),
+      }),
+    onSuccess: (r) => {
+      setLastSale(r.order);
+      setReturning(false);
+      setBackQty({});
+      setBackReason('');
+      setError(null);
+      void queryClient.invalidateQueries({ queryKey: ['counter', 'session'] });
+      backToScan();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : String(e)),
+  });
   const [sendTo, setSendTo] = useState('');
   const [refundReason, setRefundReason] = useState('');
   // The whole last sale taken back, paid back in cash, with its reason.
@@ -1178,6 +1230,21 @@ export function Register({ api }: PageProps): ReactElement {
             })}
           </Alert>
         )}
+        {closedReport === null ? null : (
+          <section aria-label={t('zReport')} className="grid gap-2 rounded-lg border p-3">
+            <h3 className="font-semibold">
+              {t('zReport')} {closedReport.name}
+            </h3>
+            <ReportView figures={closedReport} t={t} format={format} />
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => printFigures(closedReport, t, format)}
+            >
+              {t('printReport')}
+            </Button>
+          </section>
+        )}
         <div className="grid gap-1">
           <Label htmlFor="counter-opening">{t('openingCash')}</Label>
           <Input
@@ -1617,6 +1684,112 @@ export function Register({ api }: PageProps): ReactElement {
               )}
             </ul>
           </div>
+        </Dialog>
+        <Dialog
+          open={returning && lastSale !== null}
+          onOpenChange={(o) => {
+            setReturning(o);
+            if (!o) backToScan();
+          }}
+          title={t('returnTitle', { name: lastSale?.name ?? '' })}
+        >
+          <form
+            className="grid gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (lastSale !== null && !returnItems.isPending) returnItems.mutate(lastSale.id);
+            }}
+          >
+            <ul className="grid gap-2">
+              {(lastSale?.lines ?? []).map((l) => {
+                const left = Number(l.quantity) - Number(l.returned ?? 0);
+                return (
+                  <li key={l.product} className="grid grid-cols-[1fr_6rem] items-center gap-2">
+                    <span>
+                      {l.name}
+                      <span className="block text-xs text-muted-foreground">
+                        {t('returnLeft', {
+                          sold: format.decimal(l.quantity),
+                          left: format.decimal(String(left)),
+                        })}
+                      </span>
+                    </span>
+                    <Input
+                      aria-label={t('backOf', { name: l.name })}
+                      inputMode="decimal"
+                      disabled={left <= 0}
+                      value={backQty[l.product] ?? ''}
+                      onChange={(e) => setBackQty({ ...backQty, [l.product]: e.target.value })}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="grid gap-1">
+              <Label htmlFor="return-method">{t('returnMethod')}</Label>
+              <select
+                id="return-method"
+                className="h-9 rounded-md border bg-surface px-2"
+                value={backMethod ?? ''}
+                onChange={(e) =>
+                  setBackMethod(e.target.value === '' ? null : Number(e.target.value))
+                }
+              >
+                <option value="">{t('returnCash')}</option>
+                {shop.methods
+                  .filter((m) => m.provider !== true)
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div className="grid gap-1">
+              <Label htmlFor="return-reason">{t('refundReason')}</Label>
+              <Input
+                id="return-reason"
+                value={backReason}
+                maxLength={200}
+                onChange={(e) => setBackReason(e.target.value)}
+              />
+            </div>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={
+                returnItems.isPending ||
+                backReason.trim() === '' ||
+                !Object.values(backQty).some((q) => numberOf(q) > 0)
+              }
+            >
+              {t('returnConfirm')}
+            </Button>
+          </form>
+        </Dialog>
+        <Dialog
+          open={reporting}
+          onOpenChange={(o) => {
+            setReporting(o);
+            if (!o) backToScan();
+          }}
+          title={t('xReport')}
+        >
+          {xReport.data === undefined ? (
+            <Spinner label={t('loading')} />
+          ) : (
+            <div className="grid gap-3">
+              <ReportView figures={xReport.data} t={t} format={format} />
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (xReport.data !== undefined) printFigures(xReport.data, t, format);
+                }}
+              >
+                {t('printReport')}
+              </Button>
+            </div>
+          )}
         </Dialog>
         <Dialog
           open={overriding}
@@ -2126,6 +2299,9 @@ export function Register({ api }: PageProps): ReactElement {
           <Button variant="ghost" size="sm" aria-pressed={displayOn} onClick={openDisplay}>
             {t('customerDisplay')}
           </Button>
+          <Button variant="ghost" size="sm" onClick={() => setReporting(true)}>
+            {t('xReport')}
+          </Button>
           {isManager ? (
             <Button variant="ghost" size="sm" onClick={() => setSettingPin(true)}>
               {pinState.data?.set === true ? t('changePin') : t('setPin')}
@@ -2208,6 +2384,20 @@ export function Register({ api }: PageProps): ReactElement {
                 {t('refund')}
               </Button>
             </div>
+            {lastSale.refund === true || (lastSale.lines ?? []).length === 0 ? null : (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setBackQty({});
+                  setBackReason('');
+                  setBackMethod(null);
+                  setReturning(true);
+                }}
+              >
+                {t('returnItems')}
+              </Button>
+            )}
           </div>
         )}
         {error === null ? null : <Alert>{error}</Alert>}

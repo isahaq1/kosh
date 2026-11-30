@@ -410,6 +410,16 @@ export const PosSession = defineModel('pos.session', {
     }),
     differenceReason: f.char({ size: 200, label: 'Difference explained' }),
     cashMoves: f.one2many('pos.cash.move', 'session', { label: 'Cash in and out' }),
+    // The Z report (RFC 0040 §7): written once, when the session closes, so that it prints the same ever after.
+    totals: f.one2many('pos.session.total', 'session', { label: 'By payment method' }),
+    salesCount: f.integer({ label: 'Sales (count)' }),
+    salesTotal: f.decimal({ scale: 2, label: 'Sales (amount)' }),
+    returnCount: f.integer({ label: 'Returns (count)' }),
+    returnTotal: f.decimal({ scale: 2, label: 'Returns (amount)' }),
+    cashIn: f.decimal({ scale: 2, label: 'Cash put in' }),
+    cashOut: f.decimal({ scale: 2, label: 'Cash taken out' }),
+    firstSale: f.char({ size: 40, label: 'First sale' }),
+    lastSale: f.char({ size: 40, label: 'Last sale' }),
     /** Wrong manager PINs typed at this register in a row; three pause it (RFC 0040 §6). */
     pinFailures: f.integer({ required: true, default: 0, label: 'Wrong PINs' }),
     pinPausedUntil: f.datetime({ label: 'PIN paused until' }),
@@ -829,6 +839,24 @@ export const PosApproval = defineModel('pos.approval', {
   },
 });
 
+/** A session's figures by payment method, written when it closes: the Z report's table (RFC 0040 §7). */
+export const PosSessionTotal = defineModel('pos.session.total', {
+  label: 'Session total by method',
+  order: ['id asc'],
+  access: { 'pos.cashier': ['read'], 'pos.manager': ['read'] },
+  rules: {
+    own: { groups: ['pos.cashier'], perms: ['read'], domain: { 'session.cashier': me } },
+    all: { groups: ['pos.manager'], perms: ['read'], domain: {} },
+  },
+  fields: {
+    session: f.many2one('pos.session', { required: true, ondelete: 'cascade' }),
+    method: f.many2one('pos.payment.method', { required: true, ondelete: 'restrict' }),
+    sales: f.decimal({ scale: 2, required: true, default: '0', label: 'Taken' }),
+    returns: f.decimal({ scale: 2, required: true, default: '0', label: 'Paid back' }),
+    net: f.decimal({ scale: 2, required: true, default: '0', label: 'Net' }),
+  },
+});
+
 /** Cash put into the drawer (a float) or taken out (a supplier paid from the till), with its reason (§6). */
 export const PosCashMove = defineModel('pos.cash.move', {
   label: 'Cash in or out',
@@ -954,5 +982,6 @@ export const posShutro = defineModule({
     PosPin,
     PosApproval,
     PosCashMove,
+    PosSessionTotal,
   ],
 });

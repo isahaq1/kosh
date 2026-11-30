@@ -798,3 +798,94 @@ test('a manager’s PIN allows a discount or cash out once; wrong PINs pause the
   expect(paused.status).toBe(429);
   expect((await approve('2580')).status).toBe(429);
 });
+
+test('part of a sale back, never more than sold; the X report while open, the Z report frozen at close (RFC 0040 §7)', async () => {
+  const session = (await call('sam', 'GET', `/api/v1/counter/session?shop=${ids['shop']}`)).json
+    .session.id as number;
+  const sold = await call('sam', 'POST', '/api/v1/counter/orders', {
+    session,
+    clientId: 'z-1',
+    lines: [{ product: ids['tea'], quantity: '3' }],
+    payments: [{ method: ids['cash'], amount: '1000' }],
+  });
+  expect(sold.status, JSON.stringify(sold.json)).toBe(201);
+  const sale = sold.json.order as { id: number; name: string; total: string };
+  const refund = (body: Record<string, unknown>) =>
+    call('sam', 'POST', `/api/v1/counter/orders/${sale.id}/refund`, {
+      session,
+      reason: 'Torn pack',
+      ...body,
+    });
+  // One back, then the rest (two), then nothing is left to take back.
+  const one = await refund({ lines: [{ product: ids['tea'], quantity: '1' }] });
+  expect(one.status, JSON.stringify(one.json)).toBe(201);
+  expect(Number(one.json.order.lines[0].quantity)).toBe(-1);
+  expect((await refund({ lines: [{ product: ids['tea'], quantity: '3' }] })).status).toBe(422);
+  const found = await call(
+    'sam',
+    'GET',
+    `/api/v1/counter/sales?name=${encodeURIComponent(sale.name)}`,
+  );
+  expect(found.json.order.lines[0].returned).toBe('1');
+  const rest = await refund({});
+  expect(rest.status, JSON.stringify(rest.json)).toBe(201);
+  expect(Number(rest.json.order.lines[0].quantity)).toBe(-2);
+  expect((await refund({})).status).toBe(422);
+
+  // The X report: what the session holds now.
+  await call('sam', 'POST', `/api/v1/counter/sessions/${session}/cash`, {
+    kind: 'in',
+    amount: '100',
+    reason: 'Float',
+  });
+  const x = await call('sam', 'GET', `/api/v1/counter/sessions/${session}/report`);
+  expect(x.status, JSON.stringify(x.json)).toBe(200);
+  expect(x.json).toMatchObject({ kind: 'X', cashIn: '100.00', cashOut: '0.00' });
+  expect(x.json.returns.count).toBeGreaterThanOrEqual(2);
+  expect(x.json.last).toBe(sale.name);
+  const cash = (
+    x.json.byMethod as { kind: string; sales: string; returns: string; net: string }[]
+  ).find((m) => m.kind === 'cash');
+  expect(Number(cash?.net)).toBeCloseTo(Number(cash?.sales) - Number(cash?.returns), 2);
+  // Not someone else's register: another cashier, or someone outside the Counter.
+  expect((await call('rahim', 'GET', `/api/v1/counter/sessions/${session}/report`)).status).toBe(
+    404,
+  );
+  expect((await call('nadia', 'GET', `/api/v1/counter/sessions/${session}/report`)).status).toBe(
+    403,
+  );
+
+  // Closed: the Z report, its figures written on the session once.
+  const closed = await call('sam', 'POST', `/api/v1/counter/sessions/${session}/close`, {
+    closingCash: x.json.expectedCash,
+  });
+  expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+  expect(closed.json.report).toMatchObject({
+    kind: 'Z',
+    sales: x.json.sales,
+    returns: x.json.returns,
+  });
+  const z = await call('sam', 'GET', `/api/v1/counter/sessions/${session}/report`);
+  expect(z.json.kind).toBe('Z');
+  const kept = (
+    await call(
+      'maria',
+      'GET',
+      `/api/v1/models/pos.session/${session}?fields=salesCount,salesTotal,returnCount,cashIn,firstSale,lastSale`,
+    )
+  ).json;
+  expect(kept).toMatchObject({
+    salesCount: x.json.sales.count,
+    returnCount: x.json.returns.count,
+    lastSale: sale.name,
+  });
+  expect(Number(kept.cashIn)).toBe(100);
+  const totals = (
+    await call(
+      'maria',
+      'GET',
+      `/api/v1/models/pos.session.total?fields=net&filter=${encodeURIComponent(JSON.stringify({ session }))}`,
+    )
+  ).json.items as { net: string }[];
+  expect(totals.length).toBe(x.json.byMethod.length);
+});

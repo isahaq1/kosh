@@ -5,7 +5,7 @@
 import type { DemoContext } from '@kosh/modules-sdk';
 import { orm } from '@kosh/server/orm';
 import type { Env } from './.kosh/bindings.js';
-import { hashPin } from './routes.js';
+import { freezeZ, hashPin } from './routes.js';
 
 const DINA = { login: 'dina', name: 'Dina Rahman', groups: ['pos.manager'] } as const;
 const RAHIM = { login: 'rahim', name: 'Rahim Uddin', groups: ['pos.cashier'] } as const;
@@ -19,6 +19,14 @@ export async function posDemo(ctx: DemoContext): Promise<string> {
     const [journal] = (
       await env.model('account.journal').search({ where: { type: 'sale' }, limit: 1 })
     ).ids;
+    // Where each method's money goes when a session is booked: the cash journal, the bank's for the rest.
+    const [cashJournal] = (
+      await env.model('account.journal').search({ where: { type: 'cash' }, limit: 1 })
+    ).ids;
+    const [bankJournal] = (
+      await env.model('account.journal').search({ where: { type: 'bank' }, limit: 1 })
+    ).ids;
+    const via = (id: unknown) => (id === undefined ? {} : { journal: id });
     // Quick keys: the goods sold most without a barcode, one tap at the register (RFC 0040).
     const quickKeys = (
       await env.model('product.product').search({
@@ -37,9 +45,9 @@ export async function posDemo(ctx: DemoContext): Promise<string> {
         ...(journal === undefined ? {} : { salesJournal: journal }),
         methods: {
           create: [
-            { name: 'Cash', kind: 'cash', sequence: 1 },
-            { name: 'Card', kind: 'card', sequence: 2 },
-            { name: 'bKash', kind: 'mobile', sequence: 3 },
+            { name: 'Cash', kind: 'cash', sequence: 1, ...via(cashJournal) },
+            { name: 'Card', kind: 'card', sequence: 2, ...via(bankJournal) },
+            { name: 'bKash', kind: 'mobile', sequence: 3, ...via(bankJournal) },
           ],
         },
       },
@@ -59,6 +67,57 @@ export async function posDemo(ctx: DemoContext): Promise<string> {
     for (const m of methods) {
       if (m.kind === 'cash') cash = m.id;
       if (m.kind === 'card') card = m.id;
+    }
+    // Yesterday's session, Dina's: a sale, the drawer counted, closed with its Z report (RFC 0040 §7).
+    const [goods] = await (
+      await env.model('product.product').search({
+        where: { saleOk: true, kind: 'goods' },
+        order: ['id asc'],
+        limit: 1,
+      })
+    ).load({ taxes: true });
+    if (goods !== undefined && cash !== undefined) {
+      const opened = await env.model('pos.session').create([
+        {
+          shop,
+          openingCash: orm.toDecimal('2000'),
+          openedAt: new Date(Date.now() - 86_400_000),
+        } as never,
+      ]);
+      const [yesterday] = opened.ids;
+      if (yesterday !== undefined) {
+        const sale = await env.model('pos.order').create([
+          {
+            session: yesterday,
+            clientId: 'demo-yesterday-1',
+            lines: {
+              create: [
+                {
+                  product: goods.id,
+                  name: goods.name,
+                  quantity: orm.toDecimal('3'),
+                  priceUnit: goods.listPrice,
+                  discount: orm.toDecimal(0),
+                  taxes: { set: [...goods.taxes].map((t) => t.id) },
+                },
+              ],
+            },
+            payments: { create: [{ method: cash, amount: goods.listPrice.times(3) }] },
+          } as never,
+        ]);
+        await env.flush();
+        await sale.pay();
+        await env.flush();
+        const closing = env.model('pos.session').browse([yesterday]);
+        const [counted] = await closing;
+        await closing.write({
+          closingCash: counted?.expectedCash ?? orm.toDecimal('2000'),
+        } as never);
+        await env.flush();
+        await closing.close();
+        await env.flush();
+        await freezeZ(env, yesterday);
+      }
     }
   });
   if (shop === undefined || cash === undefined || card === undefined) return 'Counter: no shop';
@@ -173,5 +232,5 @@ export async function posDemo(ctx: DemoContext): Promise<string> {
     ]);
     await env.flush();
   });
-  return 'Counter: a shop with 3 payment methods, an open session, 2 sales, cash in and out, a sale on hold; Dina’s PIN 2580';
+  return 'Counter: a shop with 3 payment methods, yesterday’s session closed with its Z report, an open session, 2 sales, cash in and out, a sale on hold; Dina’s PIN 2580';
 }

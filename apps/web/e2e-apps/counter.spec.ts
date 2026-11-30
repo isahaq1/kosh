@@ -299,6 +299,55 @@ test('a manager sets a PIN; a cashier gets a discount and cash out with it, a wr
   await closeRegister();
 });
 
+test('part of a sale back, the X report, the Z report at the close (RFC 0040 §7)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  await page.goto('/counter/a/counter.action_register');
+  const shopButton = page.getByRole('button', { name: 'E2E Shop' });
+  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  await page.getByLabel('Cash in the drawer').fill('100');
+  await page.getByRole('button', { name: 'Open the session' }).click();
+  await expect(page.getByRole('combobox', { name: 'Search or scan' })).toBeFocused();
+  await page.keyboard.type('3*steel beam');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: /Quantity of Steel beam/ })).toHaveValue('3');
+  await page.keyboard.press('F9');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Exact/ })
+    .click();
+  await expect(page.getByRole('dialog').getByLabel('Cash', { exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(sold(page)).toContainText(/R\//);
+  // One of the three back, with the reason.
+  await page.getByRole('button', { name: 'Return items' }).click();
+  const back = page.getByRole('dialog', { name: /Items of .* back/ });
+  await expect(back).toContainText('3 sold, 3 not returned yet');
+  await back.getByLabel('Quantity of Steel beam back').fill('1');
+  await back.getByLabel('Why it comes back').fill('Bent');
+  await back.getByRole('button', { name: 'Take back and pay' }).click();
+  await expect(back).toBeHidden();
+  await expect(sold(page)).toContainText(/-|−/);
+  // The X report: one sale, one return.
+  await page.getByRole('button', { name: 'X report' }).click();
+  const x = page.getByRole('dialog', { name: 'X report' });
+  await expect(x.getByRole('definition').first()).toBeVisible();
+  await expect(x).toContainText('1 sale');
+  await expect(x).toContainText('1 return');
+  await page.keyboard.press('Escape');
+  // Closed: the Z report with the same figures.
+  await page.getByRole('button', { name: 'Close the session' }).click();
+  const closing = page.getByRole('dialog');
+  await closing.getByLabel('Cash counted').fill('100');
+  await closing.getByLabel('If it differs, why').fill('E2E');
+  await closing.getByRole('button', { name: 'Close the session' }).click();
+  const z = page.getByRole('region', { name: 'Z report' });
+  await expect(z).toContainText('1 sale');
+  await expect(z).toContainText('1 return');
+  await expect(z.getByRole('button', { name: 'Print the report' })).toBeVisible();
+});
+
 /** An EAN-13 label as a shop's scale prints it: prefix, item, value, check digit. */
 function scaleLabel(prefix: string, item: string, value: string): string {
   const first = `${prefix}${item}${value}`;

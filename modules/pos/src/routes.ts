@@ -17,6 +17,7 @@
  * - `GET  /api/v1/counter/pin`, `PUT …/pin`        whether one's manager PIN is set; `{ pin }` sets it (RFC 0040 §6)
  * - `POST /api/v1/counter/approvals`               `{ session, pin, action, reason }`: a manager allows, once
  * - `POST /api/v1/counter/sessions/:id/cash`       `{ kind, amount, reason, approval? }`: cash in or out
+ * - `GET  /api/v1/counter/sessions/:id/report`     the X report while open, the Z report once closed (§7)
  */
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -1417,11 +1418,13 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
         const wanted = new Map<number, string>();
         for (const l of body.lines ?? [])
           wanted.set(idOf(l.product, 'product'), text(l.quantity) || '0');
+        // What earlier returns of this sale took back already: never more back than was sold.
+        const returned = await returnedOf(env, original.id as number);
         const lines = [...original.lines]
           .map((l) => {
-            const qty =
-              wanted.size === 0 ? l.quantity : orm.toDecimal(wanted.get(l.product.id) ?? '0');
-            return { line: l, qty };
+            const left = l.quantity.minus(returned.get(l.product.id as number) ?? 0);
+            const qty = wanted.size === 0 ? left : orm.toDecimal(wanted.get(l.product.id) ?? '0');
+            return { line: l, left, qty };
           })
           .filter(({ qty }) => qty.gt(0));
         if (lines.length === 0)
@@ -1429,15 +1432,15 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
             422,
             'nothing-to-refund',
             'Nothing to refund',
-            'Give the quantities taken back.',
+            'Give the quantities taken back; what was sold may all be back already.',
           );
-        for (const { line, qty } of lines)
-          if (qty.gt(line.quantity))
+        for (const { line, left, qty } of lines)
+          if (qty.gt(left))
             throw new HttpProblem(
               422,
               'too-much',
               'More than sold',
-              `${line.name}: ${qty.toString()} of ${line.quantity.toString()} sold.`,
+              `${line.name}: ${qty.toString()} back, ${left.toString()} sold and not returned yet.`,
             );
         const methodId =
           body.method === undefined
@@ -1490,6 +1493,13 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
     return reply.status(201).send({ order: made });
   });
 
+  // The X report (any time) and the Z report (once closed): sales and returns, each method, the cash.
+  app.get('/api/v1/counter/sessions/:id/report', async (request) =>
+    request.env(async (raw) =>
+      sessionFigures(raw as unknown as Env, idOf((request.params as { id?: unknown }).id, 'id')),
+    ),
+  );
+
   app.post('/api/v1/counter/sessions/:id/close', async (request) => {
     const id = idOf((request.params as { id?: unknown }).id, 'id');
     const body = (request.body ?? {}) as { closingCash?: unknown; differenceReason?: unknown };
@@ -1514,12 +1524,167 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
         await env.flush();
         await set.close();
         await env.flush();
+        const figures = await freezeZ(env, id);
         const [s] = await env.model('pos.session').browse([id as Id<'pos.session'>]);
-        return { session: s === undefined ? null : sessionOut(s) };
+        return { session: s === undefined ? null : sessionOut(s), report: figures };
       },
       { write: true },
     );
   });
+}
+
+/** A session's X / Z report (RFC 0040 §7), as the caller: their own session, or any for managers. */
+export interface SessionFigures {
+  readonly kind: 'X' | 'Z';
+  readonly name: string;
+  readonly shop: string;
+  readonly cashier: string;
+  readonly openedAt: string | null;
+  readonly closedAt: string | null;
+  readonly openingCash: string;
+  readonly sales: { readonly count: number; readonly total: string };
+  readonly returns: { readonly count: number; readonly total: string };
+  readonly byMethod: readonly {
+    readonly method: number;
+    readonly name: string;
+    readonly kind: string;
+    readonly sales: string;
+    readonly returns: string;
+    readonly net: string;
+  }[];
+  readonly cashIn: string;
+  readonly cashOut: string;
+  readonly expectedCash: string;
+  readonly closingCash: string | null;
+  readonly closingDifference: string | null;
+  readonly overrides: number;
+  readonly first: string | null;
+  readonly last: string | null;
+}
+
+/** The Z report's figures of a session just closed, frozen on it: written by the server once, never edited. */
+export async function freezeZ(env: Env, id: number): Promise<SessionFigures> {
+  const figures = await sessionFigures(env, id);
+  await env.asSuperuser({ reason: 'the Z report of a closed session' }, async (su) => {
+    await su
+      .model('pos.session')
+      .browse([id as Id<'pos.session'>])
+      .write({
+        salesCount: figures.sales.count,
+        salesTotal: orm.toDecimal(figures.sales.total),
+        returnCount: figures.returns.count,
+        returnTotal: orm.toDecimal(figures.returns.total),
+        cashIn: orm.toDecimal(figures.cashIn),
+        cashOut: orm.toDecimal(figures.cashOut),
+        firstSale: figures.first,
+        lastSale: figures.last,
+      } as never);
+    if (figures.byMethod.length > 0)
+      await su.model('pos.session.total').create(
+        figures.byMethod.map((m) => ({
+          session: id,
+          method: m.method,
+          sales: orm.toDecimal(m.sales),
+          returns: orm.toDecimal(m.returns),
+          net: orm.toDecimal(m.net),
+        })) as never,
+      );
+    await su.flush();
+  });
+  return figures;
+}
+
+export async function sessionFigures(env: Env, id: number): Promise<SessionFigures> {
+  const [s] = await env
+    .model('pos.session')
+    .search({ where: { id: id as Id<'pos.session'> }, limit: 1 })
+    .then((found) => found.load({ shop: true, cashier: true, cashMoves: true }));
+  if (s === undefined)
+    throw new HttpProblem(404, 'missing-record', 'Not found', 'No such session.');
+  const orders = await (
+    await env.model('pos.order').search({
+      where: { session: s.id, state: 'paid' } as never,
+      order: ['id asc'],
+    })
+  ).load({ payments: { method: true }, lines: true });
+  const zero = orm.toDecimal(0);
+  let salesCount = 0;
+  let salesTotal = zero;
+  let returnCount = 0;
+  let returnTotal = zero;
+  let overrides = 0;
+  const methods = new Map<
+    number,
+    { name: string; kind: string; sales: typeof zero; returns: typeof zero }
+  >();
+  for (const o of orders) {
+    const refund = o.refundOf !== null && o.refundOf !== undefined;
+    if (refund) {
+      returnCount += 1;
+      returnTotal = returnTotal.plus((o.total ?? zero).abs());
+    } else {
+      salesCount += 1;
+      salesTotal = salesTotal.plus(o.total ?? zero);
+    }
+    overrides += [...o.lines].filter(
+      (l) => l.approvedBy !== null && l.approvedBy !== undefined,
+    ).length;
+    let changeLeft = o.change ?? zero;
+    for (const p of o.payments) {
+      const m = methods.get(p.method.id as number) ?? {
+        name: p.method.name,
+        kind: p.method.kind,
+        sales: zero,
+        returns: zero,
+      };
+      // The change goes back out of the cash it came in with.
+      let amount = p.amount;
+      if (p.method.kind === 'cash' && changeLeft.gt(0)) {
+        const back = changeLeft.gt(amount) ? amount : changeLeft;
+        amount = amount.minus(back);
+        changeLeft = changeLeft.minus(back);
+      }
+      if (amount.lt(0)) m.returns = m.returns.plus(amount.abs());
+      else m.sales = m.sales.plus(amount);
+      methods.set(p.method.id as number, m);
+    }
+  }
+  const moves = [...s.cashMoves];
+  const sum = (kind: string) =>
+    moves.filter((m) => m.kind === kind).reduce((total, m) => total.plus(m.amount), zero);
+  const money = (d: { toFixed(n: number): string }) => d.toFixed(2);
+  const sales = [...orders].filter((o) => o.refundOf === null || o.refundOf === undefined);
+  return {
+    kind: s.state === 'open' ? 'X' : 'Z',
+    name: s.name,
+    shop: s.shop.name,
+    cashier: s.cashier.name,
+    openedAt: s.openedAt?.toISOString() ?? null,
+    closedAt: s.closedAt?.toISOString() ?? null,
+    openingCash: money(s.openingCash),
+    sales: { count: salesCount, total: money(salesTotal) },
+    returns: { count: returnCount, total: money(returnTotal) },
+    byMethod: [...methods.entries()].map(([method, m]) => ({
+      method,
+      name: m.name,
+      kind: m.kind,
+      sales: money(m.sales),
+      returns: money(m.returns),
+      net: money(m.sales.minus(m.returns)),
+    })),
+    cashIn: money(sum('in')),
+    cashOut: money(sum('out')),
+    expectedCash: money(s.expectedCash ?? zero),
+    closingCash:
+      s.closingCash === null || s.closingCash === undefined ? null : money(s.closingCash),
+    closingDifference:
+      s.closingDifference === null || s.closingDifference === undefined
+        ? null
+        : money(s.closingDifference),
+    overrides,
+    first: sales[0]?.name ?? null,
+    last: sales.at(-1)?.name ?? null,
+  };
 }
 
 const textOrNull = (v: unknown): string | null =>
@@ -1554,9 +1719,29 @@ function sessionOut(raw: unknown): Record<string, unknown> {
   };
 }
 
+/** What the paid returns of a sale took back, by product. */
+async function returnedOf(
+  env: Env,
+  sale: number,
+): Promise<Map<number, ReturnType<typeof orm.toDecimal>>> {
+  const back = new Map<number, ReturnType<typeof orm.toDecimal>>();
+  const refunds = await (
+    await env.model('pos.order').search({ where: { refundOf: sale, state: 'paid' } as never })
+  ).load({ lines: true });
+  for (const r of refunds)
+    for (const l of r.lines)
+      back.set(
+        l.product.id as number,
+        (back.get(l.product.id as number) ?? orm.toDecimal(0)).plus(l.quantity.abs()),
+      );
+  return back;
+}
+
 async function orderOut(env: Env, id: Id<'pos.order'>): Promise<Record<string, unknown>> {
   const [o] = await env.model('pos.order').browse([id]).load({ lines: true, payments: true });
   if (o === undefined) throw new HttpProblem(404, 'missing-record', 'Not found', 'No such sale.');
+  const returned =
+    o.refundOf === null || o.refundOf === undefined ? await returnedOf(env, o.id) : new Map();
   return {
     id: o.id,
     name: o.name,
@@ -1571,7 +1756,9 @@ async function orderOut(env: Env, id: Id<'pos.order'>): Promise<Record<string, u
       quantity: l.quantity.toString(),
       priceUnit: l.priceUnit.toString(),
       subtotal: l.subtotal?.toString() ?? '0',
+      returned: (returned.get(l.product.id as number) ?? orm.toDecimal(0)).toString(),
     })),
+    refund: o.refundOf !== null && o.refundOf !== undefined,
     payments: [...o.payments].map((p) => ({ method: p.method.id, amount: p.amount.toString() })),
   };
 }
