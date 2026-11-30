@@ -20,9 +20,17 @@ async function signIn(page: Page, login: string): Promise<void> {
 }
 
 /** The Sunday at least a week from now and the Saturday after it, as ISO dates. */
+/** Bangladesh's public holidays on fixed dates (Working time installs them): a week with one has fewer days. */
+const FIXED_HOLIDAYS = ['02-21', '03-17', '03-26', '04-14', '05-01', '08-15', '12-16', '12-25'];
+
+/** A Sunday-to-Saturday week from next week on, without a fixed-date public holiday. */
 function nextWeek(): [string, string] {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + 7 + ((7 - d.getUTCDay()) % 7));
+  const days = (from: Date) =>
+    Array.from({ length: 7 }, (_, i) => new Date(from.getTime() + i * 86_400_000));
+  while (days(d).some((day) => FIXED_HOLIDAYS.includes(day.toISOString().slice(5, 10))))
+    d.setUTCDate(d.getUTCDate() + 7);
   const end = new Date(d.getTime() + 6 * 86_400_000);
   return [d.toISOString().slice(0, 10), end.toISOString().slice(0, 10)];
 }
