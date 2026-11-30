@@ -1166,6 +1166,15 @@ text from the register. A refund is a negative sale with a reason, linked to the
 sales of their own open session, managers (`pos.refund_any`) any sale. Quantities are typed on the register for
 weighed goods.
 
+**The register for a supermarket** (RFC 0040): the sale is the screen — a table of large lines, the last item
+selected —, the total, the savings and the VAT on the right, Pay as a large button. The **scan box** always has the
+focus: a barcode or a code adds its item, and **the same item again adds to its line**; `3*` before an item adds
+three; `*0.5` sets the selected line's quantity; typed words show the matches under the box (arrows to choose,
+Enter to add); a receipt's number brings its sale back. **Keys**: F2 the customer, F3 browse the categories with
+pictures, F4 the selected line's quantity, F9 pay, ↑ ↓ choose a line, + − one more or one less, Delete remove it,
+Esc clear — every key has its button, for touch screens. In the payment, Enter confirms the sale. **Quick keys**
+(*Counter › Shops*, a shop's *Quick keys*): the loose goods and bags rung up most, as buttons under the sale.
+
 **The customer of a sale** is named at the till by what they say: a phone number — matched on its digits,
 however it was written down — or an email address. The till finds **one** contact or none, never a list (two
 contacts with the same number are not found: a till is no way to browse the customers), and only for people with

@@ -1,6 +1,6 @@
 # RFC 0040 — A Counter for supermarkets: scan-first, keyboard-fast, touch-easy
 
-Status: **proposed 2026-11-29** (the owner asked for the point-of-sale screen to be "the most advanced, the most
+Status: **accepted 2026-11-30** (the owner asked for the point-of-sale screen to be "the most advanced, the most
 modern and the easiest to use — a super shop can use it")
 
 ## 1. Why
@@ -140,3 +140,25 @@ Idle, it shows the shop's message or offers. No IoT box.
 
 Each step ends with typecheck, lint, the tests (permission tests for the PIN and the drawer moves) and the browser
 suites, and a commit.
+
+## Implementation notes — step 1, the register screen (2026-11-30)
+
+- **As built** (`modules/pos/src/web/Register.tsx`): the sale as a table of large lines (number, item, quantity
+  with − and +, price, amount, remove), the selected line highlighted — the last item added, or the one chosen with
+  the arrows or a tap —; on the right the customer, then items, subtotal, what promotions and cards take off, the
+  savings, the VAT (inside the prices or added) and the total in a large block, Pay (F9) as a large button with
+  the keys listed under it; categories with pictures in a **Browse** dialog (F3), a family's variants in their
+  chooser as before.
+- **The scan box** (a combobox with its matches under it, arrows and Enter) keeps the focus — given back after
+  every action and after a dialog closes (a dialog gives the focus back to what had it, so the register takes it
+  a moment later). An exact barcode or code adds at once; `3*` is kept as the next item's quantity (shown in the
+  box); `*0.5` sets the selected line; words show the matches; a receipt's number finds its sale.
+- **Keys**: F2 customer, F3 browse, F4 quantity, F9 pay; ↑ ↓, + −, Delete and Esc in the scan box while it is
+  empty. The payment dialog is a form: Enter confirms when the cash covers the sale.
+- **Quick keys**: `pos.shop.quickKeys` (products), on the shop's form, sent with `/api/v1/counter/shops`.
+- **Found on the way**: the shell already takes **F8** (the notifications); holding a sale (step 4) gets another
+  key.
+- **Tests**: the server sends a shop's quick keys; E2E — the existing sale, customer, gift card and provider
+  payments on the new screen, Browse with F3, and a sale rung up with the keyboard only (`2*` before an item, the
+  same item again, + and −, `*1`, F9, Enter, the focus back in the scan box).
+- **Next**: weight and price barcodes (step 2).

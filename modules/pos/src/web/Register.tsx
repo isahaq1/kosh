@@ -23,6 +23,8 @@ interface Shop {
   readonly id: number;
   readonly name: string;
   readonly pricesIncludeTax: boolean;
+  /** Products rung up without a barcode, one tap or key away (RFC 0040). */
+  readonly quickKeys?: readonly number[];
   readonly methods: readonly {
     readonly id: number;
     readonly name: string;
@@ -140,6 +142,25 @@ function lineAmount(line: CartLine, pricesIncludeTax: boolean): number {
     .reduce((sum, t) => sum + Number(t.fixedAmount) * line.quantity, 0);
   return gross + (gross * percent) / 100 + fixed;
 }
+
+/** The VAT inside (prices with tax) or added to (prices without) a line's amount. */
+function lineTax(line: CartLine, pricesIncludeTax: boolean): number {
+  const amount = lineAmount(line, pricesIncludeTax);
+  if (!pricesIncludeTax) return amount - Number(line.product.price) * line.quantity;
+  const percent = line.product.taxes
+    .filter((t) => t.amountType === 'percent')
+    .reduce((sum, t) => sum + Number(t.rate), 0);
+  const fixed = line.product.taxes
+    .filter((t) => t.amountType === 'fixed')
+    .reduce((sum, t) => sum + Number(t.fixedAmount) * line.quantity, 0);
+  return amount - (amount - fixed) / (1 + percent / 100);
+}
+
+/** `3*` typed before an item: the quantity of the next item added (RFC 0040 §2). */
+const MULTIPLY = /^(\d+(?:[.,]\d+)?)\*(.*)$/;
+/** `*0.5` then Enter: the selected line's quantity. */
+const SET_QUANTITY = /^\*(\d+(?:[.,]\d+)?)$/;
+const numberOf = (text: string): number => Number(text.replace(',', '.'));
 
 export function Register({ api }: PageProps): ReactElement {
   const { t } = useTranslation('pos');
@@ -276,14 +297,28 @@ export function Register({ api }: PageProps): ReactElement {
   const paid = Object.values(payments).reduce((sum, v) => sum + (Number(v) || 0), 0);
   const change = Math.max(0, paid - total);
 
-  const add = (p: Product): void => {
+  // The line the keys act on: the last item added, or the one chosen with the arrows.
+  const [selected, setSelected] = useState<number | null>(null);
+  // `3*` typed in the scan box: the quantity of the next item.
+  const [multiplier, setMultiplier] = useState<number | null>(null);
+  const [resultIndex, setResultIndex] = useState(0);
+  const [browsing, setBrowsing] = useState(false);
+  const [category, setCategory] = useState<string | null>(null);
+  const customerBox = useRef<HTMLInputElement>(null);
+  // After a dialog closed (it gives the focus back to what had it before): the scan box again.
+  const backToScan = (): void => {
+    setTimeout(() => search.current?.focus(), 60);
+  };
+  // The same item scanned again adds to its line; the line becomes the selected one.
+  const add = (p: Product, quantity = 1): void => {
     setCart((lines) => {
       const i = lines.findIndex((l) => l.product.id === p.id);
-      if (i < 0) return [...lines, { product: p, quantity: 1 }];
+      if (i < 0) return [...lines, { product: p, quantity }];
       const next = [...lines];
-      next[i] = { product: p, quantity: (next[i]?.quantity ?? 0) + 1 };
+      next[i] = { product: p, quantity: (next[i]?.quantity ?? 0) + quantity };
       return next;
     });
+    setSelected(p.id);
   };
   const setQuantity = (id: number, quantity: number): void =>
     setCart((lines) =>
@@ -293,23 +328,115 @@ export function Register({ api }: PageProps): ReactElement {
     );
   const removeLine = (id: number): void =>
     setCart((lines) => lines.filter((l) => l.product.id !== id));
-  // A scanner types the barcode and sends Enter: the exact match goes to the cart, the box clears.
-  const onSearchKey = (key: string): void => {
-    if (key !== 'Enter') return;
-    const q = query.trim().toLowerCase();
-    const only = shown.length === 1 ? shown[0] : undefined;
-    const hit =
-      products.find((p) => (p.barcode ?? '').toLowerCase() === q) ??
-      (only?.kind === 'product' ? only.product : undefined);
-    if (hit !== undefined) {
-      add(hit);
+  // What the typed text matches, under the scan box (a scan's exact barcode never waits for this list).
+  const results = query.trim() === '' ? [] : shown.slice(0, 8);
+  // `3*` typed first: kept as the next item's quantity, the box keeps only what follows.
+  const onSearchChange = (text: string): void => {
+    const m = MULTIPLY.exec(text);
+    if (m !== null && numberOf(m[1] ?? '') > 0) {
+      setMultiplier(numberOf(m[1] ?? ''));
+      setQuery(m[2] ?? '');
+    } else setQuery(text);
+    setResultIndex(0);
+  };
+  const lineAt = (offset: number): void => {
+    if (cart.length === 0) return;
+    const i = cart.findIndex((l) => l.product.id === selected);
+    const next = Math.min(cart.length - 1, Math.max(0, (i < 0 ? cart.length : i) + offset));
+    setSelected(cart[next]?.product.id ?? null);
+  };
+  const selectedLine = cart.find((l) => l.product.id === selected);
+  // A scanner types the barcode and sends Enter: the exact match goes to the cart, the box clears. The keys of
+  // the sale act on the selected line while the box is empty (RFC 0040 §3).
+  const onSearchKey = (e: { key: string; preventDefault(): void }): void => {
+    const q = query.trim();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (results.length > 0)
+        setResultIndex((i) =>
+          Math.min(results.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1))),
+        );
+      else lineAt(e.key === 'ArrowDown' ? 1 : -1);
+      return;
+    }
+    if (q === '' && selectedLine !== undefined && (e.key === '+' || e.key === '-')) {
+      e.preventDefault();
+      const next = selectedLine.quantity + (e.key === '+' ? 1 : -1);
+      if (next <= 0) removeLine(selectedLine.product.id);
+      else setQuantity(selectedLine.product.id, next);
+      return;
+    }
+    if (q === '' && selectedLine !== undefined && e.key === 'Delete') {
+      e.preventDefault();
+      removeLine(selectedLine.product.id);
+      setSelected(null);
+      return;
+    }
+    if (e.key === 'Escape') {
       setQuery('');
-    } else if (only?.kind === 'family') setFamily(only);
+      setMultiplier(null);
+      return;
+    }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const set = SET_QUANTITY.exec(q);
+    if (set !== null && selectedLine !== undefined) {
+      setQuantity(selectedLine.product.id, numberOf(set[1] ?? ''));
+      setQuery('');
+      return;
+    }
+    const lower = q.toLowerCase();
+    const exact =
+      lower === ''
+        ? undefined
+        : products.find(
+            (p) =>
+              (p.barcode ?? '').toLowerCase() === lower || (p.code ?? '').toLowerCase() === lower,
+          );
+    const picked = exact === undefined ? results[resultIndex] : undefined;
+    const quantity = multiplier ?? 1;
+    if (exact !== undefined) add(exact, quantity);
+    else if (picked?.kind === 'product') add(picked.product, quantity);
+    else if (picked?.kind === 'family') setFamily(picked);
     // Nothing on sale answers to it: the reference of a receipt, perhaps.
-    else if (shown.length === 0 && query.trim().length >= 3) findSale.mutate(query.trim());
+    else if (q.length >= 3) findSale.mutate(q);
+    if (exact !== undefined || picked?.kind === 'product') {
+      setQuery('');
+      setMultiplier(null);
+      setResultIndex(0);
+    }
+  };
+  // The scan box has the focus as soon as there is a session to sell in.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: focused again when the session changes
+  useEffect(() => {
+    // After the page settles: the shell puts the focus on the page's title when it loads.
+    const timer = setTimeout(() => search.current?.focus(), 150);
+    return () => clearTimeout(timer);
+  }, [sessionId]);
+  // The register's keys (RFC 0040 §3): F2 customer, F3 browse, F4 quantity of the selected line, F9 pay.
+  const keysRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  keysRef.current = (e: KeyboardEvent) => {
+    if (paying || closing || browsing || family !== null) return;
+    if (e.key === 'F2') {
+      e.preventDefault();
+      customerBox.current?.focus();
+    } else if (e.key === 'F3') {
+      e.preventDefault();
+      setBrowsing(true);
+    } else if (e.key === 'F4' && selected !== null) {
+      e.preventDefault();
+      const box = document.getElementById(`counter-qty-${selected}`) as HTMLInputElement | null;
+      box?.focus();
+      box?.select();
+    } else if (e.key === 'F9' && cart.length > 0) {
+      e.preventDefault();
+      setPaying(true);
+    }
   };
   useEffect(() => {
-    search.current?.focus();
+    const onKey = (e: KeyboardEvent) => keysRef.current(e);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const open = useMutation({
@@ -474,7 +601,7 @@ export function Register({ api }: PageProps): ReactElement {
       setError(null);
       clientId.current = crypto.randomUUID();
       void queryClient.invalidateQueries({ queryKey: ['counter', 'session'] });
-      search.current?.focus();
+      backToScan();
     },
     onError: (e) => setError(e instanceof Error ? e.message : String(e)),
   });
@@ -588,73 +715,356 @@ export function Register({ api }: PageProps): ReactElement {
     );
 
   const current = session.data;
+  const pricesIncludeTax = shop.pricesIncludeTax;
+  const items = cart.reduce((sum, l) => sum + l.quantity, 0);
+  const savings =
+    extras === undefined ? 0 : extras.lines.reduce((sum, l) => sum + (Number(l.amount) || 0), 0);
+  const tax = cart.reduce((sum, l) => sum + lineTax(l, pricesIncludeTax), 0);
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const quickKeys = (shop.quickKeys ?? [])
+    .map((id) => byId.get(id))
+    .filter((p): p is Product => p !== undefined);
+  const categories = [
+    ...new Set(products.map((p) => p.category).filter((c): c is string => c !== null)),
+  ].sort();
+  const browsed = shown.filter(
+    (tile) =>
+      category === null ||
+      (tile.kind === 'product' ? tile.product.category : tile.variants[0]?.category) === category,
+  );
+  const tileOf = (tile: Tile, onPick: () => void) => {
+    const p = tile.kind === 'product' ? tile.product : null;
+    const fam = tile.kind === 'family' ? tile : null;
+    const name = fam !== null ? fam.name : (p?.name ?? '');
+    const image = fam !== null ? fam.image : (p?.image ?? null);
+    const price =
+      fam !== null
+        ? t('variantsFrom', { price: format.decimal(fam.from) })
+        : format.decimal(p?.price ?? '0');
+    return (
+      <li key={tile.kind === 'product' ? tile.product.id : `family-${tile.id}`}>
+        <button
+          type="button"
+          className="grid w-full gap-1 rounded-lg border bg-surface p-2 text-start hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={onPick}
+        >
+          {image === null ? (
+            <span className="aspect-square w-full rounded bg-muted" aria-hidden />
+          ) : (
+            <img
+              src={`/api/v1/attachments/${image}/download?inline=true&w=256`}
+              alt=""
+              className="aspect-square w-full rounded object-cover"
+            />
+          )}
+          <span className="line-clamp-2 text-sm font-medium">{name}</span>
+          <span className="tabular-nums text-xs text-muted-foreground">{price}</span>
+          {fam !== null ? (
+            <span className="text-xs text-muted-foreground">
+              {t('variantCount', { count: fam.variants.length })}
+            </span>
+          ) : null}
+        </button>
+      </li>
+    );
+  };
+  const pick = (tile: Tile): void => {
+    if (tile.kind === 'family') setFamily(tile);
+    else add(tile.product, multiplier ?? 1);
+    setMultiplier(null);
+    setQuery('');
+    backToScan();
+  };
+  const key = (label: string) => (
+    <kbd
+      aria-hidden
+      className="ms-2 rounded border border-current/30 px-1 font-mono text-[0.7rem] font-normal opacity-70"
+    >
+      {label}
+    </kbd>
+  );
   return (
-    <div className="grid gap-3 lg:grid-cols-[1fr_22rem]">
-      <section aria-label={t('products')} className="grid content-start gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            ref={search}
-            aria-label={t('search')}
-            placeholder={t('searchHint')}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => onSearchKey(e.key)}
-            className="max-w-md"
-          />
-          <span className="ms-auto text-xs text-muted-foreground">
-            {t('sessionLine', {
-              name: current.name,
-              count: current.orderCount,
-              total: format.decimal(current.total),
-            })}
-          </span>
-          <Button size="sm" variant="ghost" onClick={() => setClosing(true)}>
-            {t('closeSession')}
-          </Button>
-        </div>
-        {catalogue.isPending ? <Spinner label={t('loading')} /> : null}
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
-          {shown.map((tile) => {
-            const p = tile.kind === 'product' ? tile.product : null;
-            const fam = tile.kind === 'family' ? tile : null;
-            const name = fam !== null ? fam.name : (p?.name ?? '');
-            const image = fam !== null ? fam.image : (p?.image ?? null);
-            const price =
-              fam !== null
-                ? t('variantsFrom', { price: format.decimal(fam.from) })
-                : format.decimal(p?.price ?? '0');
-            return (
-              <li key={tile.kind === 'product' ? tile.product.id : `family-${tile.id}`}>
-                <button
-                  type="button"
-                  className="grid w-full gap-1 rounded-lg border bg-surface p-2 text-start hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => (fam !== null ? setFamily(fam) : p === null ? undefined : add(p))}
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_23rem]">
+      <section aria-label={t('cart')} className="grid min-w-0 content-start gap-3">
+        {/* The scan box: a scanner types into it and sends Enter; it has the focus after every action. */}
+        <div className="relative">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              {multiplier === null ? null : (
+                <span
+                  aria-live="polite"
+                  className="absolute inset-y-0 start-2 my-auto h-fit rounded bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground tabular-nums"
                 >
-                  {image === null ? (
-                    <span className="aspect-square w-full rounded bg-muted" aria-hidden />
-                  ) : (
-                    <img
-                      src={`/api/v1/attachments/${image}/download?inline=true&w=256`}
-                      alt=""
-                      className="aspect-square w-full rounded object-cover"
-                    />
-                  )}
-                  <span className="line-clamp-2 text-sm font-medium">{name}</span>
-                  <span className="tabular-nums text-xs text-muted-foreground">{price}</span>
-                  {fam !== null ? (
-                    <span className="text-xs text-muted-foreground">
-                      {t('variantCount', { count: fam.variants.length })}
-                    </span>
-                  ) : null}
-                </button>
-              </li>
-            );
+                  {t('times', { n: format.decimal(String(multiplier)) })}
+                </span>
+              )}
+              <Input
+                ref={search}
+                aria-label={t('search')}
+                placeholder={t('searchHint')}
+                value={query}
+                autoComplete="off"
+                aria-controls="counter-results"
+                aria-expanded={results.length > 0}
+                role="combobox"
+                aria-activedescendant={
+                  results.length > 0 ? `counter-result-${resultIndex}` : undefined
+                }
+                onChange={(e) => onSearchChange(e.target.value)}
+                onKeyDown={onSearchKey}
+                className={`h-12 text-lg ${multiplier === null ? '' : 'ps-14'}`}
+              />
+            </div>
+            <Button variant="secondary" onClick={() => setBrowsing(true)}>
+              {t('browse')}
+              {key('F3')}
+            </Button>
+          </div>
+          {results.length === 0 ? null : (
+            <ul
+              id="counter-results"
+              aria-label={t('matches')}
+              className="absolute inset-x-0 top-full z-20 mt-1 grid gap-0.5 rounded-lg border bg-surface p-1 shadow-lg"
+            >
+              {results.map((tile, i) => {
+                const name = tile.kind === 'product' ? tile.product.name : tile.name;
+                const price =
+                  tile.kind === 'product'
+                    ? format.decimal(tile.product.price)
+                    : t('variantsFrom', { price: format.decimal(tile.from) });
+                return (
+                  <li key={tile.kind === 'product' ? tile.product.id : `family-${tile.id}`}>
+                    <button
+                      id={`counter-result-${i}`}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => pick(tile)}
+                      className={`flex w-full items-baseline justify-between gap-3 rounded px-2 py-1.5 text-start text-sm hover:bg-muted ${i === resultIndex ? 'bg-muted' : ''}`}
+                    >
+                      <span className="truncate">{name}</span>
+                      <span className="tabular-nums text-muted-foreground">{price}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        {/* The sale: the screen of a supermarket's register. */}
+        <div className="overflow-hidden rounded-lg border bg-surface">
+          {cart.length === 0 ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">{t('emptyCart')}</p>
+          ) : (
+            <table className="w-full table-fixed text-sm">
+              <caption className="sr-only">{t('cart')}</caption>
+              <colgroup>
+                <col className="w-10" />
+                <col />
+                <col className="w-36" />
+                <col className="hidden w-24 sm:table-column" />
+                <col className="w-28" />
+                <col className="w-10" />
+              </colgroup>
+              <thead className="bg-muted text-xs text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-2 py-2 text-start">
+                    #
+                  </th>
+                  <th scope="col" className="px-2 py-2 text-start">
+                    {t('item')}
+                  </th>
+                  <th scope="col" className="px-2 py-2 text-center">
+                    {t('qty')}
+                  </th>
+                  <th scope="col" className="hidden px-2 py-2 text-end sm:table-cell">
+                    {t('price')}
+                  </th>
+                  <th scope="col" className="px-2 py-2 text-end">
+                    {t('amount')}
+                  </th>
+                  <th scope="col" className="px-2 py-2">
+                    <span className="sr-only">{t('removeColumn')}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {cart.map((l, index) => {
+                  const isSelected = l.product.id === selected;
+                  return (
+                    <tr
+                      key={l.product.id}
+                      aria-selected={isSelected}
+                      onClick={() => {
+                        setSelected(l.product.id);
+                        backToScan();
+                      }}
+                      className={`cursor-pointer border-t ${isSelected ? 'bg-accent/60' : 'hover:bg-muted/50'}`}
+                    >
+                      <td className="px-2 py-2 tabular-nums text-muted-foreground">{index + 1}</td>
+                      <td className="truncate px-2 py-2 text-base font-medium">{l.product.name}</td>
+                      <td className="px-1 py-1">
+                        <span className="inline-flex items-center gap-0.5">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={t('less', { name: l.product.name })}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (l.quantity <= 1) removeLine(l.product.id);
+                              else setQuantity(l.product.id, l.quantity - 1);
+                              backToScan();
+                            }}
+                          >
+                            −
+                          </Button>
+                          <input
+                            id={`counter-qty-${l.product.id}`}
+                            aria-label={t('quantityOf', { name: l.product.name })}
+                            inputMode="decimal"
+                            className="w-14 rounded border bg-surface px-1 py-1 text-center text-base tabular-nums"
+                            value={String(l.quantity)}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => {
+                              const q = numberOf(e.target.value);
+                              if (Number.isFinite(q) && q >= 0) setQuantity(l.product.id, q);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === 'Escape') {
+                                e.preventDefault();
+                                backToScan();
+                              }
+                            }}
+                          />
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={t('more', { name: l.product.name })}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setQuantity(l.product.id, l.quantity + 1);
+                              backToScan();
+                            }}
+                          >
+                            +
+                          </Button>
+                        </span>
+                      </td>
+                      <td className="hidden px-2 py-2 text-end tabular-nums text-muted-foreground sm:table-cell">
+                        {format.decimal(l.product.price)}
+                      </td>
+                      <td className="px-2 py-2 text-end text-base font-semibold tabular-nums">
+                        {format.decimal(money(lineAmount(l, pricesIncludeTax)))}
+                      </td>
+                      <td className="px-1 py-1 text-end">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={t('removeLine', { name: l.product.name })}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeLine(l.product.id);
+                            if (selected === l.product.id) setSelected(null);
+                            backToScan();
+                          }}
+                        >
+                          ×
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {quickKeys.length === 0 ? null : (
+          // biome-ignore lint/a11y/useSemanticElements: a named group of buttons, not a form's fieldset
+          <div role="group" aria-label={t('quickKeys')} className="flex flex-wrap gap-2">
+            {quickKeys.map((p) => (
+              <Button
+                key={p.id}
+                variant="secondary"
+                className="h-12 min-w-28"
+                onClick={() => pick({ kind: 'product', product: p })}
+              >
+                <span className="grid text-start leading-tight">
+                  <span className="font-medium">{p.name}</span>
+                  <span className="text-xs tabular-nums opacity-70">{format.decimal(p.price)}</span>
+                </span>
+              </Button>
+            ))}
+          </div>
+        )}
+
+        <p className="text-xs text-muted-foreground">
+          {t('sessionLine', {
+            name: current.name,
+            count: current.orderCount,
+            total: format.decimal(current.total),
           })}
-        </ul>
+          {' · '}
+          <button
+            type="button"
+            className="underline-offset-2 hover:underline"
+            onClick={() => setClosing(true)}
+          >
+            {t('closeSession')}
+          </button>
+        </p>
+
+        <Dialog
+          open={browsing}
+          onOpenChange={(o) => {
+            setBrowsing(o);
+            if (!o) backToScan();
+          }}
+          title={t('browse')}
+        >
+          <div className="grid gap-3">
+            {categories.length === 0 ? null : (
+              // biome-ignore lint/a11y/useSemanticElements: a named group of filters, not a form's fieldset
+              <div role="group" aria-label={t('categories')} className="flex flex-wrap gap-1">
+                <Button
+                  size="sm"
+                  variant={category === null ? 'primary' : 'ghost'}
+                  aria-pressed={category === null}
+                  onClick={() => setCategory(null)}
+                >
+                  {t('allCategories')}
+                </Button>
+                {categories.map((c) => (
+                  <Button
+                    key={c}
+                    size="sm"
+                    variant={category === c ? 'primary' : 'ghost'}
+                    aria-pressed={category === c}
+                    onClick={() => setCategory(c)}
+                  >
+                    {c}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {catalogue.isPending ? <Spinner label={t('loading')} /> : null}
+            <ul className="grid max-h-[60vh] grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-2 overflow-y-auto">
+              {browsed.map((tile) =>
+                tileOf(tile, () => {
+                  setBrowsing(false);
+                  pick(tile);
+                }),
+              )}
+            </ul>
+          </div>
+        </Dialog>
         <Dialog
           open={family !== null}
           onOpenChange={(o) => {
-            if (!o) setFamily(null);
+            if (!o) {
+              setFamily(null);
+              backToScan();
+            }
           }}
           title={t('chooseVariant', { name: family?.name ?? '' })}
         >
@@ -666,8 +1076,12 @@ export function Register({ api }: PageProps): ReactElement {
                   variant="ghost"
                   className="w-full justify-between"
                   onClick={() => {
-                    add(v);
+                    add(v, multiplier ?? 1);
+                    setMultiplier(null);
+                    setQuery('');
                     setFamily(null);
+                    setBrowsing(false);
+                    backToScan();
                   }}
                 >
                   <span>{v.values.join(' / ') || v.name}</span>
@@ -681,83 +1095,109 @@ export function Register({ api }: PageProps): ReactElement {
         </Dialog>
       </section>
 
-      <aside
-        aria-label={t('cart')}
-        className="grid content-start gap-3 rounded-lg border bg-surface p-3"
-      >
-        <h2 className="text-sm font-semibold">{t('cart')}</h2>
-        {cart.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('emptyCart')}</p>
-        ) : null}
-        <ul className="grid gap-2">
-          {cart.map((l) => (
-            <li
-              key={l.product.id}
-              className="grid grid-cols-[1fr_auto_auto] items-center gap-2 text-sm"
-            >
-              <span className="truncate">{l.product.name}</span>
-              <span className="inline-flex items-center gap-1">
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={t('less', { name: l.product.name })}
-                  onClick={() =>
-                    l.quantity <= 1
-                      ? removeLine(l.product.id)
-                      : setQuantity(l.product.id, l.quantity - 1)
-                  }
-                >
-                  −
-                </Button>
-                <input
-                  aria-label={t('quantityOf', { name: l.product.name })}
-                  inputMode="decimal"
-                  className="w-14 rounded border bg-surface px-1 text-center tabular-nums"
-                  value={String(l.quantity)}
-                  onChange={(e) => {
-                    const q = Number(e.target.value);
-                    if (Number.isFinite(q) && q >= 0) setQuantity(l.product.id, q);
-                  }}
-                />
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={t('more', { name: l.product.name })}
-                  onClick={() => setQuantity(l.product.id, l.quantity + 1)}
-                >
-                  +
-                </Button>
-              </span>
-              <span className="tabular-nums">
-                {format.decimal(money(lineAmount(l, shop.pricesIncludeTax)))}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {extras === undefined || extras.lines.length === 0 ? null : (
-          <ul aria-label={t('takenOff')} className="grid gap-1 border-t pt-2 text-sm">
-            {extras.lines.map((l, index) => (
-              <li
-                // biome-ignore lint/suspicious/noArrayIndexKey: the server's lines have no id, and their order is theirs
-                key={`${l.kind}-${index}`}
-                className="flex items-baseline justify-between gap-2"
+      <aside aria-label={t('summary')} className="grid content-start gap-3">
+        {customer === null ? (
+          <form
+            className="grid gap-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (customerQuery.trim().length >= 4) findCustomer.mutate(customerQuery.trim());
+            }}
+          >
+            <div className="flex gap-2">
+              <Input
+                ref={customerBox}
+                aria-label={t('customer')}
+                placeholder={t('customerHint')}
+                value={customerQuery}
+                onChange={(e) => {
+                  setCustomerQuery(e.target.value);
+                  setCustomerMissing(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') backToScan();
+                }}
+              />
+              <Button
+                type="submit"
+                disabled={customerQuery.trim().length < 4}
+                busy={findCustomer.isPending}
               >
-                <span>{l.name}</span>
-                <span className="tabular-nums">−{format.decimal(l.amount)}</span>
-              </li>
-            ))}
-          </ul>
+                {t('findCustomer')}
+              </Button>
+            </div>
+            {customerMissing ? (
+              <p role="alert" className="text-xs text-muted-foreground">
+                {t('noCustomer')}
+              </p>
+            ) : null}
+          </form>
+        ) : (
+          // biome-ignore lint/a11y/useSemanticElements: a named group of the sale, not a form's fieldset
+          <div
+            role="group"
+            aria-label={t('customer')}
+            className="flex items-center justify-between gap-2 rounded-lg border bg-surface p-2 text-sm"
+          >
+            <span>
+              <span className="font-semibold">{customer.name}</span>
+              {customer.note === null ? null : (
+                <span className="block text-xs text-muted-foreground">{customer.note}</span>
+              )}
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => setCustomer(null)}>
+              {t('clearCustomer')}
+            </Button>
+          </div>
         )}
-        <div className="flex items-baseline justify-between border-t pt-2">
-          <span className="text-sm font-semibold">{t('total')}</span>
-          <span className="text-xl font-semibold tabular-nums" aria-live="polite">
-            {format.decimal(money(total))}
-          </span>
+
+        <div className="grid gap-1.5 rounded-lg border bg-surface p-3 text-sm">
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">{t('items')}</span>
+            <span className="tabular-nums">{format.decimal(String(items))}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">{t('subtotal')}</span>
+            <span className="tabular-nums">{format.decimal(money(own))}</span>
+          </div>
+          {extras === undefined || extras.lines.length === 0 ? null : (
+            <ul aria-label={t('takenOff')} className="grid gap-1">
+              {extras.lines.map((l, index) => (
+                <li
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the server's lines have no id, and their order is theirs
+                  key={`${l.kind}-${index}`}
+                  className="flex items-baseline justify-between gap-2 text-success"
+                >
+                  <span>{l.name}</span>
+                  <span className="tabular-nums">−{format.decimal(l.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {savings > 0 ? (
+            <div className="flex justify-between font-medium text-success">
+              <span>{t('savings')}</span>
+              <span className="tabular-nums">−{format.decimal(money(savings))}</span>
+            </div>
+          ) : null}
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">
+              {pricesIncludeTax ? t('taxIncluded') : t('taxAdded')}
+            </span>
+            <span className="tabular-nums">{format.decimal(money(tax))}</span>
+          </div>
+          <div className="mt-1 flex items-baseline justify-between rounded-md bg-primary px-3 py-3 text-primary-foreground">
+            <span className="text-sm font-semibold uppercase tracking-wide">{t('total')}</span>
+            <span className="text-3xl font-bold tabular-nums" aria-live="polite">
+              {format.decimal(money(total))}
+            </span>
+          </div>
         </div>
+
         {extras === undefined || extras.fields.length === 0 ? null : (
           <form
             aria-label={t('extras')}
-            className="grid gap-2 rounded-md border p-2"
+            className="grid gap-2 rounded-lg border bg-surface p-2"
             onSubmit={(e) => {
               e.preventDefault();
               setAsked(
@@ -802,75 +1242,42 @@ export function Register({ api }: PageProps): ReactElement {
             </div>
           </form>
         )}
-        {customer === null ? (
-          <form
-            className="grid gap-1"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (customerQuery.trim().length >= 4) findCustomer.mutate(customerQuery.trim());
-            }}
-          >
-            <div className="flex gap-2">
-              <Input
-                aria-label={t('customer')}
-                placeholder={t('customerHint')}
-                value={customerQuery}
-                onChange={(e) => {
-                  setCustomerQuery(e.target.value);
-                  setCustomerMissing(false);
-                }}
-              />
-              <Button
-                type="submit"
-                disabled={customerQuery.trim().length < 4}
-                busy={findCustomer.isPending}
-              >
-                {t('findCustomer')}
-              </Button>
-            </div>
-            {customerMissing ? (
-              <p role="alert" className="text-xs text-muted-foreground">
-                {t('noCustomer')}
-              </p>
-            ) : null}
-          </form>
-        ) : (
-          // biome-ignore lint/a11y/useSemanticElements: a named group of the sale, not a form's fieldset
-          <div
-            role="group"
-            aria-label={t('customer')}
-            className="flex items-center justify-between gap-2 rounded-md border p-2 text-sm"
-          >
-            <span>
-              <span className="font-semibold">{customer.name}</span>
-              {customer.note === null ? null : (
-                <span className="block text-xs text-muted-foreground">{customer.note}</span>
-              )}
-            </span>
-            <Button variant="ghost" size="sm" onClick={() => setCustomer(null)}>
-              {t('clearCustomer')}
-            </Button>
-          </div>
-        )}
+
         <Button
           variant="primary"
+          className="h-14 text-lg"
           disabled={cart.length === 0 || quote.isFetching}
           onClick={() => setPaying(true)}
         >
           {t('pay')}
+          {key('F9')}
         </Button>
+        <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+          <span>
+            {key('F2')} {t('customerKey')}
+          </span>
+          <span>
+            {key('F4')} {t('quantityKey')}
+          </span>
+          <span>
+            {key('±')} {t('plusMinusKey')}
+          </span>
+          <span>
+            {key('Del')} {t('deleteKey')}
+          </span>
+        </div>
         {queued === 0 ? null : (
           <p role="status" className="text-xs text-muted-foreground">
             {t('queued', { count: queued })}
           </p>
         )}
         {lastSale === null ? null : (
-          <div role="status" className="grid gap-1 rounded-md border bg-muted/40 p-2 text-sm">
+          <div role="status" className="grid gap-1 rounded-lg border bg-muted/40 p-2 text-sm">
             <span>
               {t('soldLine', { name: lastSale.name, total: format.decimal(lastSale.total) })}
             </span>
             {Number(lastSale.change) > 0 ? (
-              <span className="font-semibold">
+              <span className="text-lg font-semibold text-success">
                 {t('changeLine', { change: format.decimal(lastSale.change) })}
               </span>
             ) : null}
@@ -921,10 +1328,19 @@ export function Register({ api }: PageProps): ReactElement {
 
       <Dialog
         open={paying}
-        onOpenChange={setPaying}
+        onOpenChange={(o) => {
+          setPaying(o);
+          if (!o) backToScan();
+        }}
         title={t('payTitle', { total: format.decimal(money(total)) })}
       >
-        <div className="grid gap-3">
+        <form
+          className="grid gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (paid + 0.004 >= total && !waiting && !sell.isPending) sell.mutate();
+          }}
+        >
           {shop.methods.map((m) => {
             const proof = askedOf[m.id];
             return (
@@ -964,6 +1380,7 @@ export function Register({ api }: PageProps): ReactElement {
                     )}
                     <div>
                       <Button
+                        type="button"
                         size="sm"
                         variant="secondary"
                         disabled={
@@ -1026,14 +1443,15 @@ export function Register({ api }: PageProps): ReactElement {
           </div>
           {error === null ? null : <Alert>{error}</Alert>}
           <Button
+            type="submit"
             variant="primary"
+            className="h-12 text-base"
             disabled={paid + 0.004 < total || waiting}
             busy={sell.isPending}
-            onClick={() => sell.mutate()}
           >
             {t('confirmSale')}
           </Button>
-        </div>
+        </form>
       </Dialog>
 
       <Dialog

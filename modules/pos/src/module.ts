@@ -56,6 +56,12 @@ export const PosShop = defineModel('pos.shop', {
     sessions: f.one2many('pos.session', 'shop'),
     /** The receipt's footer line (thanks, the return policy). */
     receiptFooter: f.char({ size: 200, label: 'Receipt footer' }),
+    // RFC 0040: the loose goods and bags a cashier rings up without a barcode, one tap or one key away.
+    quickKeys: f.many2many('product.product', {
+      relation: 'pos_shop_quick_key',
+      label: 'Quick keys',
+      help: 'Products without a barcode rung up most — loose vegetables, eggs, a bag — shown under the sale.',
+    }),
     /** Where a closing's cash difference goes (a gain or a loss); the income account otherwise. */
     differenceAccount: f.many2one('account.account', {
       ondelete: 'restrict',

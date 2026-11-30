@@ -425,6 +425,11 @@ export function posModule(options: CounterOptions = {}): ReturnType<typeof defin
             'differenceAccount',
             'receiptFooter',
           ]),
+          k.group('keys', ['quickKeys'], {
+            label: 'Quick keys',
+            description: 'Loose goods and bags rung up with one tap or key at the register.',
+            columns: 1,
+          }),
           k.lines('methods', [{ field: 'name', id: 'method_name' }, 'kind', 'journal', 'sequence']),
         ],
       })),

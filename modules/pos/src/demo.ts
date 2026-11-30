@@ -18,9 +18,18 @@ export async function posDemo(ctx: DemoContext): Promise<string> {
     const [journal] = (
       await env.model('account.journal').search({ where: { type: 'sale' }, limit: 1 })
     ).ids;
+    // Quick keys: the goods sold most without a barcode, one tap at the register (RFC 0040).
+    const quickKeys = (
+      await env.model('product.product').search({
+        where: { saleOk: true, kind: 'goods' },
+        order: ['id asc'],
+        limit: 4,
+      })
+    ).ids;
     const made = await env.model('pos.shop').create([
       {
         name: 'Padma Shop, Dhanmondi',
+        quickKeys: { set: [...quickKeys] },
         pricesIncludeTax: true,
         receiptFooter: 'Thank you — exchanges within 7 days with this receipt.',
         ...(journal === undefined ? {} : { salesJournal: journal }),

@@ -30,22 +30,26 @@ test('a shop, a session, a sale paid in cash, the session closed', async ({ page
   if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('1000');
   await page.getByRole('button', { name: 'Open the session' }).click();
-  const search = page.getByRole('textbox', { name: 'Search or scan' });
+  const search = page.getByRole('combobox', { name: 'Search or scan' });
   await expect(search).toBeVisible();
   await search.fill('Steel beam');
   await page
     .getByRole('button', { name: /Steel beam/ })
     .first()
     .click();
-  await expect(page.getByRole('complementary', { name: 'Sale' })).toContainText('Steel beam');
-  // A family tile (the T-shirt template's variants) opens the chooser; the variant picked joins the sale.
-  await search.fill('');
-  await page.getByRole('button', { name: /^T-shirt/ }).click();
+  await expect(page.getByRole('region', { name: 'Sale' })).toContainText('Steel beam');
+  // Browse (F3): a family tile (the T-shirt template's variants) opens the chooser; the variant picked joins
+  // the sale.
+  await page.keyboard.press('F3');
+  await page
+    .getByRole('dialog', { name: 'Browse' })
+    .getByRole('button', { name: /^T-shirt/ })
+    .click();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /S \/ Red/ })
     .click();
-  await expect(page.getByRole('complementary', { name: 'Sale' })).toContainText('T-shirt (S, Red)');
+  await expect(page.getByRole('region', { name: 'Sale' })).toContainText('T-shirt (S, Red)');
   // The quantity typed (weighed goods are sold the same way).
   await page.getByRole('textbox', { name: /Quantity of Steel beam/ }).fill('2');
   await page.getByRole('button', { name: 'Pay', exact: true }).click();
@@ -65,6 +69,57 @@ test('a shop, a session, a sale paid in cash, the session closed', async ({ page
   // The sale and its refund cancel out: the drawer holds the opening cash again (waited for, not read once).
   await expect(closing.getByText(/Cash expected in the drawer/)).toContainText(/1,?000/);
   await closing.getByLabel('Cash counted').fill('1000');
+  await closing.getByRole('button', { name: 'Close the session' }).click();
+  await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
+});
+
+test('a sale rung up with the keyboard only: 2* before an item, + and −, F9, Enter (RFC 0040)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  await page.goto('/counter/a/counter.action_register');
+  const shopButton = page.getByRole('button', { name: 'E2E Shop' });
+  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  await page.getByLabel('Cash in the drawer').fill('300');
+  await page.getByRole('button', { name: 'Open the session' }).click();
+  const scan = page.getByRole('combobox', { name: 'Search or scan' });
+  await expect(scan).toBeFocused();
+  // Two of the first match: "2*" is kept as the quantity, the name finds the item, Enter adds it.
+  await page.keyboard.type('2*steel beam');
+  await expect(page.getByText('× 2')).toBeVisible();
+  await expect(
+    page.getByRole('listbox').or(page.getByRole('list', { name: 'Matches' })),
+  ).toBeVisible();
+  await page.keyboard.press('Enter');
+  const quantity = page.getByRole('textbox', { name: /Quantity of Steel beam/ });
+  await expect(quantity).toHaveValue('2');
+  await expect(scan).toHaveValue('');
+  // The same item again adds to its line; + and − act on the selected line.
+  await page.keyboard.type('steel beam');
+  await page.keyboard.press('Enter');
+  await expect(quantity).toHaveValue('3');
+  await page.keyboard.press('-');
+  await expect(quantity).toHaveValue('2');
+  await page.keyboard.press('+');
+  await page.keyboard.press('+');
+  await expect(quantity).toHaveValue('4');
+  // "*1" sets the selected line's quantity.
+  await page.keyboard.type('*1');
+  await page.keyboard.press('Enter');
+  await expect(quantity).toHaveValue('1');
+  await expect(page.getByRole('row')).toHaveCount(2); // the header and one line
+  // F9: the payment; the cash prefilled, Enter confirms.
+  await page.keyboard.press('F9');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Cash').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toContainText(/R\//);
+  await expect(scan).toBeFocused();
+
+  await page.getByRole('button', { name: 'Close the session' }).click();
+  const closing = page.getByRole('dialog');
+  await closing.getByLabel('Cash counted').fill('300');
+  await closing.getByLabel('If it differs, why').fill('E2E');
   await closing.getByRole('button', { name: 'Close the session' }).click();
   await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
 });
@@ -96,7 +151,7 @@ test('the customer of a sale is named at the till by what they say, and is on th
   const named = page.getByRole('group', { name: 'Customer of this sale' });
   await expect(named).toContainText('E2E Till Customer');
 
-  await page.getByRole('textbox', { name: 'Search or scan' }).fill('Steel beam');
+  await page.getByRole('combobox', { name: 'Search or scan' }).fill('Steel beam');
   await page
     .getByRole('button', { name: /Steel beam/ })
     .first()
@@ -146,7 +201,7 @@ test('a gift card typed at the till comes off the sale, by the server’s arithm
   if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('500');
   await page.getByRole('button', { name: 'Open the session' }).click();
-  await page.getByRole('textbox', { name: 'Search or scan' }).fill('Steel beam');
+  await page.getByRole('combobox', { name: 'Search or scan' }).fill('Steel beam');
   await page
     .getByRole('button', { name: /Steel beam/ })
     .first()
@@ -223,7 +278,7 @@ test('a method paid through a provider: the till shows a code, the customer pays
   if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('500');
   await page.getByRole('button', { name: 'Open the session' }).click();
-  await page.getByRole('textbox', { name: 'Search or scan' }).fill('Steel beam');
+  await page.getByRole('combobox', { name: 'Search or scan' }).fill('Steel beam');
   await page
     .getByRole('button', { name: /Steel beam/ })
     .first()
@@ -270,7 +325,7 @@ test('a method paid through a provider: the till shows a code, the customer pays
     payWay: 'phone',
   });
   await page.reload();
-  await page.getByRole('textbox', { name: 'Search or scan' }).fill('Steel beam');
+  await page.getByRole('combobox', { name: 'Search or scan' }).fill('Steel beam');
   await page
     .getByRole('button', { name: /Steel beam/ })
     .first()

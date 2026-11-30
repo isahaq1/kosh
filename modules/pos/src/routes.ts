@@ -197,6 +197,7 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
         const shops = await (await env.model('pos.shop').search({})).load({
           methods: true,
           pricelist: true,
+          quickKeys: true,
         });
         const through = new Set(
           shops.length === 0
@@ -218,6 +219,7 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
             pricesIncludeTax: s.pricesIncludeTax,
             receiptFooter: s.receiptFooter,
             pricelist: (s.pricelist?.id as number | undefined) ?? null,
+            quickKeys: [...s.quickKeys].map((p) => p.id as number),
             methods: [...s.methods].map((m) => ({
               id: m.id,
               name: m.name,

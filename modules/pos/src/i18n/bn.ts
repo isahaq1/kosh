@@ -48,6 +48,8 @@ export const bn: Readonly<Record<string, string>> = {
   'Journal entry': 'জার্নাল এন্ট্রি',
   Kind: 'ধরন',
   Lines: 'লাইন',
+  'Loose goods and bags rung up with one tap or key at the register.':
+    'খোলা পণ্য ও ব্যাগ রেজিস্টারে এক ট্যাপ বা এক বোতামে বিক্রি হয়।',
   'Manager (shops, methods, every session)': 'ব্যবস্থাপক (দোকান, পদ্ধতি, সব সেশন)',
   'Mark paid': 'পরিশোধিত চিহ্নিত করুন',
   Method: 'পদ্ধতি',
@@ -78,8 +80,11 @@ export const bn: Readonly<Record<string, string>> = {
   'Price list': 'মূল্যতালিকা',
   'Prices include taxes': 'মূল্যে কর অন্তর্ভুক্ত',
   Product: 'পণ্য',
+  'Products without a barcode rung up most — loose vegetables, eggs, a bag — shown under the sale.':
+    'বারকোড ছাড়া সবচেয়ে বেশি বিক্রি হওয়া পণ্য — খোলা সবজি, ডিম, ব্যাগ — বিক্রির নিচে দেখানো হয়।',
   Qty: 'পরিমাণ',
   Quantity: 'পরিমাণ',
+  'Quick keys': 'দ্রুত বোতাম',
   Receipt: 'রসিদ',
   'Receipt footer': 'রসিদের ফুটার',
   Reference: 'রেফারেন্স',

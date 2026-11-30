@@ -136,6 +136,8 @@ beforeAll(async () => {
   const shop = await call('maria', 'POST', '/api/v1/models/pos.shop', {
     name: 'Padma Shop',
     pricesIncludeTax: true,
+    // The tea sold loose, one key at the register (RFC 0040).
+    quickKeys: { set: [ids['tea']] },
     methods: {
       create: [
         { name: 'Cash', kind: 'cash', sequence: 1 },
@@ -148,6 +150,7 @@ beforeAll(async () => {
   const shops = await call('rahim', 'GET', '/api/v1/counter/shops');
   expect(shops.status, JSON.stringify(shops.json)).toBe(200);
   for (const m of shops.json.shops[0].methods as { id: number; kind: string }[]) ids[m.kind] = m.id;
+  expect(shops.json.shops[0].quickKeys).toEqual([ids['tea']]);
 }, 240_000);
 
 afterAll(async () => {
