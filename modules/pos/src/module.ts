@@ -56,6 +56,11 @@ export const PosShop = defineModel('pos.shop', {
     sessions: f.one2many('pos.session', 'shop'),
     /** The receipt's footer line (thanks, the return policy). */
     receiptFooter: f.char({ size: 200, label: 'Receipt footer' }),
+    displayMessage: f.char({
+      size: 200,
+      label: 'Customer display message',
+      help: 'What the screen facing the customer shows between sales: a welcome, today’s offer.',
+    }),
     // RFC 0040: the loose goods and bags a cashier rings up without a barcode, one tap or one key away.
     // RFC 0040 §4: the payment screen — the notes the cashier taps, and whether the receipt prints by itself.
     cashNotes: f.char({
@@ -751,6 +756,57 @@ export const PosOrderPayment = defineModel('pos.order.payment', {
   },
 });
 
+/**
+ * A sale put on hold at the register (RFC 0040 §6): the customer went back for something, the next one is served.
+ * Its lines wait here — for any register of the shop, in this session or the next — until one recalls it, which
+ * takes it away: a held sale is served once.
+ */
+export const PosHeld = defineModel('pos.held', {
+  label: 'Held sale',
+  recName: 'label',
+  order: ['id asc'],
+  companyScoped: { required: true },
+  access: { 'pos.cashier': ['read', 'create', 'unlink'], 'pos.manager': ALL },
+  fields: {
+    shop: f.many2one('pos.shop', { required: true, ondelete: 'cascade' }),
+    session: f.many2one('pos.session', { ondelete: 'set null', label: 'Held in session' }),
+    label: f.char({
+      size: 80,
+      required: true,
+      help: 'What the cashier calls it: the customer, or a number.',
+    }),
+    partner: f.many2one('res.partner', { ondelete: 'set null', label: 'Customer' }),
+    /** `[{ product, quantity }]`: what was in the cart. */
+    lines: f.json({ required: true, label: 'Lines' }),
+    total: f.decimal({ scale: 2, required: true, default: '0', label: 'Total' }),
+    heldBy: f.many2one('res.users', {
+      required: true,
+      default: (env: Env) => env.userId,
+      label: 'Held by',
+    }),
+    heldAt: f.datetime({ required: true, default: () => new Date(), label: 'Held at' }),
+  },
+});
+
+/**
+ * What the customer display of a session shows (RFC 0040 §5): written by the register as the sale changes, read by
+ * the display window, which follows the record through the realtime gateway. One per session.
+ */
+export const PosDisplay = defineModel('pos.display', {
+  label: 'Customer display',
+  order: ['id asc'],
+  companyScoped: { required: true },
+  access: { 'pos.cashier': ['read', 'write', 'create'], 'pos.manager': ALL },
+  fields: {
+    session: f.many2one('pos.session', { required: true, ondelete: 'cascade' }),
+    /** The lines, the total, the payment's figures and the stage — as the register last sent them. */
+    shows: f.json({ label: 'What it shows' }),
+  },
+  sqlConstraints: {
+    oneDisplay: { unique: ['session'], message: 'A session has one customer display.' },
+  },
+});
+
 export const posShutro = defineModule({
   name: 'pos',
   version: '0.1.0',
@@ -775,5 +831,14 @@ export const posShutro = defineModule({
     orm.defineSequence({ code: 'pos.session', prefix: 'S/{year}/', padding: 5, reset: 'yearly' }),
     orm.defineSequence({ code: 'pos.order', prefix: 'R/{year}/', padding: 6, reset: 'yearly' }),
   ],
-  models: [PosShop, PosPaymentMethod, PosSession, PosOrder, PosOrderLine, PosOrderPayment],
+  models: [
+    PosShop,
+    PosPaymentMethod,
+    PosSession,
+    PosOrder,
+    PosOrderLine,
+    PosOrderPayment,
+    PosHeld,
+    PosDisplay,
+  ],
 });

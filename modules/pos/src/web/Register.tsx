@@ -94,6 +94,35 @@ type Tile =
       readonly from: string;
       readonly variants: readonly Product[];
     };
+/** A sale put on hold (RFC 0040 §6), waiting for a register of the shop. */
+interface Held {
+  readonly id: number;
+  readonly label: string;
+  readonly partner: number | null;
+  readonly partnerName: string | null;
+  readonly lines: readonly { readonly product: number; readonly quantity: string }[];
+  readonly total: string;
+  readonly heldBy: string | null;
+  readonly heldAt: string | null;
+}
+/** What the customer display shows (RFC 0040 §5): written by the register, read by `CustomerDisplay`. */
+export interface Shows {
+  readonly at: number;
+  readonly stage: 'idle' | 'sale' | 'paying' | 'done';
+  readonly lines: readonly {
+    readonly name: string;
+    readonly quantity: number;
+    readonly amount: string;
+  }[];
+  readonly savings: string;
+  readonly total: string;
+  readonly paid?: string;
+  readonly change?: string;
+  /** A code to pay by, while a provider waits for the customer. */
+  readonly qr?: string | null;
+}
+/** The channel a register and a display window on the same device talk on, at once and without the network. */
+export const displayChannel = (session: number): string => `kosh-counter-display-${session}`;
 interface CartLine {
   readonly product: Product;
   quantity: number;
@@ -442,7 +471,7 @@ export function Register({ api }: PageProps): ReactElement {
   // The register's keys (RFC 0040 §3): F2 customer, F3 browse, F4 quantity of the selected line, F9 pay.
   const keysRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keysRef.current = (e: KeyboardEvent) => {
-    if (paying || closing || browsing || family !== null) return;
+    if (paying || closing || browsing || family !== null || checking || recalling) return;
     if (e.key === 'F2') {
       e.preventDefault();
       customerBox.current?.focus();
@@ -456,7 +485,19 @@ export function Register({ api }: PageProps): ReactElement {
       box?.select();
     } else if (e.key === 'F9' && cart.length > 0) {
       e.preventDefault();
-      setPaying(true);
+      // While the server prices the sale again, the payment opens once the new total is in.
+      if (quote.isFetching) setPayNext(true);
+      else setPaying(true);
+    } else if (e.key === 'F6') {
+      e.preventDefault();
+      setChecked(null);
+      setChecking(true);
+    } else if (e.key === 'F7' && e.shiftKey) {
+      e.preventDefault();
+      if (cart.length === 0) setRecalling(true);
+    } else if (e.key === 'F7' && cart.length > 0 && !hold.isPending) {
+      e.preventDefault();
+      hold.mutate();
     }
   };
   useEffect(() => {
@@ -718,6 +759,207 @@ export function Register({ api }: PageProps): ReactElement {
     }
   };
 
+  // F9 pressed while the sale was being priced again: the payment opens with the new total.
+  const [payNext, setPayNext] = useState(false);
+  useEffect(() => {
+    if (!payNext || quote.isFetching) return;
+    setPayNext(false);
+    if (cart.length > 0) setPaying(true);
+  }, [payNext, quote.isFetching, cart.length]);
+  // Held sales (RFC 0040 §6): F7 puts the sale aside for any register of the shop, Shift+F7 brings one back.
+  const [recalling, setRecalling] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const held = useQuery({
+    queryKey: ['counter', 'held', shop?.id],
+    queryFn: () =>
+      api
+        .call<{ held: Held[] }>('GET', `/api/v1/counter/held?shop=${shop?.id ?? 0}`)
+        .then((r) => r.held),
+    enabled: shop !== undefined && sessionId !== null,
+    refetchInterval: 15_000,
+  });
+  const clearSale = (): void => {
+    setCart([]);
+    setCustomer(null);
+    setAsked({});
+    setTyped({});
+    setSelected(null);
+    setPayments({});
+  };
+  const hold = useMutation({
+    mutationFn: () =>
+      api.call<{ held: Held }>('POST', '/api/v1/counter/held', {
+        session: sessionId,
+        label: customer?.name ?? t('heldLabel', { n: (held.data?.length ?? 0) + 1 }),
+        partner: customer?.partner ?? null,
+        lines: cart.map((l) => ({ product: l.product.id, quantity: String(l.quantity) })),
+        total: money(total),
+      }),
+    onSuccess: (r) => {
+      clearSale();
+      setError(null);
+      setNotice(t('heldNote', { label: r.held.label }));
+      void queryClient.invalidateQueries({ queryKey: ['counter', 'held'] });
+      backToScan();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : String(e)),
+  });
+  const recall = useMutation({
+    mutationFn: (id: number) =>
+      api.call<{ held: Held }>('POST', `/api/v1/counter/held/${id}/recall`),
+    onSuccess: (r) => {
+      const byId = new Map(products.map((p) => [p.id, p]));
+      const lines = r.held.lines.flatMap((l) => {
+        const product = byId.get(l.product);
+        return product === undefined ? [] : [{ product, quantity: Number(l.quantity) }];
+      });
+      setCart(lines);
+      setSelected(lines.at(-1)?.product.id ?? null);
+      if (r.held.partner !== null)
+        setCustomer({
+          partner: r.held.partner,
+          name: r.held.partnerName ?? r.held.label,
+          note: null,
+          ownPrices: false,
+        });
+      setError(lines.length < r.held.lines.length ? t('recalledMissing') : null);
+      setNotice(t('recalledNote', { label: r.held.label }));
+      setRecalling(false);
+      void queryClient.invalidateQueries({ queryKey: ['counter', 'held'] });
+      backToScan();
+    },
+    onError: (e) => {
+      setError(e instanceof Error ? e.message : String(e));
+      void queryClient.invalidateQueries({ queryKey: ['counter', 'held'] });
+    },
+  });
+  // Price check (F6): an item scanned or typed shows its price; nothing joins the sale.
+  const [checking, setChecking] = useState(false);
+  const [checkQuery, setCheckQuery] = useState('');
+  const [checked, setChecked] = useState<
+    { readonly product: Product; readonly quantity: number } | 'none' | null
+  >(null);
+  const priceCheck = (typed: string): void => {
+    const q = typed.trim();
+    if (q === '') return;
+    const label = shop?.scale === undefined ? null : readScaleBarcode(q, shop.scale);
+    if (label !== null) {
+      const item = products.find((p) => codeMatches(p.code, label.item));
+      setChecked(
+        item === undefined
+          ? 'none'
+          : {
+              product: item,
+              quantity:
+                label.kind === 'weight'
+                  ? label.value
+                  : Math.round((label.value / (Number(item.price) || 1)) * 1000) / 1000,
+            },
+      );
+    } else {
+      const lower = q.toLowerCase();
+      const item =
+        products.find(
+          (p) =>
+            (p.barcode ?? '').toLowerCase() === lower || (p.code ?? '').toLowerCase() === lower,
+        ) ?? products.find((p) => p.name.toLowerCase().includes(lower));
+      setChecked(item === undefined ? 'none' : { product: item, quantity: 1 });
+    }
+    setCheckQuery('');
+  };
+  // The customer display (RFC 0040 §5): on when this register opened one; what it shows goes at once to a window
+  // on this device and, a moment later, to the server for a screen elsewhere.
+  const displayKey = sessionId === null ? null : `kosh.counter.display.${sessionId}`;
+  const [displayOn, setDisplayOn] = useState(false);
+  useEffect(() => {
+    try {
+      setDisplayOn(displayKey !== null && localStorage.getItem(displayKey) === '1');
+    } catch {
+      setDisplayOn(false);
+    }
+  }, [displayKey]);
+  const openDisplay = (): void => {
+    if (sessionId === null) return;
+    try {
+      if (displayKey !== null) localStorage.setItem(displayKey, '1');
+    } catch {
+      // Without storage the display stays on until the page is reloaded.
+    }
+    setDisplayOn(true);
+    window.open(
+      `/counter/a/counter.action_display?session=${sessionId}`,
+      'kosh-customer-display',
+      'popup,width=1024,height=768',
+    );
+  };
+  // The last thing shown: a display window opened later asks for it ("hello") and has it at once.
+  const lastShows = useRef<Shows | null>(null);
+  useEffect(() => {
+    if (!displayOn || sessionId === null) return;
+    try {
+      const channel = new BroadcastChannel(displayChannel(sessionId));
+      channel.onmessage = (e: MessageEvent<{ hello?: boolean }>) => {
+        if (e.data?.hello === true && lastShows.current !== null)
+          channel.postMessage(lastShows.current);
+      };
+      return () => channel.close();
+    } catch {
+      return undefined;
+    }
+  }, [displayOn, sessionId]);
+  const waitingQr = Object.values(askedOf).find((a) => a.qr !== null && a.state === 'pending')?.qr;
+  const showsKey = JSON.stringify([
+    cartKey,
+    money(total),
+    extras?.lines.length ?? 0,
+    paying,
+    money(paid),
+    lastSale?.id ?? null,
+    waitingQr ?? null,
+  ]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what it shows is summed up by `showsKey`
+  useEffect(() => {
+    if (!displayOn || sessionId === null) return;
+    const shows: Shows = {
+      at: Date.now(),
+      stage:
+        cart.length > 0
+          ? paying
+            ? 'paying'
+            : 'sale'
+          : lastSale !== null && Number(lastSale.total) > 0
+            ? 'done'
+            : 'idle',
+      lines: cart.map((l) => ({
+        name: l.product.name,
+        quantity: l.quantity,
+        amount: money(lineAmount(l, shop?.pricesIncludeTax ?? true)),
+      })),
+      savings: money(
+        extras === undefined
+          ? 0
+          : extras.lines.reduce((sum, l) => sum + Math.abs(Number(l.amount) || 0), 0),
+      ),
+      total: cart.length > 0 ? money(total) : (lastSale?.total ?? '0'),
+      ...(paying ? { paid: money(paid), change: money(change), qr: waitingQr ?? null } : {}),
+      ...(cart.length === 0 && lastSale !== null ? { change: lastSale.change } : {}),
+    };
+    lastShows.current = shows;
+    try {
+      const channel = new BroadcastChannel(displayChannel(sessionId));
+      channel.postMessage(shows);
+      channel.close();
+    } catch {
+      // No BroadcastChannel: the server's copy reaches the display.
+    }
+    const timer = setTimeout(() => {
+      void api
+        .call('PUT', `/api/v1/counter/sessions/${sessionId}/display`, { shows })
+        .catch(() => undefined);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [displayOn, sessionId, showsKey]);
+
   if (shops.isPending) return <Spinner label={t('loading')} />;
   if ((shops.data ?? []).length === 0) return <Alert tone="info">{t('noShops')}</Alert>;
   if (shop === undefined)
@@ -923,6 +1165,16 @@ export function Register({ api }: PageProps): ReactElement {
             <Button variant="secondary" onClick={() => setBrowsing(true)}>
               {t('browse')}
               {key('F3')}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setChecked(null);
+                setChecking(true);
+              }}
+            >
+              {t('priceCheck')}
+              {key('F6')}
             </Button>
           </div>
           {results.length === 0 ? null : (
@@ -1164,6 +1416,98 @@ export function Register({ api }: PageProps): ReactElement {
           </div>
         </Dialog>
         <Dialog
+          open={checking}
+          onOpenChange={(o) => {
+            setChecking(o);
+            if (!o) backToScan();
+          }}
+          title={t('priceCheck')}
+        >
+          <form
+            className="grid gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              priceCheck(checkQuery);
+            }}
+          >
+            <Input
+              autoFocus
+              aria-label={t('priceCheckBox')}
+              placeholder={t('priceCheckHint')}
+              value={checkQuery}
+              autoComplete="off"
+              onChange={(e) => setCheckQuery(e.target.value)}
+              className="h-12 text-lg"
+            />
+            {checked === null ? null : checked === 'none' ? (
+              <Alert tone="warning">{t('priceCheckNone')}</Alert>
+            ) : (
+              <output
+                aria-label={t('priceCheckResult')}
+                className="grid gap-1 rounded-lg border p-3"
+              >
+                <span className="text-lg font-semibold">{checked.product.name}</span>
+                <span className="text-3xl font-bold tabular-nums">
+                  {format.decimal(checked.product.price)}
+                </span>
+                {checked.quantity === 1 ? null : (
+                  <span className="text-sm text-muted-foreground tabular-nums">
+                    {t('priceCheckLabel', {
+                      quantity: format.decimal(String(checked.quantity)),
+                      amount: format.decimal(
+                        money(checked.quantity * Number(checked.product.price)),
+                      ),
+                    })}
+                  </span>
+                )}
+                <span className="text-xs text-muted-foreground">
+                  {[checked.product.code, checked.product.barcode].filter(Boolean).join(' · ')}
+                </span>
+              </output>
+            )}
+            <p className="text-xs text-muted-foreground">{t('priceCheckNote')}</p>
+          </form>
+        </Dialog>
+        <Dialog
+          open={recalling}
+          onOpenChange={(o) => {
+            setRecalling(o);
+            if (!o) backToScan();
+          }}
+          title={t('heldTitle')}
+        >
+          {(held.data ?? []).length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('noHeld')}</p>
+          ) : (
+            <ul aria-label={t('heldTitle')} className="grid gap-2">
+              {(held.data ?? []).map((h) => (
+                <li key={h.id}>
+                  <Button
+                    variant="secondary"
+                    className="h-auto w-full justify-between gap-3 py-2 text-start"
+                    disabled={recall.isPending}
+                    onClick={() => recall.mutate(h.id)}
+                  >
+                    <span className="grid">
+                      <span className="font-semibold">{h.label}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {t('heldWhat', {
+                          count: h.lines.length,
+                          by: h.heldBy ?? '',
+                          at: h.heldAt === null ? '' : format.datetime(h.heldAt),
+                        })}
+                      </span>
+                    </span>
+                    <span className="text-lg font-semibold tabular-nums">
+                      {format.decimal(h.total)}
+                    </span>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Dialog>
+        <Dialog
           open={family !== null}
           onOpenChange={(o) => {
             if (!o) {
@@ -1357,6 +1701,33 @@ export function Register({ api }: PageProps): ReactElement {
           {t('pay')}
           {key('F9')}
         </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            variant="secondary"
+            disabled={cart.length === 0 || hold.isPending}
+            onClick={() => hold.mutate()}
+          >
+            {t('hold')}
+            {key('F7')}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={cart.length > 0}
+            title={cart.length > 0 ? t('recallFirst') : undefined}
+            onClick={() => setRecalling(true)}
+          >
+            {t('recall', { count: held.data?.length ?? 0 })}
+            {key('⇧F7')}
+          </Button>
+        </div>
+        <Button variant="ghost" size="sm" aria-pressed={displayOn} onClick={openDisplay}>
+          {t('customerDisplay')}
+        </Button>
+        {notice === null ? null : (
+          <p aria-live="polite" className="text-sm text-muted-foreground">
+            {notice}
+          </p>
+        )}
         <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
           <span>
             {key('F2')} {t('customerKey')}

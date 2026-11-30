@@ -2,6 +2,7 @@
 export const bn: Readonly<Record<string, string>> = {
   'A sale is paid when its lines are in, the payments cover the total and the session is open.':
     'লাইন যোগ হলে, পেমেন্টে মোট অঙ্ক পূরণ হলে এবং সেশন খোলা থাকলে বিক্রয়টি পরিশোধিত হয়।',
+  'A session has one customer display.': 'একটি সেশনের একটিই গ্রাহক ডিসপ্লে থাকে।',
   Active: 'সক্রিয়',
   'After each sale: a Print button, printed by itself on the register’s printer, or not at all.':
     'প্রতিটি বিক্রির পর: একটি প্রিন্ট বোতাম, রেজিস্টারের প্রিন্টারে নিজে থেকেই প্রিন্ট, অথবা একেবারেই না।',
@@ -40,6 +41,8 @@ export const bn: Readonly<Record<string, string>> = {
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',
   Customer: 'গ্রাহক',
+  'Customer display': 'গ্রাহক ডিসপ্লে',
+  'Customer display message': 'গ্রাহক ডিসপ্লের বার্তা',
   Date: 'তারিখ',
   Description: 'বিবরণ',
   'Device reference': 'ডিভাইস রেফারেন্স',
@@ -49,6 +52,10 @@ export const bn: Readonly<Record<string, string>> = {
   'Discount %': 'ছাড় %',
   'Display Name': 'প্রদর্শিত নাম',
   'Expected cash': 'প্রত্যাশিত নগদ',
+  'Held at': 'অপেক্ষায় রাখার সময়',
+  'Held by': 'যিনি অপেক্ষায় রেখেছেন',
+  'Held in session': 'যে সেশনে অপেক্ষায় রাখা',
+  'Held sale': 'অপেক্ষমাণ বিক্রয়',
   'How many digits of the label are the item: the number of its product code (P00012 is 00012). From 4 to 6.':
     'লেবেলের কত অঙ্ক পণ্যটি: এর পণ্য কোডের সংখ্যা (P00012 হলো 00012)। ৪ থেকে ৬।',
   ID: 'আইডি',
@@ -56,6 +63,7 @@ export const bn: Readonly<Record<string, string>> = {
   Journal: 'জার্নাল',
   'Journal entry': 'জার্নাল এন্ট্রি',
   Kind: 'ধরন',
+  Label: 'নাম',
   Lines: 'লাইন',
   'Loose goods and bags rung up with one tap or key at the register.':
     'খোলা পণ্য ও ব্যাগ রেজিস্টারে এক ট্যাপ বা এক বোতামে বিক্রি হয়।',
@@ -173,10 +181,14 @@ export const bn: Readonly<Record<string, string>> = {
   Void: 'বাতিল করুন',
   Voided: 'বাতিলকৃত',
   'Weight labels start with': 'ওজনের লেবেল শুরু হয়',
+  'What it shows': 'যা দেখায়',
+  'What the cashier calls it: the customer, or a number.': 'ক্যাশিয়ার যে নামে ডাকেন: গ্রাহক, বা একটি নম্বর।',
   'What the cashier gives back when the payments exceed the total.':
     'পেমেন্ট মোট অঙ্কের বেশি হলে ক্যাশিয়ার যা ফেরত দেন।',
   'What the customer pays: the untaxed amount plus the taxes.':
     'গ্রাহক যা পরিশোধ করেন: করবিহীন অঙ্কের সাথে কর যোগ করে।',
+  'What the screen facing the customer shows between sales: a welcome, today’s offer.':
+    'দুই বিক্রির মাঝে গ্রাহকমুখী পর্দায় যা দেখায়: স্বাগত বার্তা, আজকের অফার।',
   Why: 'কারণ',
   'With a button': 'বোতাম দিয়ে',
 };

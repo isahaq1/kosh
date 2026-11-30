@@ -1,6 +1,6 @@
 /**
  * Counter's demo data (RFC 0008 §5.8): the shop with cash and card, a session opened by the cashier with the
- * drawer's cash, and two sales paid — one by card, one in cash with change given.
+ * drawer's cash, two sales paid — one by card, one in cash with change given — and a sale on hold.
  */
 import type { DemoContext } from '@kosh/modules-sdk';
 import { orm } from '@kosh/server/orm';
@@ -32,6 +32,7 @@ export async function posDemo(ctx: DemoContext): Promise<string> {
         quickKeys: { set: [...quickKeys] },
         pricesIncludeTax: true,
         receiptFooter: 'Thank you — exchanges within 7 days with this receipt.',
+        displayMessage: 'Welcome to Padma Shop — fresh vegetables 10% off today',
         ...(journal === undefined ? {} : { salesJournal: journal }),
         methods: {
           create: [
@@ -114,6 +115,17 @@ export async function posDemo(ctx: DemoContext): Promise<string> {
       );
       void due;
     }
+    // A customer gone back for the rice: their sale waits on hold for any register (RFC 0040 §6).
+    await env.model('pos.held').create([
+      {
+        shop: shop as never,
+        session: sessionId,
+        label: 'Customer in blue — back for rice',
+        lines: [{ product: first.id, quantity: '3' }],
+        total: first.listPrice.times(3),
+      } as never,
+    ]);
+    await env.flush();
   });
-  return 'Counter: a shop with 3 payment methods, an open session, 2 sales';
+  return 'Counter: a shop with 3 payment methods, an open session, 2 sales, a sale on hold';
 }

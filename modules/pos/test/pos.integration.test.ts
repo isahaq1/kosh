@@ -58,7 +58,7 @@ const ids: Record<string, number> = {};
 type Json = any;
 async function call(
   login: string,
-  method: 'GET' | 'POST' | 'PATCH',
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT',
   url: string,
   payload?: unknown,
 ): Promise<{ status: number; json: Json }> {
@@ -599,4 +599,82 @@ test('a receipt scanned at the till: the sale its reference names, for those who
     `/api/v1/counter/sales?name=${encodeURIComponent(mine?.name ?? '')}`,
   );
   expect(outsider.status, JSON.stringify(outsider.json)).toBe(403);
+});
+
+test('a held sale waits for any register of the shop and is recalled once (RFC 0040 §6)', async () => {
+  const sessionOf = async (login: 'rahim' | 'sam'): Promise<number> => {
+    const open = (await call(login, 'GET', `/api/v1/counter/session?shop=${ids['shop']}`)).json
+      .session as { id: number } | null;
+    if (open !== null) return open.id;
+    const made = await call(login, 'POST', '/api/v1/counter/sessions', {
+      shop: ids['shop'],
+      openingCash: '0',
+    });
+    expect(made.status, JSON.stringify(made.json)).toBe(201);
+    return made.json.session.id;
+  };
+  const rahims = await sessionOf('rahim');
+  const sams = await sessionOf('sam');
+  const hold = (login: 'rahim' | 'sam' | 'nadia', body: Record<string, unknown>) =>
+    call(login, 'POST', '/api/v1/counter/held', body);
+  const line = { product: ids['tea'], quantity: '2' };
+  const held = await hold('rahim', {
+    session: rahims,
+    label: 'Mr Karim',
+    lines: [line],
+    total: '240',
+  });
+  expect(held.status, JSON.stringify(held.json)).toBe(201);
+  expect(held.json.held).toMatchObject({ label: 'Mr Karim', lines: [line], heldBy: 'rahim' });
+  // Nothing to hold, a quantity of nothing, a product nobody has, another cashier's session, no name.
+  for (const [body, status] of [
+    [{ session: rahims, label: 'X', lines: [] }, 400],
+    [{ session: rahims, label: 'X', lines: [{ ...line, quantity: '0' }] }, 400],
+    [{ session: rahims, label: 'X', lines: [{ product: 999_999, quantity: '1' }] }, 422],
+    [{ session: sams, label: 'X', lines: [line] }, 404],
+    [{ session: rahims, label: ' ', lines: [line] }, 400],
+  ] as const)
+    expect((await hold('rahim', body)).status, JSON.stringify(body)).toBe(status);
+  // Another register of the shop sees it; someone outside the Counter does not.
+  const seen = await call('sam', 'GET', `/api/v1/counter/held?shop=${ids['shop']}`);
+  expect(seen.json.held.map((h: { id: number }) => h.id)).toContain(held.json.held.id);
+  expect((await call('nadia', 'GET', `/api/v1/counter/held?shop=${ids['shop']}`)).status).toBe(403);
+  // Two registers recall it at once: served once.
+  const recalls = await Promise.all(
+    (['rahim', 'sam'] as const).map((login) =>
+      call(login, 'POST', `/api/v1/counter/held/${held.json.held.id}/recall`),
+    ),
+  );
+  // The other finds it gone (404) or is refused as a conflict (409) when both deleted at the same instant.
+  const statuses = recalls.map((r) => r.status).sort();
+  expect(statuses[0], JSON.stringify(recalls.map((r) => r.json))).toBe(200);
+  expect([404, 409]).toContain(statuses[1]);
+  const served = recalls.find((r) => r.status === 200);
+  expect(served?.json.held).toMatchObject({ label: 'Mr Karim', lines: [line], total: '240' });
+  expect(
+    (await call('sam', 'GET', `/api/v1/counter/held?shop=${ids['shop']}`)).json.held.map(
+      (h: { id: number }) => h.id,
+    ),
+  ).not.toContain(held.json.held.id);
+});
+
+test('the customer display shows what the register wrote, for the session’s cashier (RFC 0040 §5)', async () => {
+  const session = (await call('rahim', 'GET', `/api/v1/counter/session?shop=${ids['shop']}`)).json
+    .session.id as number;
+  const url = `/api/v1/counter/sessions/${session}/display`;
+  const empty = await call('rahim', 'GET', url);
+  expect(empty.status, JSON.stringify(empty.json)).toBe(200);
+  expect(empty.json).toMatchObject({ id: null, shows: null, open: true });
+  const first = await call('rahim', 'PUT', url, { shows: { stage: 'sale', total: '240' } });
+  expect(first.status, JSON.stringify(first.json)).toBe(200);
+  const second = await call('rahim', 'PUT', url, { shows: { stage: 'paying', due: '240' } });
+  expect(second.json.id).toBe(first.json.id);
+  expect((await call('rahim', 'GET', url)).json).toMatchObject({
+    id: first.json.id,
+    shows: { stage: 'paying', due: '240' },
+  });
+  expect((await call('rahim', 'PUT', url, { shows: [1, 2] })).status).toBe(400);
+  // Another cashier's session, and someone outside the Counter.
+  expect((await call('sam', 'PUT', url, { shows: { stage: 'sale' } })).status).toBe(404);
+  expect((await call('nadia', 'GET', url)).status).toBe(403);
 });

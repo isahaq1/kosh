@@ -28,6 +28,8 @@ export type {
 } from './module.js';
 export {
   amountOf,
+  PosDisplay,
+  PosHeld,
   PosOrder,
   PosOrderLine,
   PosOrderPayment,
@@ -277,6 +279,12 @@ export function posModule(options: CounterOptions = {}): ReturnType<typeof defin
     },
     actions: {
       'counter.action_register': { type: 'client', page: 'counter.Register', label: 'Register' },
+      // The screen facing the customer (RFC 0040 §5), opened from the register; no menu of its own.
+      'counter.action_display': {
+        type: 'client',
+        page: 'counter.CustomerDisplay',
+        label: 'Customer display',
+      },
       'counter.action_sessions': action(PosSession, { label: 'Sessions', views: ['list', 'form'] }),
       'counter.action_orders': action(PosOrder, {
         label: 'Sales',
@@ -425,6 +433,7 @@ export function posModule(options: CounterOptions = {}): ReturnType<typeof defin
             'salesJournal',
             'differenceAccount',
             'receiptFooter',
+            'displayMessage',
           ]),
           k.group('payment', ['cashNotes', 'receiptPrinting'], {
             label: 'Payment',

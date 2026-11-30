@@ -69,13 +69,13 @@ a separate "orders" screen, and the customer display needs an IoT box. Here they
 | F3 | Browse categories |
 | F4 | Quantity of the selected line |
 | F5 | Price or discount of the selected line — a manager's PIN, recorded with the reason |
-| F6 | Price check: scan an item to see its price and stock, nothing added |
-| F7 | Recall a held sale (the count shown) |
-| F8 | Hold this sale and start the next |
+| F6 | Price check: scan an item to see its price, nothing added |
+| F7 | Hold this sale and start the next |
+| Shift+F7 | Recall a held sale (the count shown) |
 | F9 | Pay |
 | F10 | Cash in / out of the drawer (float, a supplier paid from the till), with the reason |
 | Esc | Back, close, cancel what is open |
-| In the payment screen | **F12** exact cash · **1–5** the notes (৳1000, ৳500, ৳100, ৳50, ৳20) · **C** card · **M** mobile wallet (bKash / Nagad QR) · **Enter** finish |
+| In the payment screen | **E** exact cash · **1–9** the shop's notes · **C** card · **M** mobile wallet (bKash / Nagad QR) · **Enter** finish |
 
 Every key has a button as well: the screen works with a mouse, a touch screen, or only a keyboard and a scanner.
 
@@ -197,3 +197,27 @@ suites, and a commit.
   (`packages/reporting/test/receipt.test.ts`); E2E: Exact, a 1,000 note, the change, Enter confirms.
 - **Next**: held sales, price check and the customer display (step 4); F8 is the app's notifications key, so Hold
   takes another.
+
+## Implementation notes — step 4, held sales, price check, the customer display (2026-11-30)
+
+- **Keys changed**: F8 jumps to the notifications (Radix Toast), so Hold is F7 and Recall Shift+F7; the table above
+  says so. F9 pressed while the sale is being priced again (after `+`, a customer) opens the payment once the new
+  total is in — found by the E2E: Exact had taken the old total.
+- **Held sales**: `pos.held` — the shop, the session it was held in, a name (the customer's, or *Held sale n*), the
+  customer, the lines as JSON, the total, who held it and when. Shared by the shop's registers and kept across
+  sessions; recalled through `POST /counter/held/:id/recall`, which deletes it before answering: two registers
+  recalling at once get it once (the other 404, or 409 when both deleted at the same instant). Kept on the server
+  only — holding a sale needs the network; a device copy for offline holds is left for step 7 with the catalogue.
+- **Price check**: from the register's catalogue (barcode, code, name, scale labels with the label's amount);
+  stock is not shown yet — the catalogue does not carry it (with step 7).
+- **Customer display**: `counter.action_display?session=…`, a full-screen page. The register writes `pos.display`
+  (one per session, left out of the activity log — rewritten at every scan) 300 ms after the sale settles and
+  posts the same on a `BroadcastChannel` at once; the display follows the record through the realtime gateway,
+  asks a register on the same device to say it again when it opens, and refetches every 10 s after a missed
+  change. Only a register that opened a display writes it. The shop's *Customer display message* between sales.
+- **Tests**: held sales made, refused (no lines, no quantity, an unknown product, another cashier's session, no
+  name), seen by another register, recalled at once by two — served once; the display written, rewritten in place,
+  refused when not an object, closed to another cashier and to people outside the Counter; E2E: hold, recall,
+  price check, and a display window following the sale to *Thank you!*.
+- **Next**: the manager PIN, price overrides and line discounts with their reasons, cash in / out of the drawer
+  (step 5).

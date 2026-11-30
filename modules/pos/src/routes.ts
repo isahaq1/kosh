@@ -9,6 +9,11 @@
  * - `POST /api/v1/counter/sessions`                `{ shop, openingCash }`: a session opened
  * - `POST /api/v1/counter/orders`                  a sale: `{ session, clientId, partner?, lines, payments, note? }`
  * - `POST /api/v1/counter/sessions/:id/close`      `{ closingCash, differenceReason? }`: the count, then closed
+ * - `GET  /api/v1/counter/held?shop=`              the shop's held sales (RFC 0040 §6)
+ * - `POST /api/v1/counter/held`                    `{ session, label, partner?, lines, total }`: a sale held
+ * - `POST /api/v1/counter/held/:id/recall`         the held sale's lines, and it is gone: served once
+ * - `GET  /api/v1/counter/sessions/:id/display`    what the customer display shows (RFC 0040 §5)
+ * - `PUT  /api/v1/counter/sessions/:id/display`    `{ shows }`: written by the register as the sale changes
  */
 import { type Mailer, mailerFromEnv } from '@kosh/mail';
 import { type Messenger, messengerFromEnv } from '@kosh/notify';
@@ -445,6 +450,214 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
           );
         // With prices of their own, the till asks for the catalogue again: it shows what the sale will charge.
         return { customer: { ...found, ownPrices: (await ownList(env, found.partner)) !== null } };
+      },
+      { write: true },
+    );
+  });
+
+  // Held sales (RFC 0040 §6): a cart put aside for any register of the shop, recalled once.
+  const heldOut = (h: {
+    id: number;
+    label: string;
+    partner: { id?: unknown; name?: unknown } | null | undefined;
+    lines: unknown;
+    total: { toString(): string } | null | undefined;
+    heldBy: { name?: unknown } | null | undefined;
+    heldAt: Date | null | undefined;
+  }) => ({
+    id: h.id,
+    label: h.label,
+    partner: typeof h.partner?.id === 'number' ? h.partner.id : null,
+    partnerName: typeof h.partner?.name === 'string' ? h.partner.name : null,
+    lines: Array.isArray(h.lines) ? h.lines : [],
+    total: h.total?.toString() ?? '0',
+    heldBy: typeof h.heldBy?.name === 'string' ? h.heldBy.name : null,
+    heldAt: h.heldAt?.toISOString() ?? null,
+  });
+  app.get('/api/v1/counter/held', async (request) =>
+    request.env(async (raw) => {
+      const env = raw as unknown as Env;
+      const shop = idOf((request.query as { shop?: unknown }).shop, 'shop');
+      const held = await (
+        await env.model('pos.held').search({ where: { shop: shop as Id<'pos.shop'> } })
+      ).load({ partner: true, heldBy: true });
+      return { held: held.map((h) => heldOut(h as never)) };
+    }),
+  );
+  app.post('/api/v1/counter/held', async (request, reply) => {
+    const body = (request.body ?? {}) as {
+      session?: unknown;
+      label?: unknown;
+      partner?: unknown;
+      lines?: unknown;
+      total?: unknown;
+    };
+    const session = idOf(body.session, 'session');
+    const label = text(body.label);
+    if (label === '' || label.length > 80)
+      throw new HttpProblem(
+        400,
+        'invalid-label',
+        'Invalid name',
+        'Name the held sale in 1 to 80 characters.',
+      );
+    const lines = Array.isArray(body.lines) ? (body.lines as unknown[]) : [];
+    if (lines.length === 0 || lines.length > 500)
+      throw new HttpProblem(
+        400,
+        'invalid-lines',
+        'Nothing to hold',
+        'A held sale has 1 to 500 lines.',
+      );
+    const kept = lines.map((l) => {
+      const line = (l ?? {}) as { product?: unknown; quantity?: unknown };
+      const quantity = text(line.quantity);
+      if (!/^\d{1,9}(\.\d{1,3})?$/.test(quantity) || Number(quantity) <= 0)
+        throw new HttpProblem(
+          400,
+          'invalid-quantity',
+          'Invalid quantity',
+          'Each line holds a quantity above zero.',
+        );
+      return { product: idOf(line.product, 'product'), quantity };
+    });
+    const total = text(body.total) || '0';
+    if (!/^-?\d{1,12}(\.\d{1,2})?$/.test(total))
+      throw new HttpProblem(400, 'invalid-total', 'Invalid total', 'The total is an amount.');
+    const partner =
+      body.partner === undefined || body.partner === null ? null : idOf(body.partner, 'partner');
+    const made = await request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        // Held in the cashier's own open session (the session's record rule); the products are ones they may read.
+        const current = await openSession(env, session);
+        const products = await env
+          .model('product.product')
+          .search({ where: { id: { in: [...new Set(kept.map((l) => l.product))] } } as never });
+        if (products.length !== new Set(kept.map((l) => l.product)).size)
+          throw new HttpProblem(
+            422,
+            'missing-record',
+            'Unknown product',
+            'A line names a product that does not exist.',
+          );
+        const created = await env.model('pos.held').create([
+          {
+            shop: current.shop.id,
+            session: session as Id<'pos.session'>,
+            label,
+            partner: partner as never,
+            lines: kept,
+            total: orm.toDecimal(total),
+          } as never,
+        ]);
+        await env.flush();
+        const [h] = await env
+          .model('pos.held')
+          .browse(created.ids)
+          .load({ partner: true, heldBy: true });
+        return h === undefined ? null : heldOut(h as never);
+      },
+      { write: true },
+    );
+    return reply.status(201).send({ held: made });
+  });
+  app.post('/api/v1/counter/held/:id/recall', async (request) => {
+    const id = idOf((request.params as { id?: unknown }).id, 'held sale');
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        const held = env.model('pos.held');
+        const find = () =>
+          held
+            .search({ where: { id: id as Id<'pos.held'> }, limit: 1 })
+            .then((found) => found.load({ partner: true, heldBy: true }));
+        const missing = () =>
+          new HttpProblem(
+            404,
+            'missing-record',
+            'Not found',
+            'This held sale was recalled already, or never was.',
+          );
+        const [h] = await find();
+        if (h === undefined) throw missing();
+        const out = heldOut(h as never);
+        // Deleted before it is returned: when two registers recall it at once, the database lets one delete it
+        // and refuses the other as a conflict (409, try again — and then it is gone). Served once.
+        await held.browse([h.id]).unlink();
+        await env.flush();
+        return { held: out };
+      },
+      { write: true },
+    );
+  });
+
+  // The customer display (RFC 0040 §5): the register writes what the sale looks like, the display reads it and
+  // follows the record through the realtime gateway (`record:pos.display:<id>`).
+  const shownOf = async (env: Env, session: number) => {
+    const [s] = await env
+      .model('pos.session')
+      .search({ where: { id: session as Id<'pos.session'> }, limit: 1 })
+      .then((found) => found.load({ shop: true }));
+    if (s === undefined)
+      throw new HttpProblem(404, 'missing-record', 'Not found', 'No such session.');
+    const [d] = await env.model('pos.display').search({
+      where: { session: session as Id<'pos.session'> },
+      limit: 1,
+    });
+    return { session: s, display: d };
+  };
+  app.get('/api/v1/counter/sessions/:id/display', async (request) =>
+    request.env(async (raw) => {
+      const env = raw as unknown as Env;
+      const { session, display } = await shownOf(
+        env,
+        idOf((request.params as { id?: unknown }).id, 'session'),
+      );
+      return {
+        id: display?.id ?? null,
+        shop: session.shop.name,
+        message: session.shop.displayMessage ?? '',
+        open: session.state === 'open',
+        shows: display?.shows ?? null,
+      };
+    }),
+  );
+  app.put('/api/v1/counter/sessions/:id/display', async (request) => {
+    const session = idOf((request.params as { id?: unknown }).id, 'session');
+    const shows = (request.body as { shows?: unknown } | null)?.shows;
+    if (typeof shows !== 'object' || shows === null || Array.isArray(shows))
+      throw new HttpProblem(
+        400,
+        'invalid-display',
+        'Invalid display',
+        'What the display shows is an object.',
+      );
+    if (JSON.stringify(shows).length > 64_000)
+      throw new HttpProblem(
+        413,
+        'display-too-large',
+        'Too much to show',
+        'A display shows at most 64 kB.',
+      );
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        await openSession(env, session);
+        const { display } = await shownOf(env, session);
+        if (display === undefined) {
+          const created = await env
+            .model('pos.display')
+            .create([{ session: session as Id<'pos.session'>, shows } as never]);
+          await env.flush();
+          return { id: created.ids[0] };
+        }
+        await env
+          .model('pos.display')
+          .browse([display.id])
+          .write({ shows } as never);
+        await env.flush();
+        return { id: display.id };
       },
       { write: true },
     );

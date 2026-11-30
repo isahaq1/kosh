@@ -166,6 +166,73 @@ test('the payment: Exact, then a note tapped, the change shown large, Enter conf
   await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
 });
 
+test('hold (F7) and recall (Shift+F7), a price check (F6), the customer display follows the sale (RFC 0040 §4)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  await page.goto('/counter/a/counter.action_register');
+  const shopButton = page.getByRole('button', { name: 'E2E Shop' });
+  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  await page.getByLabel('Cash in the drawer').fill('100');
+  await page.getByRole('button', { name: 'Open the session' }).click();
+  const scan = page.getByRole('combobox', { name: 'Search or scan' });
+  await expect(scan).toBeFocused();
+  const sale = page.getByRole('region', { name: 'Sale' });
+  await page.keyboard.type('steel beam');
+  await page.keyboard.press('Enter');
+  await expect(sale).toContainText('Steel beam');
+  // Held: the sale is cleared for the next customer, and waits.
+  await page.keyboard.press('F7');
+  await expect(page.getByText(/Held: Held sale \d+/)).toBeVisible();
+  await expect(sale).not.toContainText('Steel beam');
+  await expect(scan).toBeFocused();
+  // Brought back.
+  await page.keyboard.press('Shift+F7');
+  const heldList = page.getByRole('dialog', { name: 'Held sales' });
+  await heldList
+    .getByRole('button', { name: /Held sale \d+/ })
+    .first()
+    .click();
+  await expect(sale).toContainText('Steel beam');
+  await expect(page.getByText(/Back: Held sale \d+/)).toBeVisible();
+  // A price check adds nothing.
+  await page.keyboard.press('F6');
+  const check = page.getByRole('dialog', { name: 'Price check' });
+  await check.getByLabel('Item to check').fill('steel beam');
+  await check.getByLabel('Item to check').press('Enter');
+  await expect(check.getByRole('status', { name: 'Price' })).toContainText('Steel beam');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('textbox', { name: /Quantity of Steel beam/ })).toHaveValue('1');
+
+  // The customer display: a window that follows the register.
+  const [display] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.getByRole('button', { name: 'Customer display' }).click(),
+  ]);
+  const screen = display.getByRole('main', { name: 'Customer display' });
+  await expect(screen).toContainText('Steel beam', { timeout: 15_000 });
+  await scan.focus();
+  await page.keyboard.press('+');
+  await expect(screen).toContainText('× 2', { timeout: 15_000 });
+  await page.keyboard.press('F9');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Exact/ })
+    .click();
+  await expect(page.getByRole('dialog').getByLabel('Cash', { exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(sold(page)).toContainText(/R\//);
+  await expect(screen).toContainText('Thank you!', { timeout: 15_000 });
+  await display.close();
+
+  await page.getByRole('button', { name: 'Close the session' }).click();
+  const closing = page.getByRole('dialog');
+  await closing.getByLabel('Cash counted').fill('100');
+  await closing.getByLabel('If it differs, why').fill('E2E');
+  await closing.getByRole('button', { name: 'Close the session' }).click();
+  await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
+});
+
 /** An EAN-13 label as a shop's scale prints it: prefix, item, value, check digit. */
 function scaleLabel(prefix: string, item: string, value: string): string {
   const first = `${prefix}${item}${value}`;

@@ -1188,6 +1188,14 @@ to the cash, C and M put the rest on the card or mobile method, Enter confirms. 
 register that prints without a dialog, run the browser in kiosk printing (Chrome's `--kiosk-printing`); the cash
 drawer opens when the receipt prints if the printer's driver is set to open it after printing — a web page cannot
 pulse it.
+**Held sales and price check**: *Hold* (F7) puts the sale aside — a customer went back for something — and the
+next one is served; *Held* (Shift+F7) lists the shop's held sales, from any of its registers and from earlier
+sessions, and brings one back; a held sale is served once, even when two registers recall it at the same moment.
+*Price check* (F6) shows an item's price — scanned, typed or from a scale label — and adds nothing.
+**Customer display**: *Customer display* opens a window for the screen facing the customer (a second monitor, or
+the same address on a tablet signed in as the cashier): each item as it is scanned, the savings and the total,
+while paying what was handed over, the change and the code to pay by, and between sales the shop's *Customer
+display message*. A window on the same computer follows at once; elsewhere it follows through the server.
 
 **The customer of a sale** is named at the till by what they say: a phone number — matched on its digits,
 however it was written down — or an email address. The till finds **one** contact or none, never a list (two
