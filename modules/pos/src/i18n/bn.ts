@@ -3,6 +3,8 @@ export const bn: Readonly<Record<string, string>> = {
   'A sale is paid when its lines are in, the payments cover the total and the session is open.':
     'লাইন যোগ হলে, পেমেন্টে মোট অঙ্ক পূরণ হলে এবং সেশন খোলা থাকলে বিক্রয়টি পরিশোধিত হয়।',
   Active: 'সক্রিয়',
+  'After each sale: a Print button, printed by itself on the register’s printer, or not at all.':
+    'প্রতিটি বিক্রির পর: একটি প্রিন্ট বোতাম, রেজিস্টারের প্রিন্টারে নিজে থেকেই প্রিন্ট, অথবা একেবারেই না।',
   Amount: 'অঙ্ক',
   'Average sale': 'গড় বিক্রয়',
   'Bank transfer': 'ব্যাংক ট্রান্সফার',
@@ -10,11 +12,15 @@ export const bn: Readonly<Record<string, string>> = {
   'Being paid while the sale is at the register; paid once the payments cover the total, or voided when it is abandoned.':
     'বিক্রয়টি রেজিস্টারে থাকাকালীন পরিশোধ চলছে; পেমেন্টে মোট অঙ্ক পূরণ হলে পরিশোধিত, আর বাদ দেওয়া হলে বাতিলকৃত।',
   'Best sellers': 'সর্বাধিক বিক্রিত',
+  'By itself': 'নিজে থেকেই',
   'By payment method': 'পেমেন্ট পদ্ধতি অনুযায়ী',
   Card: 'কার্ড',
   Cash: 'নগদ',
   'Cash difference account': 'নগদ পার্থক্যের হিসাব',
   'Cash expected': 'প্রত্যাশিত নগদ',
+  'Cash notes': 'নগদ নোট',
+  'Cash notes are amounts above zero separated by commas: 1000,500,100.':
+    'নগদ নোট হলো কমা দিয়ে আলাদা শূন্যের বেশি অঙ্ক: 1000,500,100।',
   Cashier: 'ক্যাশিয়ার',
   'Cashier (sell in own sessions)': 'ক্যাশিয়ার (নিজের সেশনে বিক্রয়)',
   Change: 'ফেরত টাকা',
@@ -60,6 +66,7 @@ export const bn: Readonly<Record<string, string>> = {
   Method: 'পদ্ধতি',
   'Mobile money': 'মোবাইল ব্যাংকিং',
   Name: 'নাম',
+  Never: 'কখনো না',
   Note: 'নোট',
   Open: 'খোলা',
   'Open sessions': 'খোলা সেশন',
@@ -85,6 +92,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Price labels start with': 'দামের লেবেল শুরু হয়',
   'Price list': 'মূল্যতালিকা',
   'Prices include taxes': 'মূল্যে কর অন্তর্ভুক্ত',
+  'Print the receipt': 'রসিদ প্রিন্ট',
   Product: 'পণ্য',
   'Products without a barcode rung up most — loose vegetables, eggs, a bag — shown under the sale.':
     'বারকোড ছাড়া সবচেয়ে বেশি বিক্রি হওয়া পণ্য — খোলা সবজি, ডিম, ব্যাগ — বিক্রির নিচে দেখানো হয়।',
@@ -134,6 +142,10 @@ export const bn: Readonly<Record<string, string>> = {
   'The kind of the payment’s method, copied from the method.':
     'পেমেন্ট পদ্ধতির ধরন, পদ্ধতি থেকে নেওয়া।',
   'The line’s amount before taxes, after the discount.': 'ছাড়ের পরে লাইনের করবিহীন অঙ্ক।',
+  'The notes and coins tapped to count the cash a customer hands over, largest first, separated by commas.':
+    'গ্রাহকের দেওয়া নগদ গুনতে যে নোট ও কয়েন চাপা হয়, বড়টি আগে, কমা দিয়ে আলাদা।',
+  'The notes tapped to count the cash, and the receipt: a button, printed by itself, or never.':
+    'নগদ গুনতে যে নোট চাপা হয়, আর রসিদ: একটি বোতাম, নিজে থেকেই প্রিন্ট, অথবা কখনো না।',
   'The opening cash plus the cash taken on paid sales, less the change given back.':
     'শুরুর নগদের সাথে পরিশোধিত বিক্রয়ে নেওয়া নগদ যোগ করে, ফেরত দেওয়া খুচরা বাদ দিয়ে।',
   'The payment method belongs to another shop.': 'পেমেন্ট পদ্ধতিটি অন্য দোকানের।',
@@ -166,4 +178,5 @@ export const bn: Readonly<Record<string, string>> = {
   'What the customer pays: the untaxed amount plus the taxes.':
     'গ্রাহক যা পরিশোধ করেন: করবিহীন অঙ্কের সাথে কর যোগ করে।',
   Why: 'কারণ',
+  'With a button': 'বোতাম দিয়ে',
 };

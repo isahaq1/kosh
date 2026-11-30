@@ -157,7 +157,16 @@ beforeAll(async () => {
     pricePrefix: '22',
     itemDigits: 5,
   });
-  for (const bad of [{ weightPrefix: '19' }, { pricePrefix: '21' }, { scaleItemDigits: 8 }])
+  // The payment screen (RFC 0040 §4): the notes to tap, and the receipt printed with a button by default.
+  expect(shops.json.shops[0].cashNotes).toEqual(['1000', '500', '200', '100', '50', '20', '10']);
+  expect(shops.json.shops[0].receiptPrinting).toBe('ask');
+  for (const bad of [
+    { weightPrefix: '19' },
+    { pricePrefix: '21' },
+    { scaleItemDigits: 8 },
+    { cashNotes: '500,abc' },
+    { cashNotes: '0,100' },
+  ])
     expect(
       (await call('maria', 'PATCH', `/api/v1/models/pos.shop/${ids['shop']}`, bad)).status,
     ).toBe(422);

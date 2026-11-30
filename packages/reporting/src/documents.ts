@@ -477,6 +477,16 @@ tr, .field { break-inside: avoid; }
 .image-left-out { color: #777; font-style: italic; }
 `;
 
+/** What a receipt on an 80 mm roll changes: small type, everything in one column, no fixed header or footer. */
+const RECEIPT_CSS = `
+:root { font-size: 8.5pt; } body { width: 74mm; }
+h1 { font-size: 12pt; margin: 0 0 2mm; text-align: center; } h2 { font-size: 10pt; margin: 2mm 0 1mm; }
+p { margin: 0 0 1.5mm; } .fields, .fields.cols-2, .fields.cols-3, .columns { grid-template-columns: 1fr; gap: 0; }
+.field { grid-template-columns: 45% 1fr; padding: 0.5mm 0; border-bottom: 0; }
+th, td { padding: 0.8mm 0.5mm; border-bottom: 1px dashed #999; } th { background: none; }
+header, footer { position: static; } .signatures { margin-top: 6mm; }
+`;
+
 /** The HTML of a document (a complete page, also used for the designer's preview). */
 export function renderHtml(
   layout: Layout,
@@ -487,7 +497,12 @@ export function renderHtml(
 ): string {
   const paper = `${layout.paper ?? 'A4'} ${layout.orientation ?? 'portrait'}`;
   const body = layout.blocks.map((b) => blockHtml(b, data, fields, format)).join('\n');
-  return `<!doctype html><html lang="${esc(options.lang ?? 'en')}" dir="${options.dir ?? 'ltr'}"><head><meta charset="utf-8"><title>${esc(data.record['displayName'] ?? data.model)}</title><style>${CSS.replace('var(--paper)', paper)}</style></head><body>${
+  // A thermal roll: 80 mm wide, small type, narrow margins, no running header or footer.
+  const css =
+    layout.paper === 'Receipt80'
+      ? `${CSS.replace('@page { size: var(--paper); margin: 18mm 16mm 20mm 16mm; }', '@page { size: 80mm auto; margin: 3mm; }')}${RECEIPT_CSS}`
+      : CSS.replace('var(--paper)', paper);
+  return `<!doctype html><html lang="${esc(options.lang ?? 'en')}" dir="${options.dir ?? 'ltr'}"><head><meta charset="utf-8"><title>${esc(data.record['displayName'] ?? data.model)}</title><style>${css}</style></head><body>${
     layout.header === undefined ? '' : `<header>${text(data, fields, layout.header)}</header>`
   }<main>${body}</main>${layout.footer === undefined ? '' : `<footer><span>${text(data, fields, layout.footer)}</span></footer>`}</body></html>`;
 }
@@ -522,12 +537,24 @@ export async function renderPdf(html: string, layout: Layout): Promise<Buffer> {
     // text can make the server fetch it).
     await page.route('**/*', (route) => route.abort());
     await page.setContent(html, { waitUntil: 'load' });
+    // A roll is cut where the receipt ends: one page, 80 mm wide, as tall as what it prints.
+    if (layout.paper === 'Receipt80') {
+      const pixels = await (
+        page as unknown as { evaluate(expression: string): Promise<number> }
+      ).evaluate('Math.ceil(document.body.getBoundingClientRect().bottom)');
+      return await page.pdf({
+        width: '80mm',
+        height: `${Math.ceil((pixels * 25.4) / 96) + 8}mm`,
+        printBackground: true,
+        margin: { top: '3mm', bottom: '3mm', left: '3mm', right: '3mm' },
+      });
+    }
     const footer =
       layout.footer === undefined
         ? undefined
         : `<div style="font-size:8pt;color:#555;width:100%;padding:0 16mm;display:flex;justify-content:flex-end"><span class="pageNumber"></span>/<span class="totalPages"></span></div>`;
     return await page.pdf({
-      format: layout.paper ?? 'A4',
+      format: (layout.paper ?? 'A4') as 'A4' | 'Letter' | 'Legal',
       landscape: layout.orientation === 'landscape',
       printBackground: true,
       preferCSSPageSize: true,

@@ -1180,6 +1180,14 @@ reads it: the item is the product whose code has the same number (program the sc
 weight is the quantity, a price becomes the quantity that comes to it. The shop says the prefixes (*Weight labels
 start with* 21, *Price labels start with* 22 by default; empty for none) and how many digits name the item (4 to
 6).
+**The payment**: what is due, what was handed over and the change, large; *Exact* (E) takes what is left in cash,
+the shop's notes (*Cash notes*, 1000,500,200,100,50,20,10 by default) are buttons — and the keys 1 to 9 — that add
+to the cash, C and M put the rest on the card or mobile method, Enter confirms. The receipt is laid out for an
+80 mm roll (`paper: 'Receipt80'` in a document layout: 80 mm wide, as tall as what it prints) and, as the shop says
+(*Print the receipt*), comes with a Print button, prints by itself through the browser, or not at all. For a
+register that prints without a dialog, run the browser in kiosk printing (Chrome's `--kiosk-printing`); the cash
+drawer opens when the receipt prints if the printer's driver is set to open it after printing — a web page cannot
+pulse it.
 
 **The customer of a sale** is named at the till by what they say: a phone number — matched on its digits,
 however it was written down — or an email address. The till finds **one** contact or none, never a list (two

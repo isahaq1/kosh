@@ -28,6 +28,10 @@ interface Shop {
   readonly quickKeys?: readonly number[];
   /** How the shop's scale prints its labels (RFC 0040 §2). */
   readonly scale?: ScaleLayout;
+  /** The notes tapped to count the cash handed over, largest first. */
+  readonly cashNotes?: readonly string[];
+  /** After a sale: a Print button (`ask`), printed by itself (`always`), or not at all (`off`). */
+  readonly receiptPrinting?: 'ask' | 'always' | 'off';
   readonly methods: readonly {
     readonly id: number;
     readonly name: string;
@@ -611,6 +615,7 @@ export function Register({ api }: PageProps): ReactElement {
     onSuccess: (r) => {
       if (r.queued) setQueued((n) => n + 1);
       setLastSale(r.order);
+      if (r.order !== null && shop?.receiptPrinting === 'always') void printReceipt(r.order, true);
       setCart([]);
       setAsked({});
       setTyped({});
@@ -673,7 +678,9 @@ export function Register({ api }: PageProps): ReactElement {
     },
     onError: (e) => setError(e instanceof Error ? e.message : String(e)),
   });
-  const printReceipt = async (sale: Sale): Promise<void> => {
+  // `silent`: printed through a hidden frame on the register's printer — the browser's print dialog, or
+  // none at all in kiosk printing — instead of a new tab (the shop's *Print the receipt: By itself*).
+  const printReceipt = async (sale: Sale, silent = false): Promise<void> => {
     try {
       // The shop's receipt (a Mushak 6.3 receipt where the shop issues them).
       const template = await api.call<{ id: number; name: string }>(
@@ -684,8 +691,28 @@ export function Register({ api }: PageProps): ReactElement {
         ids: [sale.id],
       });
       const url = URL.createObjectURL(file.blob);
-      window.open(url, '_blank', 'noopener');
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (silent) {
+        const frame = document.createElement('iframe');
+        frame.title = t('printReceipt');
+        frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+        frame.onload = () => {
+          try {
+            frame.contentWindow?.focus();
+            frame.contentWindow?.print();
+          } catch {
+            window.open(url, '_blank', 'noopener');
+          }
+        };
+        frame.src = url;
+        document.body.appendChild(frame);
+        setTimeout(() => {
+          frame.remove();
+          URL.revokeObjectURL(url);
+        }, 60_000);
+      } else {
+        window.open(url, '_blank', 'noopener');
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -738,6 +765,62 @@ export function Register({ api }: PageProps): ReactElement {
 
   const current = session.data;
   const pricesIncludeTax = shop.pricesIncludeTax;
+  // The payment (RFC 0040 §4): notes tapped add up the cash handed over; Exact takes what is left in cash.
+  const cashMethod = shop.methods.find((m) => m.kind === 'cash' && m.provider !== true);
+  const notes = shop.cashNotes ?? [];
+  const otherThan = (id: number) =>
+    Object.entries(payments)
+      .filter(([k]) => Number(k) !== id)
+      .reduce((sum, [, v]) => sum + (Number(v) || 0), 0);
+  // After a tap the cursor is back in the cash box, so Enter confirms instead of tapping again.
+  const toCashBox = (): void => {
+    if (cashMethod !== undefined)
+      setTimeout(() => document.getElementById(`pay-${cashMethod.id}`)?.focus(), 0);
+  };
+  const addCash = (amount: number): void => {
+    if (cashMethod === undefined) return;
+    setPayments((all) => ({
+      ...all,
+      [cashMethod.id]: money((Number(all[cashMethod.id]) || 0) + amount),
+    }));
+    toCashBox();
+  };
+  const exactCash = (): void => {
+    if (cashMethod === undefined) return;
+    setPayments((all) => ({
+      ...all,
+      [cashMethod.id]: money(Math.max(0, total - otherThan(cashMethod.id))),
+    }));
+    toCashBox();
+  };
+  // C or M: the rest of the sale to the first card or mobile method.
+  const restTo = (kind: string): void => {
+    const method = shop.methods.find((m) => m.kind === kind);
+    if (method === undefined) return;
+    setPayments((all) => ({
+      ...all,
+      [method.id]: money(Math.max(0, total - otherThan(method.id))),
+    }));
+    setTimeout(() => document.getElementById(`pay-${method.id}`)?.focus(), 0);
+  };
+  const onPayKey = (e: { key: string; target: EventTarget; preventDefault(): void }): void => {
+    // Amounts have no letters: E, C and M are keys even in the boxes; digits only outside them.
+    const typing = (e.target as HTMLElement).tagName === 'INPUT';
+    const index = Number(e.key) - 1;
+    if (!typing && /^[1-9]$/.test(e.key) && index < notes.length) {
+      e.preventDefault();
+      addCash(Number(notes[index]));
+    } else if (e.key === 'e' || e.key === 'E') {
+      e.preventDefault();
+      exactCash();
+    } else if (e.key === 'c' || e.key === 'C') {
+      e.preventDefault();
+      restTo('card');
+    } else if (e.key === 'm' || e.key === 'M') {
+      e.preventDefault();
+      restTo('mobile');
+    }
+  };
   const items = cart.reduce((sum, l) => sum + l.quantity, 0);
   const savings =
     extras === undefined ? 0 : extras.lines.reduce((sum, l) => sum + (Number(l.amount) || 0), 0);
@@ -1303,9 +1386,11 @@ export function Register({ api }: PageProps): ReactElement {
                 {t('changeLine', { change: format.decimal(lastSale.change) })}
               </span>
             ) : null}
-            <Button size="sm" variant="secondary" onClick={() => void printReceipt(lastSale)}>
-              {t('printReceipt')}
-            </Button>
+            {shop.receiptPrinting === 'off' ? null : (
+              <Button size="sm" variant="secondary" onClick={() => void printReceipt(lastSale)}>
+                {t('printReceipt')}
+              </Button>
+            )}
             <div className="grid grid-cols-[1fr_auto] gap-1">
               <Input
                 aria-label={t('sendTo')}
@@ -1358,11 +1443,31 @@ export function Register({ api }: PageProps): ReactElement {
       >
         <form
           className="grid gap-3"
+          onKeyDown={onPayKey}
           onSubmit={(e) => {
             e.preventDefault();
             if (paid + 0.004 >= total && !waiting && !sell.isPending) sell.mutate();
           }}
         >
+          {/* What is due, what was handed over and the change, large: read from a step away. */}
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-lg bg-muted p-2">
+              <div className="text-xs text-muted-foreground">{t('due')}</div>
+              <div className="text-2xl font-bold tabular-nums">{format.decimal(money(total))}</div>
+            </div>
+            <div className="rounded-lg bg-muted p-2">
+              <div className="text-xs text-muted-foreground">{t('paid')}</div>
+              <div className="text-2xl font-bold tabular-nums">{format.decimal(money(paid))}</div>
+            </div>
+            <div
+              className={`rounded-lg p-2 ${change > 0 ? 'bg-success/15 text-success' : 'bg-muted'}`}
+            >
+              <div className="text-xs opacity-80">{t('change')}</div>
+              <div role="status" className="text-2xl font-bold tabular-nums">
+                {format.decimal(money(change))}
+              </div>
+            </div>
+          </div>
           {shop.methods.map((m) => {
             const proof = askedOf[m.id];
             return (
@@ -1382,6 +1487,29 @@ export function Register({ api }: PageProps): ReactElement {
                     onChange={(e) => setPayments({ ...payments, [m.id]: e.target.value })}
                   />
                 </div>
+                {m.id !== cashMethod?.id ? null : (
+                  // biome-ignore lint/a11y/useSemanticElements: a named group of buttons, not a form's fieldset
+                  <div role="group" aria-label={t('notes')} className="flex flex-wrap gap-1.5">
+                    <Button type="button" variant="primary" size="sm" onClick={exactCash}>
+                      {t('exact')}
+                      {key('E')}
+                    </Button>
+                    {notes.map((n, i) => (
+                      <Button
+                        key={n}
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="min-w-16 tabular-nums"
+                        aria-label={t('addNote', { note: format.decimal(n) })}
+                        onClick={() => addCash(Number(n))}
+                      >
+                        {format.decimal(n)}
+                        {i < 9 ? key(String(i + 1)) : null}
+                      </Button>
+                    ))}
+                  </div>
+                )}
                 {m.provider !== true ? null : proof === undefined || proof.state === 'failed' ? (
                   <div className="grid gap-1">
                     {proof?.state === 'failed' ? (
@@ -1455,14 +1583,7 @@ export function Register({ api }: PageProps): ReactElement {
               </div>
             );
           })}
-          <div className="flex justify-between text-sm">
-            <span>{t('paid')}</span>
-            <span className="tabular-nums">{format.decimal(money(paid))}</span>
-          </div>
-          <div className="flex justify-between text-sm font-semibold">
-            <span>{t('change')}</span>
-            <span className="tabular-nums">{format.decimal(money(change))}</span>
-          </div>
+          <p className="text-xs text-muted-foreground">{t('payKeys')}</p>
           {error === null ? null : <Alert>{error}</Alert>}
           <Button
             type="submit"

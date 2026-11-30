@@ -57,6 +57,22 @@ export const PosShop = defineModel('pos.shop', {
     /** The receipt's footer line (thanks, the return policy). */
     receiptFooter: f.char({ size: 200, label: 'Receipt footer' }),
     // RFC 0040: the loose goods and bags a cashier rings up without a barcode, one tap or one key away.
+    // RFC 0040 §4: the payment screen — the notes the cashier taps, and whether the receipt prints by itself.
+    cashNotes: f.char({
+      size: 80,
+      default: '1000,500,200,100,50,20,10',
+      label: 'Cash notes',
+      help: 'The notes and coins tapped to count the cash a customer hands over, largest first, separated by commas.',
+    }),
+    receiptPrinting: f.selection(
+      { ask: 'With a button', always: 'By itself', off: 'Never' },
+      {
+        required: true,
+        default: 'ask',
+        label: 'Print the receipt',
+        help: 'After each sale: a Print button, printed by itself on the register’s printer, or not at all.',
+      },
+    ),
     // RFC 0040 §2: the labels of the shop's scale — an EAN-13 of a prefix, the item's code, the weight or price.
     weightPrefix: f.char({
       size: 2,
@@ -196,6 +212,20 @@ export const PosShop = defineModel('pos.shop', {
       ),
       message:
         'Scale labels start with two digits from 20 to 29, different for weights and prices, and name the item in 4 to 6 digits.',
+    },
+    cashNotes: {
+      ...check('pos.shop', ['cashNotes'], (shops) =>
+        [...shops]
+          .filter(
+            (s) =>
+              (s.cashNotes ?? '').trim() !== '' &&
+              !(s.cashNotes ?? '')
+                .split(',')
+                .every((n) => /^\d+(\.\d{1,2})?$/.test(n.trim()) && Number(n) > 0),
+          )
+          .map((s) => s.id),
+      ),
+      message: 'Cash notes are amounts above zero separated by commas: 1000,500,100.',
     },
   },
 });

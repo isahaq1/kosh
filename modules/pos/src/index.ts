@@ -149,7 +149,8 @@ export function posModule(options: CounterOptions = {}): ReturnType<typeof defin
         name: 'Receipt',
         model: 'pos.order',
         layout: {
-          paper: 'A4',
+          // The register's printer: an 80 mm thermal roll (RFC 0040 §4).
+          paper: 'Receipt80',
           header: '{{company.name}}',
           blocks: [
             { kind: 'heading', id: 'title', text: '{{name}}', level: 1 },
@@ -425,6 +426,11 @@ export function posModule(options: CounterOptions = {}): ReturnType<typeof defin
             'differenceAccount',
             'receiptFooter',
           ]),
+          k.group('payment', ['cashNotes', 'receiptPrinting'], {
+            label: 'Payment',
+            description:
+              'The notes tapped to count the cash, and the receipt: a button, printed by itself, or never.',
+          }),
           k.group('scale', ['weightPrefix', 'pricePrefix', 'scaleItemDigits'], {
             label: 'Scale labels',
             description:

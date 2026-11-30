@@ -178,3 +178,22 @@ suites, and a commit.
   another prefix, nothing weighed); the shop's scale settings sent and checked; E2E: a weight label scanned at the
   register, a label of an unknown item refused.
 - **Next**: the payment screen — notes, exact cash, the change, printing and the drawer (step 3).
+
+## Implementation notes — step 3, the payment screen (2026-11-30)
+
+- **As built**: the dialog shows what is due, what was handed over and the change in large type, the change green
+  and announced; *Exact* and the shop's notes as buttons under the cash method, the cursor back in the cash box
+  after a tap so Enter confirms. Keys: E exact, 1–9 the notes (outside a box), C / M the rest to the card / mobile
+  method. F12 was planned for Exact and dropped: browsers keep it for their developer tools. The shop's
+  `cashNotes` (amounts above zero separated by commas, refused otherwise) and `receiptPrinting` (`ask` /
+  `always` / `off`) are sent with the shop.
+- **Receipts on a roll**: `paper: 'Receipt80'` in `@kosh/views` layouts — small type, one column, no running
+  header and footer; the PDF is one page 80 mm wide as tall as the body (measured in the page). The Counter's
+  receipt and `l10n_bd_pos`'s Mushak 6.3 receipt use it. `always` prints through a hidden frame (the print dialog,
+  or none in kiosk printing).
+- **The drawer**: a browser cannot send the ESC/POS pulse; the printer driver's "open the drawer after printing"
+  does it — documented in docs/modules.md rather than built.
+- **Tests**: the shop's notes and printing sent, bad notes refused; the receipt's page and its PDF 80 mm wide
+  (`packages/reporting/test/receipt.test.ts`); E2E: Exact, a 1,000 note, the change, Enter confirms.
+- **Next**: held sales, price check and the customer display (step 4); F8 is the app's notifications key, so Hold
+  takes another.

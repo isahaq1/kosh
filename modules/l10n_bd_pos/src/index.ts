@@ -24,9 +24,9 @@ export const l10nBdPos: ReturnType<typeof defineModule> = defineModule({
       name: 'Tax invoice (Mushak 6.3) — receipt',
       model: 'pos.order',
       layout: {
-        paper: 'A4',
+        paper: 'Receipt80',
         header: '{{company.name}} · BIN {{company.bin}}',
-        footer: 'Mushak 6.3 · Page {{page}} of {{pages}}',
+        footer: 'Mushak 6.3',
         blocks: [
           { kind: 'heading', id: 'title', text: 'Tax invoice', level: 1 },
           { kind: 'text', id: 'form', text: 'Mushak 6.3' },

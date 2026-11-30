@@ -220,6 +220,11 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
             receiptFooter: s.receiptFooter,
             pricelist: (s.pricelist?.id as number | undefined) ?? null,
             quickKeys: [...s.quickKeys].map((p) => p.id as number),
+            cashNotes: (s.cashNotes ?? '')
+              .split(',')
+              .map((n) => n.trim())
+              .filter((n) => n !== ''),
+            receiptPrinting: s.receiptPrinting,
             scale: {
               weightPrefix: s.weightPrefix ?? '',
               pricePrefix: s.pricePrefix ?? '',

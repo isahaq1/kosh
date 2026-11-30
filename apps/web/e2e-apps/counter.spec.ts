@@ -15,6 +15,10 @@ async function signIn(page: Page, login: string): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Apps' })).toBeVisible();
 }
 
+/** The last sale under the totals — never the payment dialog's own figures while it closes. */
+const sold = (page: Page) =>
+  page.getByRole('complementary', { name: 'Total and payment' }).getByRole('status');
+
 test('a shop, a session, a sale paid in cash, the session closed', async ({ page }) => {
   await signIn(page, 'dina'); // Counter manager
   await page.goto('/counter/a/counter.action_shops/new');
@@ -56,13 +60,13 @@ test('a shop, a session, a sale paid in cash, the session closed', async ({ page
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Cash').focus();
   await dialog.getByRole('button', { name: 'Confirm the sale' }).click();
-  await expect(page.getByRole('status')).toContainText(/R\//);
-  const soldAs = (await page.getByRole('status').textContent()) ?? '';
+  await expect(sold(page)).toContainText(/R\//);
+  const soldAs = (await sold(page).textContent()) ?? '';
   // The sale taken back, with its reason: a negative sale in the same session.
   await page.getByLabel('Why it comes back').fill('Wrong item');
   await page.getByRole('button', { name: 'Refund', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText(/-|−/);
-  await expect(page.getByRole('status')).not.toHaveText(soldAs);
+  await expect(sold(page)).toContainText(/-|−/);
+  await expect(sold(page)).not.toHaveText(soldAs);
 
   await page.getByRole('button', { name: 'Close the session' }).click();
   const closing = page.getByRole('dialog');
@@ -113,12 +117,50 @@ test('a sale rung up with the keyboard only: 2* before an item, + and −, F9, E
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Cash').focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status')).toContainText(/R\//);
+  await expect(sold(page)).toContainText(/R\//);
   await expect(scan).toBeFocused();
 
   await page.getByRole('button', { name: 'Close the session' }).click();
   const closing = page.getByRole('dialog');
   await closing.getByLabel('Cash counted').fill('300');
+  await closing.getByLabel('If it differs, why').fill('E2E');
+  await closing.getByRole('button', { name: 'Close the session' }).click();
+  await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
+});
+
+test('the payment: Exact, then a note tapped, the change shown large, Enter confirms (RFC 0040 §4)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  await page.goto('/counter/a/counter.action_register');
+  const shopButton = page.getByRole('button', { name: 'E2E Shop' });
+  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  await page.getByLabel('Cash in the drawer').fill('100');
+  await page.getByRole('button', { name: 'Open the session' }).click();
+  const scan = page.getByRole('combobox', { name: 'Search or scan' });
+  await expect(scan).toBeFocused();
+  await page.keyboard.type('steel beam');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: /Quantity of Steel beam/ })).toHaveValue('1');
+  await page.keyboard.press('F9');
+  const dialog = page.getByRole('dialog');
+  const change = dialog.getByRole('status');
+  // Exact: what is due, in cash, nothing to give back.
+  await dialog.getByRole('button', { name: /^Exact/ }).click();
+  await expect(change).toHaveText(/^0(\.00)?$/);
+  // A 1,000 note on top: 1,000 to give back, and the cursor in the cash box.
+  await dialog
+    .getByRole('group', { name: 'Notes handed over' })
+    .getByRole('button', { name: 'Add 1,000' })
+    .click();
+  await expect(change).toHaveText(/^1,000(\.00)?$/);
+  await expect(dialog.getByLabel('Cash', { exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(sold(page)).toContainText(/Change to give: 1,000/);
+
+  await page.getByRole('button', { name: 'Close the session' }).click();
+  const closing = page.getByRole('dialog');
+  await closing.getByLabel('Cash counted').fill('100');
   await closing.getByLabel('If it differs, why').fill('E2E');
   await closing.getByRole('button', { name: 'Close the session' }).click();
   await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
@@ -210,7 +252,7 @@ test('the customer of a sale is named at the till by what they say, and is on th
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Cash').focus();
   await dialog.getByRole('button', { name: 'Confirm the sale' }).click();
-  await expect(page.getByRole('status')).toContainText(/R\//);
+  await expect(sold(page)).toContainText(/R\//);
   // The next sale starts without a customer.
   await expect(named).toHaveCount(0);
   await expect(box).toBeVisible();
@@ -272,7 +314,7 @@ test('a gift card typed at the till comes off the sale, by the server’s arithm
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Cash').focus();
   await dialog.getByRole('button', { name: 'Confirm the sale' }).click();
-  await expect(page.getByRole('status')).toContainText(/R\//);
+  await expect(sold(page)).toContainText(/R\//);
   // The card paid its one taka, once.
   expect(Number((await read()).balance)).toBe(0);
 
@@ -352,7 +394,7 @@ test('a method paid through a provider: the till shows a code, the customer pays
     timeout: 20_000,
   });
   await dialog.getByRole('button', { name: 'Confirm the sale' }).click();
-  await expect(page.getByRole('status')).toContainText(/R\//);
+  await expect(sold(page)).toContainText(/R\//);
 
   // The method goes away again, so the shop is as the other tests expect it.
   const archive = async (id: number) => {
@@ -406,7 +448,7 @@ test('a method paid through a provider: the till shows a code, the customer pays
     timeout: 20_000,
   });
   await second.getByRole('button', { name: 'Confirm the sale' }).click();
-  await expect(page.getByRole('status')).toContainText(/R\//);
+  await expect(sold(page)).toContainText(/R\//);
   await archive(byPhone.id);
   await page.getByRole('button', { name: 'Close the session' }).click();
   const closing = page.getByRole('dialog');
