@@ -143,6 +143,14 @@ export async function stockAccountsOf(
   priceDiff: Id<'account.account'>;
   production: Id<'account.account'>;
 } | null> {
+  // Setting a company's stock accounts up is the system's: the first person to post a stocked document — an
+  // accountant who may not change the company — must not be refused for it.
+  if (env.su !== true)
+    return env.asSuperuser({ reason: 'the stock accounts of a company' }, async (su) => {
+      const accounts = await stockAccountsOf(su as Env, company);
+      await su.flush();
+      return accounts;
+    });
   const [c] = await env.model('res.company').browse([company]).load({});
   if (c === undefined) return null;
   const chart = await env.model('account.account').search({ where: { company }, limit: 1 });
