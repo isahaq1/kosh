@@ -1,0 +1,142 @@
+# RFC 0040 — A Counter for supermarkets: scan-first, keyboard-fast, touch-easy
+
+Status: **proposed 2026-11-29** (the owner asked for the point-of-sale screen to be "the most advanced, the most
+modern and the easiest to use — a super shop can use it")
+
+## 1. Why
+
+The Counter (RFC 0021) sells well at a small shop: tiles with pictures, split payments, refunds, offline sales,
+receipts, loyalty, QR and card payments. A **super shop** works differently:
+
+- **Most items are scanned, not tapped.** A trolley of 40 items goes through in a minute; the screen is the cart,
+  not a grid of pictures. Loose goods (rice, vegetables, fish) are weighed and come as **weight barcodes** from the
+  scale, or are picked from a few quick keys.
+- **The cashier never takes their hands off the scanner and the keyboard.** Every action has a key; nothing needs
+  the mouse.
+- **The queue does not wait.** A customer who forgot something has their sale **held** while the next one is rung
+  up; a price check does not touch the sale; cash change is worked out with one key per note.
+- **The customer watches.** A second screen facing them shows each item, the savings and the total.
+- **The manager is called rarely, and safely.** A price override, a line discount or a void needs a manager's PIN,
+  recorded; the shift ends with an X report (mid-day) and a Z report (the close) that add up.
+
+Odoo's Point of Sale does much of this, but weight barcodes need configuration nomenclatures, holding a sale is
+a separate "orders" screen, and the customer display needs an IoT box. Here they come with the Counter.
+
+## 2. The screen
+
+```
+┌──────────────────────────────────────────────────────────────┬───────────────────────────────┐
+│ ▸ Scan or search…  [ 3 × ]                    Shop · Session │  Customer: Rina (01711…) Gold │
+├──────────────────────────────────────────────────────────────┤───────────────────────────────┤
+│ #  Item                         Qty      Price      Amount   │  Items            23          │
+│ 21 Miniket rice 5 kg            2        420.00     840.00   │  Subtotal      4,215.00       │
+│ 22 Tomato (0.742 kg)            0.742    120.00      89.04   │  Savings         -185.00      │
+│ 23 Pran mango juice 1 l    ▶    3        110.00     330.00   │  VAT incl.        549.78      │
+│                                                              │ ┌───────────────────────────┐ │
+│                                                              │ │  TOTAL    4,030.00 ৳      │ │
+│                                                              │ └───────────────────────────┘ │
+│                                                              │  [F9  Pay]                    │
+├──────────────────────────────────────────────────────────────┤  [F8  Hold]   [F7 Recall (2)] │
+│ Quick keys: [Potato] [Onion] [Egg ×12] [Bag] … (F3 Browse)   │  [F2 Customer] [F6 Price chk] │
+└──────────────────────────────────────────────────────────────┴───────────────────────────────┘
+```
+
+- **The cart is the screen**: large rows, the last item highlighted and scrolled to, quantities and amounts in
+  tabular figures, the running count of items. Phones and narrow tablets stack the panes (cart, then totals, then
+  the pay button as a fixed bar).
+- **The scan box always has the focus**, and gets it back after every action. What it takes:
+  - a product barcode → added; scanning the same item again adds one to its line (not a new line);
+  - a **weight or price barcode** (EAN-13 starting with the shop's prefix, 20–29 by default: item code, then the
+    weight in grams or the price) → the item with that weight or price;
+  - `3*` then a scan → three of it; `*0.5` → the selected line's quantity to 0.5;
+  - a receipt's number → that sale, to print again or to return (as today);
+  - a customer's card number or phone → the customer (as today);
+  - text → search, with the results under the box; Enter adds the first.
+- **Quick keys** — the shop's favourite loose items and bags, configured per shop with a colour — under the cart;
+  **Browse** (F3) opens the category grid with pictures, as today, for what has no barcode.
+- **Totals** on the right in a large, high-contrast block; the savings (promotions, loyalty) shown separately so
+  the customer sees them.
+
+## 3. Keys (shown on the buttons, listed with `?`)
+
+| Key | Does |
+| --- | --- |
+| Enter | Add what is in the scan box |
+| ↑ / ↓ | Select a line |
+| + / − | One more / one less of the selected line |
+| Delete | Remove the selected line (a manager's PIN once the sale has a held or quoted state) |
+| F2 | Customer: phone, card or email |
+| F3 | Browse categories |
+| F4 | Quantity of the selected line |
+| F5 | Price or discount of the selected line — a manager's PIN, recorded with the reason |
+| F6 | Price check: scan an item to see its price and stock, nothing added |
+| F7 | Recall a held sale (the count shown) |
+| F8 | Hold this sale and start the next |
+| F9 | Pay |
+| F10 | Cash in / out of the drawer (float, a supplier paid from the till), with the reason |
+| Esc | Back, close, cancel what is open |
+| In the payment screen | **F12** exact cash · **1–5** the notes (৳1000, ৳500, ৳100, ৳50, ৳20) · **C** card · **M** mobile wallet (bKash / Nagad QR) · **Enter** finish |
+
+Every key has a button as well: the screen works with a mouse, a touch screen, or only a keyboard and a scanner.
+
+## 4. Payment, change and the receipt
+
+- One screen: the amount due very large; methods as large buttons; **notes** add up the cash tendered; the
+  **change** in large green figures; several methods on one sale as today.
+- **Finish** prints the receipt by itself (80 mm thermal layout, the shop's choice: off, ask, always), opens the
+  cash drawer (an ESC/POS pulse in the print job), shows the change on the customer display, and is ready for the
+  next scan in under a second.
+- The receipt keeps what exists (the Mushak 6.3 receipt where the shop issues them, email and text).
+
+## 5. The customer display
+
+A second browser window — `/counter/display/<session>` on any screen facing the customer (a cheap monitor, a
+tablet) — follows the register through the realtime gateway already there: each item as it is scanned, the
+savings, the total, during payment the amount due and the change, and the QR to pay by bKash / Nagad / card.
+Idle, it shows the shop's message or offers. No IoT box.
+
+## 6. Held sales, returns, and the manager
+
+- **Hold** keeps the cart on the device (and on the server when online, so another register of the same session
+  may recall it); held sales older than the session are kept for the next.
+- **Returns**: a receipt scanned → its lines; take back some or all (today: the whole sale), each with a reason,
+  paid back in the method it was paid with or in cash.
+- **Manager PIN**: a manager of the shop sets a 4–6 digit PIN (hashed, server-checked, three tries then a pause).
+  Price overrides, discounts beyond the cashier's limit, voids after a hold, cash out of the drawer and refunds
+  ask for it; each is recorded on the sale and in the session with who allowed it.
+
+## 7. The shift: X and Z reports
+
+- **X report** at any time: sales, returns, by method, the cash expected, the cash moves — nothing closed.
+- **Z report** at the close (today's close, extended): the count of notes, the difference, the same figures, the
+  sale numbers from first to last; printed on the thermal printer and kept as a PDF on the session.
+
+## 8. Speed and scale (a super shop has 20 000 items and four registers)
+
+- The catalogue is cached on the device (IndexedDB) with its barcodes and prices, refreshed by changes, so a scan
+  is matched in milliseconds and the register works offline (sales queue as today).
+- The cart list is virtualized; nothing is re-rendered per keystroke but the scan box.
+- Budgets measured in E2E: a scan to its line on screen < 50 ms; Pay to ready for the next sale < 1 s;
+  a 20 000-item catalogue loads in < 2 s.
+
+## 9. Not in this RFC
+
+- Scales and printers through a local driver (an IoT bridge) — weight barcodes from the shop's scale cover most
+  supermarkets; a direct scale connection is a later step.
+- Self-checkout kiosks.
+- The restaurant (floors, tables, kitchen screen) — RFC 0038 #9.
+
+## 10. Steps
+
+1. **The register screen**: the two-pane layout, the scan box with quantities and same-item merging, keys F2–F9,
+   quick keys per shop, browse as a dialog; light and dark, English and Bangla, phone widths. E2E for a scan-only
+   sale and a keyboard-only sale.
+2. **Weight and price barcodes**: the shop's prefix and layout, tested with real EAN-13 checksums.
+3. **Payment screen**: notes, exact cash, change, auto-print and the drawer pulse, 80 mm receipt layout.
+4. **Held sales and price check**; the customer display window through realtime.
+5. **Manager PIN**, price overrides and line discounts with their reasons; cash in / out of the drawer.
+6. **Partial returns**; X and Z reports.
+7. **Speed**: the cached catalogue, virtualization, the budgets in E2E with a 20 000-item shop.
+
+Each step ends with typecheck, lint, the tests (permission tests for the PIN and the drawer moves) and the browser
+suites, and a commit.
