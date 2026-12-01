@@ -42,6 +42,26 @@ import { recentRecords } from './recent.js';
 
 /** Opens the palette from anywhere in the shell (the home page's search box). */
 export const PaletteContext: Context<() => void> = createContext<() => void>(() => {});
+/**
+ * Opens a menu from its trigger, as the keyboard does (a Radix menu opens on Enter, not on a scripted click), and
+ * chooses the item named `name` once it is there — after the palette has closed and given the focus back.
+ */
+function chooseInMenu(trigger: HTMLElement, name: string): void {
+  setTimeout(() => {
+    trigger.focus();
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    let tries = 0;
+    const pick = (): void => {
+      const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+        (m) => m.textContent?.trim() === name,
+      );
+      if (item !== undefined) item.click();
+      else if (tries++ < 40) setTimeout(pick, 25);
+    };
+    pick();
+  }, 60);
+}
+
 export function usePalette(): () => void {
   return useContext(PaletteContext);
 }
@@ -176,6 +196,36 @@ export function CommandPalette({
               run: () => el.click(),
             },
           });
+      }
+      // What lives in the record's menus — Print's templates, Duplicate, Delete — named on their trigger
+      // (`data-kosh-record-menu-items`): the menu is opened from the keyboard and the item chosen, as by hand.
+      for (const el of form?.querySelectorAll<HTMLButtonElement>('[data-kosh-record-menu-items]') ??
+        []) {
+        let names: string[] = [];
+        try {
+          names = JSON.parse(el.getAttribute('data-kosh-record-menu-items') ?? '[]') as string[];
+        } catch {
+          names = [];
+        }
+        const menu = el.getAttribute('data-kosh-record-menu') ?? '';
+        for (const name of names) {
+          const label = menu === '' ? name : `${menu}: ${name}`;
+          if (name === '' || el.disabled || seen.has(label)) continue;
+          seen.add(label);
+          const rank = score(label, q);
+          if (rank > 0)
+            out.push({
+              rank: rank + 1,
+              item: {
+                id: `record-menu:${label}`,
+                group: 'record',
+                label,
+                ...(title === undefined ? {} : { hint: title }),
+                icon: <Zap className="size-4" aria-hidden />,
+                run: () => chooseInMenu(el, name),
+              },
+            });
+        }
       }
       for (const el of form?.querySelectorAll<HTMLButtonElement>('[data-kosh-record-link]') ?? []) {
         const name = el.getAttribute('data-kosh-record-link') ?? '';

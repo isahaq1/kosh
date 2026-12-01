@@ -90,7 +90,13 @@ export function SendButton({
   const error = compose.error ?? send.error;
   return (
     <div className="flex items-center gap-2">
-      <Button size="sm" busy={compose.isPending} onClick={() => compose.mutate()}>
+      <Button
+        size="sm"
+        busy={compose.isPending}
+        onClick={() => compose.mutate()}
+        // Listed by the palette with the record's other actions (RFC 0033 §3.6).
+        data-kosh-record-action={t('send.button')}
+      >
         <Mail aria-hidden />
         {t('send.button')}
       </Button>

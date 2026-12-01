@@ -46,3 +46,28 @@ test('on a phone the next step is in a bar at the bottom of the record', async (
   const box = await bar.boundingBox();
   expect(box === null ? 0 : box.y + box.height).toBeGreaterThan(780);
 });
+
+test('what sits in the record’s menus is in the palette too: Duplicate runs from it (RFC 0033 §3.6)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  await page.goto(CONTACTS);
+  await page.getByRole('row', { name: /Sumaiya Khan/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Sumaiya Khan');
+  const from = page.url();
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog');
+  await palette.getByRole('combobox').fill('Duplicate');
+  await expect(palette.getByRole('option', { name: /^Duplicate/ })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Duplicated: this is the copy').first()).toBeVisible();
+  await expect(page).not.toHaveURL(from);
+  // The copy goes again, so the contact list stays as other tests expect it.
+  await page.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^(Delete|Yes)$/ })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`${CONTACTS}$`));
+});

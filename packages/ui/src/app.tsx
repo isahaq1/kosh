@@ -66,6 +66,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
 } from 'react';
@@ -412,6 +413,8 @@ function UserMenu({
   const { theme, setTheme, density, setDensity, developer, canDevelop, setDeveloper } = useKosh();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [peekOn, setPeekOn] = useState(() => readFlag('kosh.peek'));
+  const [autosaveOn, setAutosaveOn] = useState(() => readFlag('kosh.autosave'));
   return (
     <Menu>
       <MenuTrigger asChild>
@@ -454,6 +457,19 @@ function UserMenu({
             {t('explain.developerMode')}
           </MenuCheckboxItem>
         ) : null}
+        {/* This browser's way of working (RFC 0033): records beside the list, and changes saved as they are made. */}
+        <MenuCheckboxItem
+          checked={peekOn}
+          onCheckedChange={(on) => setPeekOn(writeFlag('kosh.peek', on === true))}
+        >
+          {t('shell.peekPreference')}
+        </MenuCheckboxItem>
+        <MenuCheckboxItem
+          checked={autosaveOn}
+          onCheckedChange={(on) => setAutosaveOn(writeFlag('kosh.autosave', on === true))}
+        >
+          {t('shell.autosavePreference')}
+        </MenuCheckboxItem>
         {corner === undefined ? null : (
           <>
             {corner.companies.length < 2 && !user.administrator ? null : (
@@ -902,6 +918,12 @@ function WindowActionPage(): ReactElement {
     enabled: action.data !== undefined,
   });
   // A failed refresh keeps what the device has (offline): only a screen with nothing to show says so.
+  // Peeking is read again when the person turns it on or off (their account menu).
+  const [, preferencesChanged] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    window.addEventListener(PREFERENCES_EVENT, preferencesChanged);
+    return () => window.removeEventListener(PREFERENCES_EVENT, preferencesChanged);
+  }, []);
   if (action.error !== null && action.data === undefined)
     return <Alert>{action.error.message}</Alert>;
   if (served.isError && served.data === undefined) return <Alert>{served.error.message}</Alert>;
@@ -1072,6 +1094,28 @@ function WindowActionPage(): ReactElement {
     </section>
   );
 }
+
+/** A way of working this browser keeps (`'off'` stored when turned off; on by default). */
+function readFlag(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) !== 'off';
+  } catch {
+    return true;
+  }
+}
+function writeFlag(key: string, on: boolean): boolean {
+  try {
+    if (on) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, 'off');
+  } catch {
+    // No storage (private mode): the default stays.
+  }
+  // The open screens read it again (a list that peeks, a form that autosaves).
+  window.dispatchEvent(new Event(PREFERENCES_EVENT));
+  return on;
+}
+/** Announced when this browser's way of working changes. */
+const PREFERENCES_EVENT = 'kosh-preferences';
 
 /** Peeking is for wide screens, unless this browser turned it off (`localStorage['kosh.peek'] = 'off'`). */
 function peekEnabled(): boolean {

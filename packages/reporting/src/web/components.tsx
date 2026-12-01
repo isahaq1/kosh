@@ -37,7 +37,12 @@ export function Documents({ record, model, api }: NodeComponentProps): ReactElem
     <div className="flex items-center gap-2">
       <Menu>
         <MenuTrigger asChild>
-          <Button size="sm">
+          <Button
+            size="sm"
+            // The palette offers each template as "Print: …" (RFC 0033 §3.6).
+            data-kosh-record-menu={t('print')}
+            data-kosh-record-menu-items={JSON.stringify(list.map((tpl) => tpl.name))}
+          >
             <Printer aria-hidden />
             {t('print')}
           </Button>

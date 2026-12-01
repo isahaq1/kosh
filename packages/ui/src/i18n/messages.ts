@@ -106,6 +106,8 @@ export const en = {
     setupContinue: 'Continue',
   },
   shell: {
+    peekPreference: 'Open records beside the list',
+    autosavePreference: 'Save changes as I go',
     apps: 'Apps',
     menu: 'Main menu',
     theme: 'Theme',
@@ -572,6 +574,8 @@ export const bn: DeepPartial<Messages> = {
     setupContinue: 'এগিয়ে যান',
   },
   shell: {
+    peekPreference: 'তালিকার পাশে রেকর্ড খুলুন',
+    autosavePreference: 'পরিবর্তন সঙ্গে সঙ্গে সংরক্ষণ',
     apps: 'অ্যাপস',
     menu: 'প্রধান মেনু',
     theme: 'থিম',

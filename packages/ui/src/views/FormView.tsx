@@ -1367,7 +1367,17 @@ export function FormView({
             {!isNew && (served.operations.unlink || served.operations.create) ? (
               <Menu>
                 <MenuTrigger asChild>
-                  <Button type="button" variant="ghost" size="icon" aria-label={t('views.actions')}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('views.actions')}
+                    // The palette lists what this menu holds (RFC 0033 §3.6).
+                    data-kosh-record-menu-items={JSON.stringify([
+                      ...(served.operations.create ? [t('views.duplicate')] : []),
+                      ...(served.operations.unlink ? [t('views.delete')] : []),
+                    ])}
+                  >
                     <MoreHorizontal aria-hidden />
                   </Button>
                 </MenuTrigger>

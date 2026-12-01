@@ -163,3 +163,17 @@ performance budget unchanged (a 10k-row list still under 300 ms API time; no lay
   Archive in the palette (they live in menus that are not on screen until opened), swipe actions and pull to
   refresh on lists. **RFC 0033's six steps are done**; what each left out is listed in its note above.
 
+## Implementation notes — Print, Send, Duplicate and Delete in the palette (2026-12-01)
+
+- The record's menus name what they hold on their trigger (`data-kosh-record-menu-items`, with the menu's own name in
+  `data-kosh-record-menu` for Print): the form's *Actions* menu (Duplicate, Delete) and the Print menu (each
+  document template, listed as "Print: …"). The palette lists them under **This record**; choosing one opens the
+  menu from the keyboard (a Radix menu opens on Enter, not on a scripted click) and chooses the item — the same path
+  as by hand, confirmations included. *Send* is a plain button and is listed as a record action.
+- E2E: a contact duplicated from Ctrl+K. Archive is not in these menus (it is a form button where a model has it,
+  listed already).
+- **Preferences for peek and autosave**: the account menu's *Open records beside the list* and *Save changes as I
+  go*, per browser (the `kosh.peek` and `kosh.autosave` flags the list and the form already read); a change is
+  announced (`kosh-preferences`) so an open list stops or starts peeking at once. E2E: peeking turned off opens the
+  full page.
+- Still left from this RFC: presence on rows, swipe actions.

@@ -37,3 +37,30 @@ test('a row peeks beside the list; next, close and the full page', async ({ page
   await expect(page).toHaveURL(/contacts\.action_partners\/\d+$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Bengal Steel');
 });
+
+test('peeking and autosave are this person’s to turn off, from their account menu (RFC 0033)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  await page.goto(CONTACTS);
+  await page.evaluate(() => {
+    localStorage.removeItem('kosh.peek');
+    localStorage.removeItem('kosh.autosave');
+  });
+  await page.reload();
+  const account = page.getByRole('button', { name: 'Dina Rahman' }).first();
+  await account.click();
+  const peek = page.getByRole('menuitemcheckbox', { name: 'Open records beside the list' });
+  await expect(peek).toBeChecked();
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Save changes as I go' })).toBeChecked();
+  await peek.click();
+  // Off: a row opens the full page.
+  await page.keyboard.press('Escape');
+  await page.getByRole('row', { name: /Rafiq Ahmed/ }).click();
+  await expect(page).toHaveURL(/contacts\.action_partners\/\d+$/);
+  expect(await page.evaluate(() => localStorage.getItem('kosh.peek'))).toBe('off');
+  // On again, as other tests expect.
+  await account.click();
+  await page.getByRole('menuitemcheckbox', { name: 'Open records beside the list' }).click();
+  expect(await page.evaluate(() => localStorage.getItem('kosh.peek'))).toBeNull();
+});
