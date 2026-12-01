@@ -52,7 +52,8 @@
     "@kosh/hr": "workspace:*",
     "@kosh/attendance": "workspace:*",
     "@kosh/reporting": "workspace:*",
-    "@kosh/ui": "workspace:*"
+    "@kosh/ui": "workspace:*",
+    "@kosh/worktime": "workspace:*"
   },
   "devDependencies": {
     "@kosh/settings": "workspace:*",

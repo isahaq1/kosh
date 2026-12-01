@@ -167,6 +167,20 @@ export const PayrollGroup = defineModel('payroll.group', {
       label: 'Paid days after the period',
       help: 'How many days after its period ends the group is paid: 0 on the last day, 7 a week later.',
     }),
+    payDayOff: f.selection(
+      { before: 'The working day before', after: 'The working day after', keep: 'Keep the day' },
+      {
+        required: true,
+        default: 'before',
+        label: 'A pay day on a day off',
+        help: 'A pay day on a weekend or a holiday of the company’s working calendar moves to the working day before (or after), or stays.',
+      },
+    ),
+    autoDraft: f.boolean({
+      default: false,
+      label: 'Draft its run by itself',
+      help: 'The group’s run of a period is drafted on the period’s first day, ready to be computed.',
+    }),
   },
   constraints: {
     payDelay: {

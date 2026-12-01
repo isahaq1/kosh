@@ -481,7 +481,19 @@ each group a run of its own, computed side by side, approved and paid on its own
   people, the drafted runs with their periods and pay days, nothing drafted twice, a bad day and a non-officer
   refused, a delay beyond a month refused; E2E: the period's runs drafted from the page.
 - **Not built**: drafting by itself on a schedule (a group's runs drafted the day its period starts), and the pay
-  day moved off a holiday by the working calendar.
+  day moved off a holiday by the working calendar. Both done the next day (below).
+
+## Implementation notes — runs drafted by themselves, pay days off holidays (2026-12-01)
+
+- **Pay days**: a group's `payDayOff` — the working day before (the default), after, or keep — against the
+  company's working calendar (`scheduleOf` of Working time, the weekend and the holidays, as payment terms read
+  it), at most a month away. The plan shows the pay day moved.
+- **By themselves**: a group's `autoDraft`. `draftDueRuns`, hourly on each server (off with `KOSH_SCHEDULES=off`):
+  for every company, as the system, the runs of those groups for the period today falls in, when missing. Several
+  servers ticking at once draft once — a transaction-scoped advisory lock per company, and a run already there is
+  never drafted again. `draftRuns` is the one function behind the page, the API and the tick.
+- **Tests**: a week's pay day on a Friday moved to the Thursday, the Sunday, or kept; a group drafting by itself
+  drafted on the Monday its week starts, once over two ticks, and a group that does not, not.
 
 ## 7. Open questions
 

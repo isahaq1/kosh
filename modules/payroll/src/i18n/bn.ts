@@ -13,6 +13,9 @@ export const bn: Readonly<Record<string, string>> = {
     'সময়কাল শেষ হওয়ার ০ থেকে ৩১ দিন পরে একটি গ্রুপকে বেতন দেওয়া হয়।',
   'A loan and its instalment are positive, the instalment no more than the loan.':
     'ঋণ ও তার কিস্তি ধনাত্মক হবে, কিস্তি ঋণের চেয়ে বেশি হবে না।',
+  'A pay day on a day off': 'ছুটির দিনে বেতনের দিন',
+  'A pay day on a weekend or a holiday of the company’s working calendar moves to the working day before (or after), or stays.':
+    'প্রতিষ্ঠানের কর্ম-ক্যালেন্ডারের সাপ্তাহিক ছুটি বা অন্য ছুটির দিনে পড়া বেতনের দিন আগের (বা পরের) কর্মদিবসে সরে যায়, অথবা যেমন আছে তেমন থাকে।',
   'A rule ends on or after it starts.': 'নিয়ম শুরুর দিন বা তার পরে শেষ হয়।',
   'A run ends on or after it starts.': 'রান শুরুর দিন বা তার পরে শেষ হয়।',
   'A run of more than 200 people is computed in the background, 500 at a time: it can be approved once everybody is computed.':
@@ -89,6 +92,7 @@ export const bn: Readonly<Record<string, string>> = {
   Deductions: 'কর্তনসমূহ',
   'Display Name': 'প্রদর্শিত নাম',
   Draft: 'খসড়া',
+  'Draft its run by itself': 'নিজে থেকেই রান খসড়া করুক',
   'Draft the period’s runs': 'সময়কালের রান খসড়া করুন',
   Employee: 'কর্মী',
   'Employee (own payslips once approved)': 'কর্মী (অনুমোদনের পর নিজের বেতন স্লিপ)',
@@ -133,6 +137,7 @@ export const bn: Readonly<Record<string, string>> = {
     "বেতন সূত্রের ভাষায়: WAGE * 0.6, max(0, ABSENT_DAYS) * BASIC / 30, slab('TAX', …)।",
   Inputs: 'ইনপুটসমূহ',
   Item: 'আইটেম',
+  'Keep the day': 'দিনটিই থাকুক',
   Kind: 'ধরন',
   'Last day': 'শেষ দিন',
   Lines: 'লাইন',
@@ -280,6 +285,8 @@ export const bn: Readonly<Record<string, string>> = {
   'The fiscal year starts in': 'অর্থবছর শুরু হয়',
   'The formula or the condition is not in the payroll language.': 'সূত্র বা শর্তটি বেতন সূত্রের ভাষায় নয়।',
   'The formula with its values: how the amount came about.': 'মানসহ সূত্র: অঙ্কটি কীভাবে এল।',
+  'The group’s run of a period is drafted on the period’s first day, ready to be computed.':
+    'সময়কালের প্রথম দিনে গ্রুপের রান খসড়া হয়, হিসাব করার জন্য প্রস্তুত।',
   'The instalments taken by approved payroll runs.': 'অনুমোদিত বেতন রানে কর্তনকৃত কিস্তি।',
   'The last day the person works: they are paid up to it, and the contract ends on it.':
     'ব্যক্তির কাজের শেষ দিন: এ পর্যন্ত তাঁকে পরিশোধ করা হয় এবং এদিনই চুক্তি শেষ হয়।',
@@ -305,6 +312,8 @@ export const bn: Readonly<Record<string, string>> = {
     'যে নিয়মে এই চুক্তির বেতন দেওয়া হয়; না থাকলে ব্যক্তি বেতন রান থেকে বাদ পড়েন।',
   'The settlement is paid from its payroll run, like any run.':
     'অন্য যেকোনো রানের মতো নিষ্পত্তি তার পে-রোল রান থেকে পরিশোধ হয়।',
+  'The working day after': 'পরের কর্মদিবস',
+  'The working day before': 'আগের কর্মদিবস',
   'This person already has a final settlement.': 'এই ব্যক্তির চূড়ান্ত নিষ্পত্তি আগে থেকেই আছে।',
   'Times the notice days not given: paid to the person when the company ends the contract, taken from them when they resign.':
     'না দেওয়া নোটিশের দিন দিয়ে গুণ হয়: কোম্পানি চুক্তি শেষ করলে ব্যক্তিকে পরিশোধ, তিনি পদত্যাগ করলে তাঁর কাছ থেকে নেওয়া হয়।',

@@ -83,7 +83,7 @@ export {
   PayrollStructure,
   payrollShutro,
 } from './module.js';
-export { payrollWorker } from './routes.js';
+export { draftDueRuns, draftRuns, type PlannedRun, payrollWorker, planRuns } from './routes.js';
 export {
   computeSettlement,
   fullMonths,
@@ -396,6 +396,8 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
         { header: 'Note', field: 'note' },
         { header: 'Paid', field: 'frequency' },
         { header: 'Paid days after the period', field: 'payDelay' },
+        { header: 'A pay day on a day off', field: 'payDayOff' },
+        { header: 'Draft its run by itself', field: 'autoDraft' },
       ],
     },
     {
@@ -876,7 +878,7 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
           description:
             'The people paid together. Name the group on their contracts; a run of the group pays them.',
         }),
-        k.group('calendar', ['frequency', 'payDelay'], {
+        k.group('calendar', ['frequency', 'payDelay', 'payDayOff', 'autoDraft'], {
           label: 'Calendar',
           description:
             'How often the group is paid and how long after its period ends. Payroll › Draft the period’s runs makes each group’s run by it; a weekly or half-month group’s structure pays by the days or hours worked.',

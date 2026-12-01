@@ -9,6 +9,7 @@
  * - `GET  /api/v1/payroll/runs/:id/payment-file?format=`  officers: an approved run's file (bank, bkash, nagad…)
  */
 import { audit, HttpProblem, type ModuleContext } from '@kosh/server';
+import { isWorkingDay, scheduleOf } from '@kosh/worktime';
 import type { Env } from './.kosh/bindings.js';
 import {
   COMPUTE_JOB,
@@ -70,7 +71,75 @@ export interface PlannedRun {
   readonly paymentDate: string;
   readonly title: string;
   readonly people: number;
+  /** The group's runs are drafted by themselves. */
+  readonly auto: boolean;
   readonly existing: { readonly id: number; readonly name: string } | null;
+}
+
+/**
+ * Drafts the runs of the period `date` falls in that are not there yet (all of them, or only the groups that draft
+ * by themselves), as `env`. Returns every planned run, those drafted now marked so.
+ */
+export async function draftRuns(
+  env: Env,
+  date: string,
+  only: 'all' | 'auto' = 'all',
+): Promise<(PlannedRun & { drafted: boolean })[]> {
+  const planned = (await planRuns(env, date)).filter((r) => only === 'all' || r.auto);
+  const out: (PlannedRun & { drafted: boolean })[] = [];
+  for (const r of planned) {
+    if (r.existing !== null) {
+      out.push({ ...r, drafted: false });
+      continue;
+    }
+    const made = await env.model('payroll.run').create([
+      {
+        title: r.title,
+        kind: 'regular',
+        dateFrom: r.from,
+        dateTo: r.to,
+        paymentDate: r.paymentDate,
+        ...(r.group === null ? {} : { payGroup: r.group }),
+      } as never,
+    ]);
+    await env.flush();
+    const [run] = await env.model('payroll.run').browse(made.ids).load(['name']);
+    out.push({
+      ...r,
+      existing: run === undefined ? null : { id: run.id as number, name: run.name },
+      drafted: true,
+    });
+  }
+  return out;
+}
+
+/**
+ * Each hour, for every company: the runs of the groups that draft by themselves, for the period that has started —
+ * once, however many servers tick (a transaction lock per company; a run already there is never drafted again).
+ */
+export async function draftDueRuns(
+  context: Pick<ModuleContext, 'shutro'>,
+  /** The moment "today" is read from (tests). */
+  now: Date = new Date(),
+): Promise<number> {
+  const companies = await context.shutro.bootstrap(
+    { reason: 'payroll runs drafted by themselves' },
+    async (env) => (await (env as unknown as Env).model('res.company').search({})).ids.map(Number),
+  );
+  let drafted = 0;
+  for (const company of companies)
+    drafted += await context.shutro.bootstrap(
+      { reason: 'payroll runs drafted by themselves', company },
+      async (raw) => {
+        const env = raw as unknown as Env;
+        const [locked] = await env.sql<{ ok: boolean }>`
+          SELECT pg_try_advisory_xact_lock(hashtext('payroll.autodraft'), ${company}::int) AS ok`;
+        if (locked?.ok !== true) return 0;
+        const today = now.toISOString().slice(0, 10);
+        return (await draftRuns(env, today, 'auto')).filter((r) => r.drafted).length;
+      },
+    );
+  return drafted;
 }
 
 /**
@@ -104,15 +173,37 @@ export async function planRuns(env: Env, date: string): Promise<PlannedRun[]> {
     name: string | null;
     frequency: Frequency;
     delay: number;
+    dayOff: string;
+    auto: boolean;
   }[] = [
     ...[...groups].map((g) => ({
       group: g.id as number,
       name: g.name,
       frequency: (g.frequency ?? 'monthly') as Frequency,
       delay: g.payDelay ?? 0,
+      dayOff: g.payDayOff ?? 'before',
+      auto: g.autoDraft === true,
     })),
-    { group: null, name: null, frequency: 'monthly', delay: 0 },
+    { group: null, name: null, frequency: 'monthly', delay: 0, dayOff: 'before', auto: false },
   ];
+  // The company's working calendar around the period: a pay day on a day off moves to a working day.
+  const shift = (days: number) => {
+    const d = new Date(`${date}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  const schedule = await scheduleOf(env as never, { from: shift(-62), to: shift(124) });
+  const onWorkingDay = (day: string, dayOff: string): string => {
+    if (dayOff === 'keep') return day;
+    const step = dayOff === 'after' ? 1 : -1;
+    let current = day;
+    for (let guard = 0; guard < 31 && !isWorkingDay(schedule, current); guard += 1) {
+      const d = new Date(`${current}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + step);
+      current = d.toISOString().slice(0, 10);
+    }
+    return isWorkingDay(schedule, current) ? current : day;
+  };
   for (const t of targets) {
     const count = await people(t.group);
     if (t.group === null && count === 0) continue;
@@ -134,7 +225,8 @@ export async function planRuns(env: Env, date: string): Promise<PlannedRun[]> {
       frequency: t.frequency,
       from,
       to,
-      paymentDate: paymentDateOf(to, t.delay),
+      paymentDate: onWorkingDay(paymentDateOf(to, t.delay), t.dayOff),
+      auto: t.auto,
       title: t.name === null ? `Salaries ${when}` : `${t.name}: ${when}`,
       people: count,
       existing: existing === undefined ? null : { id: existing.id as number, name: existing.name },
@@ -149,6 +241,16 @@ export function registerPayrollRoutes(context: ModuleContext): void {
   if (process.env['KOSH_SCHEDULES'] !== 'off') {
     const running = payrollWorker(context);
     running.start();
+    // Hourly: the runs of the groups that draft by themselves, once their period has started.
+    const drafting = setInterval(
+      () =>
+        void draftDueRuns(context).catch((error) =>
+          app.log.error({ err: error }, 'payroll runs drafted by themselves'),
+        ),
+      3_600_000,
+    );
+    drafting.unref();
+    app.addHook('onClose', async () => clearInterval(drafting));
     app.addHook('onClose', () => running.stop());
   }
 
@@ -235,32 +337,7 @@ export function registerPayrollRoutes(context: ModuleContext): void {
             'Payroll officers',
             'This needs the Payroll officer role.',
           );
-        const planned = await planRuns(env, date);
-        const out = [];
-        for (const r of planned) {
-          if (r.existing !== null) {
-            out.push({ ...r, drafted: false });
-            continue;
-          }
-          const made = await env.model('payroll.run').create([
-            {
-              title: r.title,
-              kind: 'regular',
-              dateFrom: r.from,
-              dateTo: r.to,
-              paymentDate: r.paymentDate,
-              ...(r.group === null ? {} : { payGroup: r.group }),
-            } as never,
-          ]);
-          await env.flush();
-          const [run] = await env.model('payroll.run').browse(made.ids);
-          out.push({
-            ...r,
-            existing: run === undefined ? null : { id: run.id, name: run.name },
-            drafted: true,
-          });
-        }
-        return out;
+        return draftRuns(env, date);
       },
       { write: true },
     );

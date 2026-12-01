@@ -24,7 +24,7 @@ import { type TestDatabase, testDatabase } from '@kosh/server/testing';
 import { settings } from '@kosh/settings';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { STANDARD_RULES } from '../src/demo.js';
-import { payroll, payrollWorker } from '../src/index.js';
+import { draftDueRuns, payroll, payrollWorker } from '../src/index.js';
 
 const PASSWORD = 'correct horse battery';
 const catalogue = [base, settings, payroll];
@@ -937,9 +937,39 @@ test('the period’s runs drafted at once: one per pay group by its calendar, on
   // Not a day; not a Payroll officer.
   expect((await call('POST', `${RUNS}/draft`, 'otto', { date: 'May' })).status).toBe(400);
   expect((await call('POST', `${RUNS}/draft`, 'rahim', { date: '2028-05-10' })).status).toBe(403);
+  // A pay day on a day off moves (Friday and Saturday are the company's weekend): the week of 8 May paid five
+  // days after it would be Friday 19 May — the Thursday before, the Sunday after, or kept.
+  const payDay = async (payDayOff: string) => {
+    await call('PATCH', `/api/v1/models/payroll.group/${factory}`, 'pia', {
+      payDelay: 5,
+      payDayOff,
+    });
+    const planned = await call('GET', `${RUNS}/plan?date=2028-05-10`, 'otto');
+    return (planned.json.runs as Json[]).find((r) => r.group === factory)?.paymentDate;
+  };
+  expect(await payDay('before')).toBe('2028-05-18');
+  expect(await payDay('after')).toBe('2028-05-21');
+  expect(await payDay('keep')).toBe('2028-05-19');
   // Put back: later tests count the same people.
   for (const r of drafted.json.runs as Json[])
     expect((await run(r.existing.id, 'cancel', 'otto')).status).toBe(200);
+
+  // Drafted by themselves: the groups that ask for it, once their period has started — once, however many ticks.
+  await call('PATCH', `/api/v1/models/payroll.group/${factory}`, 'pia', {
+    autoDraft: true,
+    payDayOff: 'before',
+  });
+  const monday = new Date('2028-06-05T03:00:00Z');
+  expect(await draftDueRuns({ shutro: host.server.shutro }, monday)).toBe(1);
+  expect(await draftDueRuns({ shutro: host.server.shutro }, monday)).toBe(0);
+  const auto = (await call('GET', `${RUNS}/plan?date=2028-06-05`, 'otto')).json.runs as Json[];
+  const weekRun = auto.find((r) => r.group === factory);
+  expect(weekRun).toMatchObject({ from: '2028-06-05', to: '2028-06-11', auto: true });
+  expect(weekRun?.existing).not.toBeNull();
+  // The office does not draft by itself.
+  expect(auto.find((r) => r.group === office)?.existing).toBeNull();
+  expect((await run(weekRun?.existing.id, 'cancel', 'otto')).status).toBe(200);
+  await call('PATCH', `/api/v1/models/payroll.group/${factory}`, 'pia', { autoDraft: false });
 });
 
 test('the demo data loads', async () => {

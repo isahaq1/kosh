@@ -1045,7 +1045,10 @@ weekly (Monday to Sunday), a number of days after its period ends. *Payroll › 
 officers) shows, for a day, each group's period, pay day and number of people, and a monthly run for the people in
 no group, then drafts the runs that are not there yet — never a second regular run of a group for the same period
 (`GET /api/v1/payroll/runs/plan?date=`, `POST /api/v1/payroll/runs/draft`). A weekly or half-month group's structure
-pays by the days or hours worked (`PAID_BY_DAY`, `PAID_BY_HOUR`): the contract's wage is a month's.
+pays by the days or hours worked (`PAID_BY_DAY`, `PAID_BY_HOUR`): the contract's wage is a month's. A pay day on a
+weekend or a holiday of the company's working calendar moves to the working day before — or after, or stays, as the
+group says (*A pay day on a day off*). A group may *Draft its run by itself*: each hour a server drafts, for every
+company, the runs of those groups whose period has started — once, however many servers there are.
 
 **The proof of a run.** Before a run is approved the server proves it, over every payslip: everybody the run pays
 has exactly one payslip, nobody is also paid by another regular run of the period, every payslip is the sum of its lines to the poisha, and the run's figures are its

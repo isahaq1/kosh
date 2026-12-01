@@ -17,6 +17,7 @@ interface Planned {
   readonly paymentDate: string;
   readonly title: string;
   readonly people: number;
+  readonly auto?: boolean;
   readonly existing: { readonly id: number; readonly name: string } | null;
   readonly drafted?: boolean;
 }
@@ -95,7 +96,12 @@ export function DraftRuns({ api }: PageProps): ReactElement {
           <tbody>
             {runs.map((r) => (
               <tr key={r.group ?? 'rest'} className="border-t">
-                <td className="px-2 py-2">{r.groupName ?? t('draftRest')}</td>
+                <td className="px-2 py-2">
+                  {r.groupName ?? t('draftRest')}
+                  {r.auto === true ? (
+                    <span className="block text-xs text-muted-foreground">{t('draftAuto')}</span>
+                  ) : null}
+                </td>
                 <td className="px-2 py-2">{t(`frequency_${r.frequency}`)}</td>
                 <td className="px-2 py-2 tabular-nums">
                   {format.date(r.from)} – {format.date(r.to)}
