@@ -201,6 +201,8 @@ test('hold (F7) and recall (Shift+F7), a price check (F6), the customer display 
   await check.getByLabel('Item to check').fill('steel beam');
   await check.getByLabel('Item to check').press('Enter');
   await expect(check.getByRole('status', { name: 'Price' })).toContainText('Steel beam');
+  // What the shop has of it, from its warehouse (pos_stock).
+  await expect(check.getByRole('status', { name: 'Price' })).toContainText(/In stock: /);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('textbox', { name: /Quantity of Steel beam/ })).toHaveValue('1');
 
@@ -399,6 +401,54 @@ test('budgets: a scan on screen within 50 ms, ready for the next sale within a s
   await expect(scan).toBeFocused();
   await expect(page.getByRole('region', { name: 'Sale' })).not.toContainText('Steel beam');
   expect(Date.now() - paid).toBeLessThan(1_000);
+
+  await page.getByRole('button', { name: 'Close the session' }).click();
+  const closing = page.getByRole('dialog');
+  await closing.getByLabel('Cash counted').fill('100');
+  await closing.getByLabel('If it differs, why').fill('E2E');
+  await closing.getByRole('button', { name: 'Close the session' }).click();
+  await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
+});
+
+test('a sale held without the network stays on the device and reaches the server once online (RFC 0040 §6)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  await page.goto('/counter/a/counter.action_register');
+  const shopButton = page.getByRole('button', { name: 'E2E Shop' });
+  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  await page.getByLabel('Cash in the drawer').fill('100');
+  await page.getByRole('button', { name: 'Open the session' }).click();
+  const scan = page.getByRole('combobox', { name: 'Search or scan' });
+  await expect(scan).toBeFocused();
+  const sale = page.getByRole('region', { name: 'Sale' });
+  await page.keyboard.type('steel beam');
+  await page.keyboard.press('Enter');
+  await expect(sale).toContainText('Steel beam');
+  // The line is down: held on this device, and brought back from it.
+  await page.context().setOffline(true);
+  await page.keyboard.press('F7');
+  await expect(page.getByText(/Held on this device \(no network\)/)).toBeVisible();
+  await expect(sale).not.toContainText('Steel beam');
+  await page.keyboard.press('Shift+F7');
+  const heldList = page.getByRole('dialog', { name: 'Held sales' });
+  await heldList.getByRole('button', { name: /On this device/ }).click();
+  await expect(sale).toContainText('Steel beam');
+  // Held again offline, then the line comes back: the server takes it, and the device lets it go.
+  await page.keyboard.press('F7');
+  await expect(page.getByText(/Held on this device/)).toBeVisible();
+  await page.context().setOffline(false);
+  await page.keyboard.press('Shift+F7');
+  await expect(heldList.getByRole('button', { name: /On this device/ })).toHaveCount(0, {
+    timeout: 30_000,
+  });
+  await heldList
+    .getByRole('button', { name: /Held sale \d+/ })
+    .first()
+    .click();
+  await expect(sale).toContainText('Steel beam');
+  await sale.getByRole('button', { name: /^Remove Steel beam/ }).click();
+  await expect(sale).not.toContainText('Steel beam');
 
   await page.getByRole('button', { name: 'Close the session' }).click();
   const closing = page.getByRole('dialog');

@@ -206,4 +206,22 @@ test('a closed session leaves stock as one done delivery; the shelf shows it', a
     0,
   );
   expect(onHand).toBe(7);
+  // The register's price check says the same (RFC 0040 §4); an unknown product, or nobody signed in, is refused.
+  const stock = await call(
+    'GET',
+    `/api/v1/counter/stock?shop=${ids['shop']}&product=${ids['tea']}`,
+  );
+  expect(stock.status, JSON.stringify(stock.json)).toBe(200);
+  expect(Number(stock.json.onHand)).toBe(7);
+  expect(
+    (await call('GET', `/api/v1/counter/stock?shop=${ids['shop']}&product=999999`)).status,
+  ).toBe(404);
+  expect(
+    (
+      await host.server.app.inject({
+        method: 'GET',
+        url: `/api/v1/counter/stock?shop=${ids['shop']}&product=${ids['tea']}`,
+      })
+    ).statusCode,
+  ).toBe(401);
 });

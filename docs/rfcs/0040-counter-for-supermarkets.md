@@ -287,3 +287,14 @@ suites, and a commit.
 - **Not done**: the cart is not virtualized — a supermarket trolley is tens of lines, matches are capped at 8 and
   Browse at 200 tiles; worth it only if a sale of hundreds of lines appears. Left from earlier steps: stock in the
   price check (the catalogue does not carry it), holding a sale offline, the PIN for voids after a hold.
+
+## Implementation notes — leftovers taken (2026-12-01)
+
+- **Stock in the price check**: `pos_stock` serves `GET /api/v1/counter/stock?shop=&product=` — the quantity on hand
+  in the shop's warehouse (its stock location and those inside it), counted as the system for anyone who may read
+  the shop and the product; the price check shows it under the price. Without Stockroom the route is not there and
+  nothing is said.
+- **Holding offline**: a hold that fails for want of the network keeps the sale on the device (per shop), listed
+  first in *Held* as *On this device* and recalled from it; once the held sales load again from the server, each
+  is handed over and leaves the device. E2E with the browser offline.
+- **Still left**: a virtualized cart (a trolley is tens of lines), the PIN for voids after a hold.

@@ -77,6 +77,8 @@ interface Product {
   readonly barcode: string | null;
   readonly price: string;
   readonly category: string | null;
+  /** The product's unit (kg, pc). */
+  readonly uom?: string | null;
   readonly image: number | null;
   /** The family of a variant and the values that tell it apart (RFC 0030 §3.4). */
   readonly template: { readonly id: number; readonly name: string } | null;
@@ -108,6 +110,16 @@ interface Held {
   readonly total: string;
   readonly heldBy: string | null;
   readonly heldAt: string | null;
+}
+/** A sale held while the network was down: kept on the device until the server takes it. */
+interface DeviceHeld {
+  readonly local: string;
+  readonly label: string;
+  readonly partner: number | null;
+  readonly partnerName: string | null;
+  readonly lines: readonly { readonly product: number; readonly quantity: string }[];
+  readonly total: string;
+  readonly heldAt: string;
 }
 /** What the customer display shows (RFC 0040 §5): written by the register, read by `CustomerDisplay`. */
 export interface Shows {
@@ -1044,15 +1056,39 @@ export function Register({ api }: PageProps): ReactElement {
     setSelected(null);
     setPayments({});
   };
+  // Held without the network (RFC 0040 §6): kept on this device, recalled from it, and handed to the server the
+  // next time the register is online — the sale is not lost because the line was down.
+  const deviceKey = shop === undefined ? null : `kosh.counter.held.${shop.id}`;
+  const [deviceHeld, setDeviceHeld] = useState<DeviceHeld[]>([]);
+  useEffect(() => {
+    try {
+      setDeviceHeld(
+        deviceKey === null
+          ? []
+          : (JSON.parse(localStorage.getItem(deviceKey) ?? '[]') as DeviceHeld[]),
+      );
+    } catch {
+      setDeviceHeld([]);
+    }
+  }, [deviceKey]);
+  const keepOnDevice = (next: DeviceHeld[]): void => {
+    setDeviceHeld(next);
+    try {
+      if (deviceKey !== null) localStorage.setItem(deviceKey, JSON.stringify(next));
+    } catch {
+      // Without storage the sale stays held in this page until it is reloaded.
+    }
+  };
+  const heldPayload = () => ({
+    session: sessionId,
+    label:
+      customer?.name ?? t('heldLabel', { n: (held.data?.length ?? 0) + deviceHeld.length + 1 }),
+    partner: customer?.partner ?? null,
+    lines: cart.map((l) => ({ product: l.product.id, quantity: String(l.quantity) })),
+    total: money(total),
+  });
   const hold = useMutation({
-    mutationFn: () =>
-      api.call<{ held: Held }>('POST', '/api/v1/counter/held', {
-        session: sessionId,
-        label: customer?.name ?? t('heldLabel', { n: (held.data?.length ?? 0) + 1 }),
-        partner: customer?.partner ?? null,
-        lines: cart.map((l) => ({ product: l.product.id, quantity: String(l.quantity) })),
-        total: money(total),
-      }),
+    mutationFn: () => api.call<{ held: Held }>('POST', '/api/v1/counter/held', heldPayload()),
     onSuccess: (r) => {
       clearSale();
       setError(null);
@@ -1060,8 +1096,79 @@ export function Register({ api }: PageProps): ReactElement {
       void queryClient.invalidateQueries({ queryKey: ['counter', 'held'] });
       backToScan();
     },
-    onError: (e) => setError(e instanceof Error ? e.message : String(e)),
+    onError: (e) => {
+      if (!(e instanceof NetworkError)) {
+        setError(e instanceof Error ? e.message : String(e));
+        return;
+      }
+      const payload = heldPayload();
+      keepOnDevice([
+        ...deviceHeld,
+        {
+          local: crypto.randomUUID(),
+          label: payload.label,
+          partner: payload.partner,
+          partnerName: customer?.name ?? null,
+          lines: payload.lines,
+          total: payload.total,
+          heldAt: new Date().toISOString(),
+        },
+      ]);
+      clearSale();
+      setError(null);
+      setNotice(t('heldOffline', { label: payload.label }));
+      backToScan();
+    },
   });
+  // Online again: what was held on this device goes to the server, one by one, and leaves the device once there.
+  const handing = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: handed over when the server answers again
+  useEffect(() => {
+    if (!held.isSuccess || held.isFetching || deviceHeld.length === 0 || sessionId === null) return;
+    if (handing.current) return;
+    handing.current = true;
+    void (async () => {
+      let left = deviceHeld;
+      for (const d of deviceHeld) {
+        try {
+          await api.call('POST', '/api/v1/counter/held', {
+            session: sessionId,
+            label: d.label,
+            partner: d.partner,
+            lines: d.lines,
+            total: d.total,
+          });
+          left = left.filter((x) => x.local !== d.local);
+        } catch {
+          break;
+        }
+      }
+      keepOnDevice(left);
+      handing.current = false;
+      void queryClient.invalidateQueries({ queryKey: ['counter', 'held'] });
+    })();
+  }, [held.isSuccess, held.dataUpdatedAt, deviceHeld.length, sessionId]);
+  // A sale held on this device brought back, without the server.
+  const recallFromDevice = (d: DeviceHeld): void => {
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const lines = d.lines.flatMap((l) => {
+      const product = byId.get(l.product);
+      return product === undefined ? [] : [{ product, quantity: Number(l.quantity) }];
+    });
+    setCart(lines);
+    setSelected(lines.at(-1)?.product.id ?? null);
+    if (d.partner !== null)
+      setCustomer({
+        partner: d.partner,
+        name: d.partnerName ?? d.label,
+        note: null,
+        ownPrices: false,
+      });
+    keepOnDevice(deviceHeld.filter((x) => x.local !== d.local));
+    setNotice(t('recalledNote', { label: d.label }));
+    setRecalling(false);
+    backToScan();
+  };
   const recall = useMutation({
     mutationFn: (id: number) =>
       api.call<{ held: Held }>('POST', `/api/v1/counter/held/${id}/recall`),
@@ -1125,6 +1232,19 @@ export function Register({ api }: PageProps): ReactElement {
     }
     setCheckQuery('');
   };
+  // What the shop has of the item checked, when Stockroom is there (`pos_stock`); nothing said otherwise.
+  const checkedId = checked !== null && checked !== 'none' ? checked.product.id : null;
+  const checkedStock = useQuery({
+    queryKey: ['counter', 'stock', shop?.id, checkedId],
+    queryFn: () =>
+      api.call<{ onHand: string | null; warehouse: string | null }>(
+        'GET',
+        `/api/v1/counter/stock?shop=${shop?.id ?? 0}&product=${checkedId ?? 0}`,
+      ),
+    enabled: checking && checkedId !== null && shop !== undefined,
+    retry: false,
+    staleTime: 10_000,
+  });
   // The customer display (RFC 0040 §5): on when this register opened one; what it shows goes at once to a window
   // on this device and, a moment later, to the server for a screen elsewhere.
   const displayKey = sessionId === null ? null : `kosh.counter.display.${sessionId}`;
@@ -2031,6 +2151,14 @@ export function Register({ api }: PageProps): ReactElement {
                     })}
                   </span>
                 )}
+                {checkedStock.data?.onHand === null || checkedStock.data === undefined ? null : (
+                  <span className="text-sm tabular-nums">
+                    {t('onHand', {
+                      quantity: format.decimal(checkedStock.data.onHand),
+                      uom: checked.product.uom ?? '',
+                    })}
+                  </span>
+                )}
                 <span className="text-xs text-muted-foreground">
                   {[checked.product.code, checked.product.barcode].filter(Boolean).join(' · ')}
                 </span>
@@ -2047,10 +2175,32 @@ export function Register({ api }: PageProps): ReactElement {
           }}
           title={t('heldTitle')}
         >
-          {(held.data ?? []).length === 0 ? (
+          {(held.data ?? []).length === 0 && deviceHeld.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('noHeld')}</p>
           ) : (
             <ul aria-label={t('heldTitle')} className="grid gap-2">
+              {deviceHeld.map((d) => (
+                <li key={d.local}>
+                  <Button
+                    variant="secondary"
+                    className="h-auto w-full justify-between gap-3 py-2 text-start"
+                    onClick={() => recallFromDevice(d)}
+                  >
+                    <span className="grid">
+                      <span className="font-semibold">{d.label}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {t('heldOnDevice', {
+                          count: d.lines.length,
+                          at: format.datetime(d.heldAt),
+                        })}
+                      </span>
+                    </span>
+                    <span className="text-lg font-semibold tabular-nums">
+                      {format.decimal(d.total)}
+                    </span>
+                  </Button>
+                </li>
+              ))}
               {(held.data ?? []).map((h) => (
                 <li key={h.id}>
                   <Button
@@ -2287,7 +2437,7 @@ export function Register({ api }: PageProps): ReactElement {
             title={cart.length > 0 ? t('recallFirst') : undefined}
             onClick={() => setRecalling(true)}
           >
-            {t('recall', { count: held.data?.length ?? 0 })}
+            {t('recall', { count: (held.data?.length ?? 0) + deviceHeld.length })}
             {key('⇧F7')}
           </Button>
         </div>

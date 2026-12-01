@@ -1202,7 +1202,9 @@ pulse it.
 **Held sales and price check**: *Hold* (F7) puts the sale aside — a customer went back for something — and the
 next one is served; *Held* (Shift+F7) lists the shop's held sales, from any of its registers and from earlier
 sessions, and brings one back; a held sale is served once, even when two registers recall it at the same moment.
-*Price check* (F6) shows an item's price — scanned, typed or from a scale label — and adds nothing.
+*Price check* (F6) shows an item's price — scanned, typed or from a scale label — and, with Stockroom
+(`pos_stock`), what the shop's warehouse has of it; it adds nothing. A sale held while the network is down stays on
+the register's device, is recalled from it, and goes to the server by itself once the register is online again.
 **Customer display**: *Customer display* opens a window for the screen facing the customer (a second monitor, or
 the same address on a tablet signed in as the cashier): each item as it is scanned, the savings and the total,
 while paying what was handed over, the change and the code to pay by, and between sales the shop's *Customer

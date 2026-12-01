@@ -21,6 +21,7 @@ export interface SentProduct {
   readonly barcode: string | null;
   readonly price: string;
   readonly category: string | null;
+  readonly uom?: string | null;
   readonly image: number | null;
   readonly template: { readonly id: number; readonly name: string } | null;
   readonly values: readonly string[];

@@ -6,9 +6,11 @@
  */
 import { defineModule } from '@kosh/modules-sdk';
 import { pos } from '@kosh/pos';
+import type { ModuleContext } from '@kosh/server';
 import { stock } from '@kosh/stock';
 import { field } from '@kosh/views';
 import { posStockShutro } from './module.js';
+import { registerPosStockRoutes } from './routes.js';
 
 export { posStockShutro, SessionDelivery, ShopWarehouse } from './module.js';
 
@@ -36,4 +38,6 @@ export const posStock: ReturnType<typeof defineModule> = defineModule({
       ],
     },
   ],
+  // The price check at the register says what the shop has (RFC 0040 §4).
+  routes: (context: ModuleContext) => registerPosStockRoutes(context),
 });
