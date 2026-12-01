@@ -99,6 +99,7 @@ export {
   type DataCheckResult,
   type DataHealth,
   type DataHealthSummary,
+  dataHealthNotice,
   dataHealthText,
   lastDataHealth,
   runDataHealth,

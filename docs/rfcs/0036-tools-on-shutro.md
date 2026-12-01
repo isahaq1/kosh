@@ -266,5 +266,10 @@ Answered 2026-11-17 with the proposals: XLSX only; Administrators merge; generat
   as the system, the log being private), and Undo checks the merge's model (`undoMerge`'s `may`). The links in other
   apps move as the system, as for an Administrator. A role rather than every app manager by default: moving another
   app's links is a power an Administrator gives on purpose. Tested on a served installation: a Contacts manager with
-  the role merges and undoes contacts, is refused products and the checks; a person without it is refused. Left:
-  the notification's text in English.
+  the role merges and undoes contacts, is refused products and the checks; a person without it is refused.
+- **Leftover (2026-12-01): the notification in the Administrator's language.** The Administrators are grouped by
+  their language and each group gets its own `automation.notify`: Bangla for `bn…` with the checks' labels from the
+  modules' dictionaries (English where a module has none), English otherwise (`dataHealthNotice`). Tested: the
+  notice's words in both languages, and on a served installation a Bangla-speaking Administrator with two-factor
+  sign-in getting the Bangla notice when a check starts to find something — the first test of the notification
+  itself. RFC 0036's leftovers are done.

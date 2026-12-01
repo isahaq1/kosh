@@ -16,6 +16,7 @@ import {
   base,
   checkData,
   type DataHealth,
+  dataHealthNotice,
   dataHealthText,
   lastDataHealth,
   runDataHealth,
@@ -240,6 +241,11 @@ test('a draft that points at an archived contact is found; the result is kept fo
     ]);
     await env.flush();
     await env.sql`UPDATE res_partner SET active = false WHERE id = ${made.ids[0] ?? 0}`;
+    // The Administrator reads Bangla: the notice is in Bangla.
+    await env.sql`UPDATE res_users SET lang = 'bn_BD' WHERE login = 'admin'`;
+    // Notices go to Administrators with two-factor sign-in.
+    await env.sql`UPDATE auth_credential SET totp_enabled = true
+      WHERE user_id = (SELECT id FROM res_users WHERE login = 'admin')`;
   });
   const h = await runDataHealth(erp.host.server.shutro, modules, {
     company: erp.company,
@@ -261,4 +267,26 @@ test('a draft that points at an archived contact is found; the result is kept fo
       failing: [expect.objectContaining({ module: 'base', key: 'archived_links' })],
     }),
   ]);
+  const notices = await erp.host.server.driver.query<{
+    payload: { users: number[]; text: string };
+  }>({
+    text: "SELECT payload FROM shutro_outbox WHERE topic = 'automation.notify' ORDER BY id",
+    params: [],
+  });
+  expect(notices).toHaveLength(1);
+  expect(notices[0]?.payload.text).toMatch(/^ডেটার অবস্থা: .* — 1টি সমস্যা। সেটিংস › ডেটার অবস্থা খুলুন।$/);
+});
+
+test("the notice is in the Administrator's language, with the checks' own words where a module has them", () => {
+  const fresh = [
+    { label: 'Every posted entry balances', findings: 1 },
+    { label: 'A check without Bangla', findings: 3 },
+  ];
+  expect(dataHealthNotice(fresh, 'en_US', null)).toBe(
+    'Data health: Every posted entry balances — 1 finding; A check without Bangla — 3 findings. Open Settings › Data health.',
+  );
+  const bn = new Map([['Every posted entry balances', 'প্রতিটি পোস্টকৃত এন্ট্রির ডেবিট ও ক্রেডিট সমান']]);
+  expect(dataHealthNotice(fresh, 'bn_BD', bn)).toBe(
+    'ডেটার অবস্থা: প্রতিটি পোস্টকৃত এন্ট্রির ডেবিট ও ক্রেডিট সমান — 1টি সমস্যা; A check without Bangla — 3টি সমস্যা। সেটিংস › ডেটার অবস্থা খুলুন।',
+  );
 });

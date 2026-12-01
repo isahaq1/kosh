@@ -57,7 +57,8 @@ A check that cannot run (a query that breaks) is reported as such, never as "not
 ## Every week, by itself
 
 Each run is recorded. A running server checks every company once a week; when a check that held starts to find
-something, the Administrators get a notification. `shutro-erp doctor` says where the data stands:
+something, the Administrators (those with two-factor sign-in) get a notification in their own language — English
+or Bangla, the checks named as their apps translate them. `shutro-erp doctor` says where the data stands:
 
 ```
 ✔ data            every check holds in 1 company(ies)

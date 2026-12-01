@@ -6,6 +6,7 @@
 import type { DataCheckSpec, DataFinding, KoshModule } from '@kosh/modules-sdk';
 import { type ApiModel, apiModels } from './api/metadata.js';
 import { administrators } from './auth/admins.js';
+import { dictionaryFor, loadDictionaries } from './i18n.js';
 import type { Driver, Env, Shutro } from './orm.js';
 
 export interface DataCheckResult {
@@ -193,6 +194,33 @@ const summaryOf = (health: DataHealth): DataHealthSummary => ({
     .map((c) => ({ module: c.module, key: c.key, label: c.label, findings: c.findings.length })),
 });
 
+/** What the Administrators are told when checks start to find something: English, or Bangla. */
+const NOTICE = {
+  en: {
+    found: (count: number) => (count === 1 ? '1 finding' : `${count} findings`),
+    text: (what: string) => `Data health: ${what}. Open Settings › Data health.`,
+  },
+  bn: {
+    found: (count: number) => `${count}টি সমস্যা`,
+    text: (what: string) => `ডেটার অবস্থা: ${what}। সেটিংস › ডেটার অবস্থা খুলুন।`,
+  },
+} as const;
+
+/**
+ * The notice of checks that started to find something, in a person's language: Bangla for `bn…` (the checks' labels
+ * from the modules' dictionaries, English where one has none), English otherwise.
+ */
+export function dataHealthNotice(
+  fresh: readonly { readonly label: string; readonly findings: number }[],
+  lang: string | null,
+  dict: ReadonlyMap<string, string> | null,
+): string {
+  const words = lang?.startsWith('bn') === true ? NOTICE.bn : NOTICE.en;
+  return words.text(
+    fresh.map((f) => `${dict?.get(f.label) ?? f.label} — ${words.found(f.findings)}`).join('; '),
+  );
+}
+
 /**
  * Runs the checks for a company and keeps the result (`kosh.setting`), where the doctor and Settings read it. With
  * `notify`, the Administrators are told once when a check that held starts to find something.
@@ -224,12 +252,24 @@ export async function runDataHealth(
       const fresh = summary.failing.filter((f) => !known.has(`${f.module}:${f.key}`));
       if (options.notify === true && fresh.length > 0) {
         const users = await administrators(env);
-        if (users.length > 0)
+        // One notice per language the Administrators use.
+        const langs =
+          users.length === 0
+            ? []
+            : await env.sql<{ id: number; lang: string | null }>`
+          SELECT id, lang FROM res_users WHERE id = ANY(${users}::bigint[])`;
+        const byLang = new Map<string, number[]>();
+        for (const u of langs) {
+          const lang = u.lang?.startsWith('bn') === true ? 'bn' : 'en';
+          byLang.set(lang, [...(byLang.get(lang) ?? []), Number(u.id)]);
+        }
+        const dictionaries = byLang.has('bn') ? await loadDictionaries(modules) : new Map();
+        for (const [lang, ids] of byLang)
           await env.emit('automation.notify', {
             model: 'res.company',
             id: options.company,
-            users,
-            text: `Data health: ${fresh.map((f) => `${f.label} — ${f.findings} finding(s)`).join('; ')}. Open Settings › Data health.`,
+            users: ids,
+            text: dataHealthNotice(fresh, lang, dictionaryFor(dictionaries, lang)),
           });
       }
       await env.flush();
