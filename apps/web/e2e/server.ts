@@ -165,9 +165,15 @@ await server.shutro.bootstrap({ reason: 'e2e seed', company }, async (env) => {
     { name: 'Nadia (Acme accounts)', parent: 1, city: 'Dhaka', company },
   ]);
   const today = new Date();
+  // Days of this month, whatever today is: from the 4th to the 20th, so that three days back is still this month
+  // on the 1st (the reports compare this month with the same month last year).
   const day = (offset: number) =>
     new Date(
-      Date.UTC(today.getFullYear(), today.getMonth(), Math.min(today.getDate(), 20) + offset),
+      Date.UTC(
+        today.getFullYear(),
+        today.getMonth(),
+        Math.max(4, Math.min(today.getDate(), 20)) + offset,
+      ),
     )
       .toISOString()
       .slice(0, 10);

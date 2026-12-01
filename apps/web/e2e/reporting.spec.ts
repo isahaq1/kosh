@@ -57,9 +57,13 @@ test('pivot: year-over-year comparison and flip', async ({ page }) => {
   await page.goto(`${ORDERS}?view=pivot`);
   await page.getByLabel('Compare').selectOption('yoy');
   const from = new Date();
+  const month = `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, '0')}`;
+  await page.getByLabel('From').fill(`${month}-01`);
+  // The whole month: early in a month the seeded orders fall a few days ahead of today.
+  const last = new Date(from.getFullYear(), from.getMonth() + 1, 0).getDate();
   await page
-    .getByLabel('From')
-    .fill(`${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, '0')}-01`);
+    .getByRole('textbox', { name: 'To', exact: true })
+    .fill(`${month}-${String(last).padStart(2, '0')}`);
   const acme = page.getByRole('row', { name: /Acme Trading/ });
   await expect(acme.getByRole('button', { name: /^20,000\+100\.0%$/ }).first()).toBeVisible(); // 20 000 vs 10 000 last year
   await page.getByRole('button', { name: 'Flip axes' }).click();
