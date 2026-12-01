@@ -1,10 +1,11 @@
 /**
  * Duplicates and merging (RFC 0036 §2.3) on a served installation with Contacts and Accounting: contacts that share
- * an email are found; merging moves every link — a child contact, a draft invoice — to the contact kept and archives
- * the other; Undo puts each back; a contact with a posted invoice is not merged (posted entries keep their partner)
+ * an email are found; merging moves every link — a child contact, a draft invoice, the contacts invited to a
+ * repeating Agenda event (many-to-many) — to the contact kept and archives the other; Undo puts each back; a contact with a posted invoice is not merged (posted entries keep their partner)
  * and nothing is left half-done; only an Administrator looks, merges and undoes.
  */
 import { accounting, installChart } from '@kosh/accounting';
+import { calendarApp } from '@kosh/calendar';
 import { base } from '@kosh/server';
 import type { Env } from '@kosh/server/orm';
 import { type TestInstallation, testInstallation } from '@kosh/server/testing';
@@ -16,6 +17,9 @@ let keep = 0;
 let duplicate = 0;
 let child = 0;
 let invoice = 0;
+/** Repeating events inviting the duplicate alone, and the duplicate with the contact kept. */
+let alone = 0;
+let both = 0;
 
 // biome-ignore lint/suspicious/noExplicitAny: test assertions read untyped JSON responses
 type Json = any;
@@ -38,10 +42,29 @@ const links = () =>
              (SELECT active FROM res_partner WHERE id = ${duplicate}) AS active`;
     return row;
   });
+/** The contacts invited to each repeating event, sorted. */
+const invited = () =>
+  system(async (env) => {
+    const loaded = await (
+      env.model('calendar.recurrence' as never) as unknown as {
+        browse(ids: number[]): {
+          load(spec: {
+            contacts: true;
+          }): Promise<Iterable<{ id: number; contacts: Iterable<{ id: number }> }>>;
+        };
+      }
+    )
+      .browse([alone, both])
+      .load({ contacts: true });
+    const rows = [...loaded].map((r) => ({ id: r.id, contacts: [...r.contacts].map((c) => c.id) }));
+    const of = (id: number) =>
+      (rows.find((x) => x.id === id)?.contacts ?? []).sort((x, y) => x - y);
+    return { alone: of(alone), both: of(both) };
+  });
 
 beforeAll(async () => {
   erp = await testInstallation({
-    modules: [base, settings, accounting],
+    modules: [base, settings, accounting, calendarApp],
     users: { maria: ['account.manager', 'contacts.manager'] },
   });
   await system(async (env) => {
@@ -59,6 +82,24 @@ beforeAll(async () => {
     ).ids as [number];
     [child] = (await partners.create([{ name: 'Rina Akter', parent: duplicate }])).ids as [number];
     await partners.create([{ name: 'Somebody Else', email: 'else@example.com' }]);
+    const repeating = model(env, 'calendar.recurrence');
+    const [{ id: organizer } = { id: 0 }] = await env.sql<{ id: number }>`
+      SELECT id FROM res_users WHERE login = 'admin'`;
+    const when = {
+      count: 4,
+      start: new Date('2026-12-07T04:00:00Z'),
+      stop: new Date('2026-12-07T05:00:00Z'),
+    };
+    [alone] = (
+      await repeating.create([
+        { name: 'Weekly order call', ...when, organizer, contacts: { set: [duplicate] } },
+      ])
+    ).ids as [number];
+    [both] = (
+      await repeating.create([
+        { name: 'Monthly review', ...when, organizer, contacts: { set: [duplicate, keep] } },
+      ])
+    ).ids as [number];
     const [journal] = (await model(env, 'account.journal').search({ where: { type: 'sale' } })).ids;
     const [income] = (await model(env, 'account.account').search({ where: { code: '4000' } })).ids;
     const [{ currency_id: currency } = { currency_id: 0 }] = await env.sql<{ currency_id: number }>`
@@ -136,7 +177,10 @@ test('a merge moves every link to the contact kept and archives the other; Undo 
   expect(merged.status, JSON.stringify(merged.json)).toBe(200);
   expect(merged.json.moved['res.partner']).toBe(1);
   expect(merged.json.moved['account.move']).toBe(1);
+  expect(merged.json.moved['calendar.recurrence']).toBe(2);
   expect(await links()).toEqual({ parent: keep, partner: keep, active: false });
+  // The record kept takes the duplicate's place in each set, once.
+  expect(await invited()).toEqual({ alone: [keep], both: [keep] });
   // No longer a duplicate.
   const after = await call('GET', '/api/v1/settings/duplicates', 'admin');
   expect(after.json.groups.filter((g: { key: string }) => g.key === 'Email')).toHaveLength(0);
@@ -156,6 +200,11 @@ test('a merge moves every link to the contact kept and archives the other; Undo 
   const undone = await call('POST', `/api/v1/settings/merges/${merged.json.id}/undo`, 'admin');
   expect(undone.status, JSON.stringify(undone.json)).toBe(200);
   expect(await links()).toEqual({ parent: duplicate, partner: duplicate, active: true });
+  // Back as they were: the contact kept stays only where it was invited before.
+  expect(await invited()).toEqual({
+    alone: [duplicate],
+    both: [keep, duplicate].sort((a, b) => a - b),
+  });
   const twice = await call('POST', `/api/v1/settings/merges/${merged.json.id}/undo`, 'admin');
   expect(twice.status).toBe(409);
 });

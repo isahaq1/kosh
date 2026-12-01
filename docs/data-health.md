@@ -114,16 +114,16 @@ An Administrator reviews the groups and merges the ones that are one record, on 
 A merge:
 
 - **moves every link** to the record kept: each relation of an installed model to it (a child contact, an order's
-  customer, a draft invoice's partner) and each record that refers to it by model and id (the chatter, followers,
-  activities, attachments) — found from the models themselves, so an app installed tomorrow is covered;
+  customer, a draft invoice's partner), each many-to-many set it is in (the contacts invited to an event, a tender's
+  vendors: the duplicate leaves the set and the record kept joins it, once) and each record that refers to it by
+  model and id (the chatter, followers, activities, attachments) — found from the models themselves, so an app
+  installed tomorrow is covered;
 - **archives** the duplicate, never deletes it;
 - goes through the ORM as the system: every move is audited and every constraint still applies. A link that may
   not be changed — the partner of a **posted** entry — refuses the merge with the reason, and nothing is kept:
   archive that duplicate instead;
 - is **undone for 7 days**: every link moved goes back (unless a person moved it elsewhere since) and the duplicate
-  is restored.
-
-Many-to-many relations to the merged record are not moved yet.
+  is restored; in a many-to-many set the duplicate comes back, and the record kept stays only where it was before.
 
 Your own module declares its duplicates the same way:
 
@@ -136,5 +136,4 @@ export const library = defineModule({
 
 ## Not yet
 
-Many-to-many relations to a merged record, merging by an app's own managers, and the check labels in Bangla on the
-page (they are served in English).
+Merging by an app's own managers, and the check labels in Bangla on the page (they are served in English).

@@ -110,6 +110,10 @@ interface Moved {
   readonly field: string;
   readonly from: number;
   readonly ids: readonly number[];
+  /** A many-to-many link: the duplicate was taken out of these records' set and the record kept put in. */
+  readonly many?: true;
+  /** Of {@link ids}, those that had the record kept already: an undo leaves it there. */
+  readonly hadKeep?: readonly number[];
 }
 
 export interface MergeResult {
@@ -201,8 +205,49 @@ export async function mergeRecords(
     }
   };
 
+  // Many-to-many links (an event's guests, a document's members): the duplicate leaves the set, the record kept
+  // joins it once.
+  const moveMany = async (name: string, field: string, label: string): Promise<void> => {
+    for (const from of merge) {
+      const found = await model(all, name).search({
+        where: { [field]: { any: { id: from } } },
+        limit: 100_000,
+      });
+      if (found.length === 0) continue;
+      const had = await model(all, name).search({
+        where: { id: { in: [...found.ids] }, [field]: { any: { id: input.keep } } },
+        limit: 100_000,
+      });
+      try {
+        await su.transaction(async (tx) => {
+          await model(everything(tx), name)
+            .browse(found.ids)
+            .write({ [field]: { unlink: [from], link: [input.keep] } });
+          await tx.flush();
+        });
+      } catch (error) {
+        const p = problemOf(error);
+        refuse(
+          `${found.length} ${label} cannot be moved to the record kept: ${p.status >= 500 && error instanceof Error ? error.message : p.detail}`,
+          'Records that may no longer be changed keep their link: archive the duplicate instead of merging it.',
+        );
+      }
+      moved.push({
+        model: name,
+        field,
+        from,
+        ids: [...found.ids],
+        many: true,
+        hadKeep: [...had.ids],
+      });
+    }
+  };
+
   for (const other of models.values()) {
     if (other.name === 'kosh.merge') continue;
+    for (const f of other.fields)
+      if (f.kind === 'many2many' && f.target === input.model && !f.readonly)
+        await moveMany(other.name, f.key, `${other.label} (${f.label})`);
     // Each stored many-to-one to the model.
     for (const f of other.fields)
       if (f.stored && f.kind === 'many2one' && f.target === input.model && !f.readonly)
@@ -299,6 +344,19 @@ export async function undoMerge(su: Env, id: number, user: number): Promise<Merg
     );
   const all = everything(su);
   for (const m of (row['moved'] as Moved[] | null) ?? []) {
+    if (m.many === true) {
+      // The duplicate back in each set; the record kept out of those it was not in before.
+      const hadKeep = new Set(m.hadKeep ?? []);
+      const without = m.ids.filter((id) => !hadKeep.has(id));
+      await model(all, m.model)
+        .browse(m.ids)
+        .write({ [m.field]: { link: [m.from] } });
+      if (without.length > 0)
+        await model(all, m.model)
+          .browse(without)
+          .write({ [m.field]: { unlink: [log.keep] } });
+      continue;
+    }
     // Only what still points at the record kept: what a person moved since stays where they put it.
     const still = await model(all, m.model).search({
       where: { id: { in: [...m.ids] }, [m.field]: log.keep },

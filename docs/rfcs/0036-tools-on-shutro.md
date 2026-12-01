@@ -253,3 +253,9 @@ Answered 2026-11-17 with the proposals: XLSX only; Administrators merge; generat
   The E2E API port can now be moved (`KOSH_E2E_API_PORT`) when another program holds 3100. RFC 0036 complete but for
   its leftovers: many-to-many links in a merge, merging by app managers, a merge refused by posted entries, the
   notification's text in English, the generated page not opened in a browser.
+- **Leftover (2026-12-01): many-to-many links in a merge.** Each writable many-to-many of an installed model to the
+  merged model is searched for the duplicate; the duplicate is unlinked and the record kept linked in one write per
+  set of records, through the ORM as the system — a refusal refuses the merge like a many-to-one. The log keeps the
+  records and which of them had the record kept already, so Undo links the duplicate back and unlinks the record
+  kept only where it was not before. Tested with the contacts invited to repeating Agenda events (one set with the
+  duplicate alone, one with both). Left: merging by app managers, the notification's text in English.
