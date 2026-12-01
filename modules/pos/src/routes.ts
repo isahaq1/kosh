@@ -13,6 +13,7 @@
  * - `GET  /api/v1/counter/held?shop=`              the shop's held sales (RFC 0040 §6)
  * - `POST /api/v1/counter/held`                    `{ session, label, partner?, lines, total }`: a sale held
  * - `POST /api/v1/counter/held/:id/recall`         the held sale's lines, and it is gone: served once
+ * - `POST /api/v1/counter/held/:id/void`           `{ session, reason, approval? }`: gone, with a manager's approval
  * - `GET  /api/v1/counter/sessions/:id/display`    what the customer display shows (RFC 0040 §5)
  * - `PUT  /api/v1/counter/sessions/:id/display`    `{ shows }`: written by the register as the sale changes
  * - `GET  /api/v1/counter/pin`, `PUT …/pin`        whether one's manager PIN is set; `{ pin }` sets it (RFC 0040 §6)
@@ -679,14 +680,112 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
             'Not found',
             'This held sale was recalled already, or never was.',
           );
+        // The row locked first: when two registers recall it at once, the second waits here and is refused as a
+        // conflict (409, try again — and then it is gone) before anything else is done. Served once.
+        const [locked] = await env.sql<{ id: string | number }>`
+          SELECT id FROM pos_held WHERE id = ${id} FOR UPDATE`;
+        if (locked === undefined) throw missing();
         const [h] = await find();
         if (h === undefined) throw missing();
         const out = heldOut(h as never);
-        // Deleted before it is returned: when two registers recall it at once, the database lets one delete it
-        // and refuses the other as a conflict (409, try again — and then it is gone). Served once.
-        await held.browse([h.id]).unlink();
+        // Read as the cashier above; taken away as the system (cashiers do not delete held sales themselves).
+        await env.asSuperuser({ reason: 'a held sale recalled' }, async (su) => {
+          await su.model('pos.held').browse([h.id]).unlink();
+          await su.flush();
+        });
         await env.flush();
         return { held: out };
+      },
+      { write: true },
+    );
+  });
+
+  // A held sale voided (RFC 0040 §6): nobody came back for it. The reason, and a manager — their approval for a
+  // void, used once, or the person is one (`pos.override`); kept in the session's approvals.
+  app.post('/api/v1/counter/held/:id/void', async (request) => {
+    const id = idOf((request.params as { id?: unknown }).id, 'held sale');
+    const body = (request.body ?? {}) as {
+      session?: unknown;
+      approval?: unknown;
+      reason?: unknown;
+    };
+    const session = idOf(body.session, 'session');
+    const reason = text(body.reason);
+    if (reason === '' || reason.length > 200)
+      throw new HttpProblem(
+        400,
+        'reason-needed',
+        'Reason needed',
+        'Say why, in 1 to 200 characters.',
+      );
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        const current = await openSession(env, session);
+        const [h] = await env
+          .model('pos.held')
+          .search({ where: { id: id as Id<'pos.held'> }, limit: 1 });
+        if (h === undefined)
+          throw new HttpProblem(
+            404,
+            'missing-record',
+            'Not found',
+            'This held sale is gone already.',
+          );
+        let mayOverride = false;
+        try {
+          mayOverride = env.access.has('pos.override');
+        } catch {
+          mayOverride = false;
+        }
+        await env.asSuperuser({ reason: 'a held sale voided' }, async (su) => {
+          if (body.approval === undefined || body.approval === null) {
+            if (!mayOverride)
+              throw new HttpProblem(
+                403,
+                'approval-needed',
+                'A manager’s PIN is needed',
+                'Voiding a held sale needs a manager’s approval.',
+              );
+            await su.model('pos.approval').create([
+              {
+                session: current.id,
+                action: 'void',
+                reason: `${h.label}: ${reason}`,
+                manager: env.userId,
+                cashier: env.userId,
+                used: true,
+              } as never,
+            ]);
+          } else {
+            const approval = idOf(body.approval, 'approval');
+            const [a] = await (
+              await su
+                .model('pos.approval')
+                .search({ where: { id: approval as Id<'pos.approval'> }, limit: 1 })
+            ).load({ session: true });
+            if (
+              a === undefined ||
+              a.session.id !== current.id ||
+              a.action !== 'void' ||
+              a.used ||
+              Date.now() - a.at.getTime() > APPROVAL_MS
+            )
+              throw new HttpProblem(
+                403,
+                'approval-invalid',
+                'Approval not valid',
+                'The manager’s approval is used, too old, or for something else: ask again.',
+              );
+            await su
+              .model('pos.approval')
+              .browse([a.id])
+              .write({ used: true } as never);
+          }
+          await su.model('pos.held').browse([h.id]).unlink();
+          await su.flush();
+        });
+        return { voided: id };
       },
       { write: true },
     );
@@ -827,13 +926,15 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
     const pin = text(body.pin);
     const reason = text(body.reason);
     const action =
-      body.action === 'cash_out' ? 'cash_out' : body.action === 'override' ? 'override' : null;
+      body.action === 'cash_out' || body.action === 'override' || body.action === 'void'
+        ? body.action
+        : null;
     if (action === null)
       throw new HttpProblem(
         400,
         'invalid-action',
         'Invalid action',
-        'An approval is for `override` or `cash_out`.',
+        'An approval is for `override`, `cash_out` or `void`.',
       );
     if (reason === '' || reason.length > 200)
       throw new HttpProblem(

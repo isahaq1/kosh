@@ -827,7 +827,11 @@ export const PosApproval = defineModel('pos.approval', {
   fields: {
     session: f.many2one('pos.session', { required: true, ondelete: 'cascade' }),
     action: f.selection(
-      { override: 'Price or discount', cash_out: 'Cash out of the drawer' },
+      {
+        override: 'Price or discount',
+        cash_out: 'Cash out of the drawer',
+        void: 'A held sale voided',
+      },
       { required: true, help: 'What the manager allowed.' },
     ),
     reason: f.char({ size: 200, required: true }),
@@ -899,7 +903,8 @@ export const PosHeld = defineModel('pos.held', {
   recName: 'label',
   order: ['id asc'],
   companyScoped: { required: true },
-  access: { 'pos.cashier': ['read', 'create', 'unlink'], 'pos.manager': ALL },
+  // Taken away by a recall, or voided with a manager's approval: never deleted through the API by a cashier.
+  access: { 'pos.cashier': ['read', 'create'], 'pos.manager': ALL },
   fields: {
     shop: f.many2one('pos.shop', { required: true, ondelete: 'cascade' }),
     session: f.many2one('pos.session', { ondelete: 'set null', label: 'Held in session' }),

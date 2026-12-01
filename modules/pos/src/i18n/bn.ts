@@ -1,5 +1,6 @@
 /** Bangla for the module's labels, keyed by their English text (RFC 0023 §3.1; `pnpm i18n:extract`). */
 export const bn: Readonly<Record<string, string>> = {
+  'A held sale voided': 'একটি অপেক্ষমাণ বিক্রয় বাতিল',
   'A manager has one PIN.': 'একজন ম্যানেজারের একটিই পিন থাকে।',
   'A sale is paid when its lines are in, the payments cover the total and the session is open.':
     'লাইন যোগ হলে, পেমেন্টে মোট অঙ্ক পূরণ হলে এবং সেশন খোলা থাকলে বিক্রয়টি পরিশোধিত হয়।',

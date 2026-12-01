@@ -298,6 +298,24 @@ test('a manager sets a PIN; a cashier gets a discount and cash out with it, a wr
   await cash.getByLabel('Manager’s PIN').fill('2580');
   await cash.getByRole('button', { name: 'Cash out' }).last().click();
   await expect(page.getByText(/50 taken out of the drawer/)).toBeVisible();
+  // A held sale nobody comes back for: voided with the reason and the manager's PIN.
+  await page.getByRole('combobox', { name: 'Search or scan' }).focus();
+  await page.keyboard.type('steel beam');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: /Quantity of Steel beam/ })).toHaveValue('1');
+  await page.keyboard.press('F7');
+  await expect(page.getByText(/Held: Held sale \d+/)).toBeVisible();
+  await page.keyboard.press('Shift+F7');
+  const heldList = page.getByRole('dialog', { name: 'Held sales' });
+  await heldList
+    .getByRole('button', { name: /^Void Held sale \d+/ })
+    .first()
+    .click();
+  await heldList.getByLabel('Why it is voided').fill('Customer left');
+  await heldList.getByLabel('Manager’s PIN').fill('2580');
+  await heldList.getByRole('button', { name: 'Void the held sale' }).click();
+  await expect(page.getByText(/Voided: Held sale \d+/)).toBeVisible();
+  await page.keyboard.press('Escape');
   await closeRegister();
 });
 

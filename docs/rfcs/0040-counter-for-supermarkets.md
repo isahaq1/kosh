@@ -297,4 +297,8 @@ suites, and a commit.
 - **Holding offline**: a hold that fails for want of the network keeps the sale on the device (per shop), listed
   first in *Held* as *On this device* and recalled from it; once the held sales load again from the server, each
   is handed over and leaves the device. E2E with the browser offline.
-- **Still left**: a virtualized cart (a trolley is tens of lines), the PIN for voids after a hold.
+- **Voids after a hold**: `POST /counter/held/:id/void` with the reason and a manager's approval for `void` (or
+  the person is a manager), recorded among the session's approvals; cashiers lost the right to delete held sales
+  through the API. A recall now locks the held sale's row first (`FOR UPDATE`): the second of two registers
+  recalling at once waits and is refused as a conflict before anything else runs.
+- **Still left**: a virtualized cart (a trolley is tens of lines).

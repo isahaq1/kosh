@@ -648,7 +648,7 @@ test('a held sale waits for any register of the shop and is recalled once (RFC 0
   // The other finds it gone (404) or is refused as a conflict (409) when both deleted at the same instant.
   const statuses = recalls.map((r) => r.status).sort();
   expect(statuses[0], JSON.stringify(recalls.map((r) => r.json))).toBe(200);
-  expect([404, 409]).toContain(statuses[1]);
+  expect([404, 409], JSON.stringify(recalls.map((r) => r.json))).toContain(statuses[1]);
   const served = recalls.find((r) => r.status === 200);
   expect(served?.json.held).toMatchObject({ label: 'Mr Karim', lines: [line], total: '240' });
   expect(
@@ -790,6 +790,45 @@ test('a manager’s PIN allows a discount or cash out once; wrong PINs pause the
       })
     ).status,
   ).toBe(404);
+
+  // A held sale nobody came back for: voided with the reason and a manager's approval for a void — never by the
+  // cashier alone, never through the API's delete.
+  const held = await call('rahim', 'POST', '/api/v1/counter/held', {
+    session,
+    label: 'Left at the counter',
+    lines: [{ product: ids['tea'], quantity: '1' }],
+    total: '250',
+  });
+  expect(held.status, JSON.stringify(held.json)).toBe(201);
+  const heldId = held.json.held.id as number;
+  const voiding = (body: Record<string, unknown>) =>
+    call('rahim', 'POST', `/api/v1/counter/held/${heldId}/void`, {
+      session,
+      reason: 'Never came back',
+      ...body,
+    });
+  expect((await voiding({})).status).toBe(403);
+  expect(
+    (await call('rahim', 'GET', `/api/v1/counter/held?shop=${ids['shop']}`)).json.held.length,
+  ).toBeGreaterThan(0);
+  const deleted = await host.server.app.inject({
+    method: 'DELETE',
+    url: `/api/v1/models/pos.held/${heldId}`,
+    headers: { authorization: `Bearer ${tokens.get('rahim')}` },
+  });
+  expect(deleted.statusCode).toBe(403);
+  const forCashOut = await approve('2580', 'cash_out');
+  expect((await voiding({ approval: forCashOut.json.approval.id })).status).toBe(403);
+  const forVoid = await approve('2580', 'void');
+  expect(forVoid.status, JSON.stringify(forVoid.json)).toBe(201);
+  const voided = await voiding({ approval: forVoid.json.approval.id });
+  expect(voided.status, JSON.stringify(voided.json)).toBe(200);
+  expect(
+    (await call('rahim', 'GET', `/api/v1/counter/held?shop=${ids['shop']}`)).json.held.map(
+      (h: { id: number }) => h.id,
+    ),
+  ).not.toContain(heldId);
+  expect((await voiding({ approval: forVoid.json.approval.id })).status).toBe(404);
 
   // Three wrong PINs in a row pause the register: even the right one waits.
   expect((await approve('1357')).status).toBe(403);

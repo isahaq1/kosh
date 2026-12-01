@@ -906,7 +906,7 @@ export function Register({ api }: PageProps): ReactElement {
   const [pin, setPin] = useState('');
   const [pinProblem, setPinProblem] = useState<string | null>(null);
   const askManager = async (
-    action: 'override' | 'cash_out',
+    action: 'override' | 'cash_out' | 'void',
     why: string,
   ): Promise<number | null> => {
     try {
@@ -1148,6 +1148,32 @@ export function Register({ api }: PageProps): ReactElement {
       void queryClient.invalidateQueries({ queryKey: ['counter', 'held'] });
     })();
   }, [held.isSuccess, held.dataUpdatedAt, deviceHeld.length, sessionId]);
+  // A held sale nobody came back for, voided with the reason and a manager's PIN (RFC 0040 §6).
+  const [voiding, setVoiding] = useState<Held | null>(null);
+  const [voidReason, setVoidReason] = useState('');
+  const voidHeld = useMutation({
+    mutationFn: async (h: Held) => {
+      let approval: number | undefined;
+      if (!isManager) {
+        const got = await askManager('void', voidReason.trim());
+        if (got === null) return null;
+        approval = got;
+      }
+      return api.call('POST', `/api/v1/counter/held/${h.id}/void`, {
+        session: sessionId,
+        reason: voidReason.trim(),
+        ...(approval === undefined ? {} : { approval }),
+      });
+    },
+    onSuccess: (r, h) => {
+      if (r === null) return;
+      setVoiding(null);
+      setVoidReason('');
+      setNotice(t('voidedNote', { label: h.label }));
+      void queryClient.invalidateQueries({ queryKey: ['counter', 'held'] });
+    },
+    onError: (e) => setPinProblem(e instanceof Error ? e.message : String(e)),
+  });
   // A sale held on this device brought back, without the server.
   const recallFromDevice = (d: DeviceHeld): void => {
     const byId = new Map(products.map((p) => [p.id, p]));
@@ -2223,6 +2249,59 @@ export function Register({ api }: PageProps): ReactElement {
                       {format.decimal(h.total)}
                     </span>
                   </Button>
+                  {voiding?.id === h.id ? (
+                    <form
+                      className="mt-2 grid gap-2 rounded-md border p-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!voidHeld.isPending) voidHeld.mutate(h);
+                      }}
+                    >
+                      <Input
+                        aria-label={t('voidReason')}
+                        placeholder={t('voidReason')}
+                        value={voidReason}
+                        maxLength={200}
+                        onChange={(e) => setVoidReason(e.target.value)}
+                      />
+                      {isManager ? null : (
+                        <Input
+                          aria-label={t('managerPin')}
+                          placeholder={t('managerPin')}
+                          type="password"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          maxLength={6}
+                          value={pin}
+                          onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+                        />
+                      )}
+                      {pinProblem === null ? null : <Alert tone="danger">{pinProblem}</Alert>}
+                      <Button
+                        type="submit"
+                        size="sm"
+                        variant="secondary"
+                        disabled={voidReason.trim() === '' || voidHeld.isPending}
+                      >
+                        {t('voidConfirm')}
+                      </Button>
+                    </form>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="mt-1"
+                      aria-label={t('voidHeld', { label: h.label })}
+                      onClick={() => {
+                        setVoiding(h);
+                        setVoidReason('');
+                        setPin('');
+                        setPinProblem(null);
+                      }}
+                    >
+                      {t('void')}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
