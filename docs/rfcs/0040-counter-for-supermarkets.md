@@ -115,7 +115,8 @@ Idle, it shows the shop's message or offers. No IoT box.
 
 - The catalogue is cached on the device (IndexedDB) with its barcodes and prices, refreshed by changes, so a scan
   is matched in milliseconds and the register works offline (sales queue as today).
-- The cart list is virtualized; nothing is re-rendered per keystroke but the scan box.
+- Nothing is re-rendered per keystroke but the scan box: each cart line is drawn by a memoized row (decided
+  2026-12-01 instead of virtualizing, which would take lines out of the page for screen readers and the keyboard).
 - Budgets measured in E2E: a scan to its line on screen < 50 ms; Pay to ready for the next sale < 1 s;
   a 20 000-item catalogue loads in < 2 s.
 
@@ -301,4 +302,12 @@ suites, and a commit.
   the person is a manager), recorded among the session's approvals; cashiers lost the right to delete held sales
   through the API. A recall now locks the held sale's row first (`FOR UPDATE`): the second of two registers
   recalling at once waits and is refused as a conflict before anything else runs.
-- **Still left**: a virtualized cart (a trolley is tens of lines).
+- **The cart at hundreds of lines (2026-12-01).** Measured first, in the browser, with a held sale of 200 lines
+  recalled: a scan took 24–35 ms to show and typing in the scan box 40 ms a key against 14 ms on an empty sale — the
+  whole cart was drawn again on every keystroke, which §5 said it would not be. Each line is now a memoized
+  `CartRow` with one actions object made once (setters and refs only), so a keystroke draws no line and a scan only
+  the one it changed: a scan in 7–15 ms, typing as fast as on an empty sale (212 ms for twelve keys against 189 ms).
+  Not virtualized: every line stays in the page for screen readers, the keyboard and the browser's own search. The
+  measurement is not kept as a test (it makes 200 products in the shared E2E data); the 50 ms scan budget stays.
+  Found on the way: 25 products created at once through the REST API hung the E2E server (one at a time, 150 ms
+  each) — to look into. RFC 0040's leftovers are done.

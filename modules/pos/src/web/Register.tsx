@@ -16,7 +16,7 @@ import {
   useKosh,
 } from '@kosh/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { codeMatches, readScaleBarcode, type ScaleLayout } from '../barcodes.js';
 import { keptCatalogue, loadCatalogue } from './catalogue.js';
@@ -234,6 +234,125 @@ function lineTax(line: CartLine, pricesIncludeTax: boolean): number {
   return amount - (amount - fixed) / (1 + percent / 100);
 }
 
+/** What a cart line may do; one object for the life of the register, so lines that did not change are not drawn again. */
+interface CartActions {
+  select(id: number): void;
+  setQuantity(id: number, quantity: number): void;
+  remove(id: number): void;
+  backToScan(): void;
+}
+
+/**
+ * A line of the sale. Memoized: a keystroke in the scan box or a scan draws again only the line that changed, so a
+ * trolley of hundreds of lines stays as quick as an empty sale — every line stays in the page for screen readers and
+ * the keyboard (no virtualization).
+ */
+const CartRow = memo(function CartRow({
+  line: l,
+  index,
+  selected: isSelected,
+  pricesIncludeTax,
+  actions,
+}: {
+  readonly line: CartLine;
+  readonly index: number;
+  readonly selected: boolean;
+  readonly pricesIncludeTax: boolean;
+  readonly actions: CartActions;
+}): ReactElement {
+  const { t } = useTranslation('pos');
+  const { format } = useKosh();
+  return (
+    <tr
+      aria-selected={isSelected}
+      onClick={() => actions.select(l.product.id)}
+      className={`cursor-pointer border-t ${isSelected ? 'bg-accent/60' : 'hover:bg-muted/50'}`}
+    >
+      <td className="px-2 py-2 tabular-nums text-muted-foreground">{index + 1}</td>
+      <td className="truncate px-2 py-2 text-base font-medium">{l.product.name}</td>
+      <td className="px-1 py-1">
+        <span className="inline-flex items-center gap-0.5">
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={t('less', { name: l.product.name })}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (l.quantity <= 1) actions.remove(l.product.id);
+              else actions.setQuantity(l.product.id, l.quantity - 1);
+              actions.backToScan();
+            }}
+          >
+            −
+          </Button>
+          <input
+            id={`counter-qty-${l.product.id}`}
+            aria-label={t('quantityOf', { name: l.product.name })}
+            inputMode="decimal"
+            className="w-14 rounded border bg-surface px-1 py-1 text-center text-base tabular-nums"
+            value={String(l.quantity)}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => {
+              const q = numberOf(e.target.value);
+              if (Number.isFinite(q) && q >= 0) actions.setQuantity(l.product.id, q);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === 'Escape') {
+                e.preventDefault();
+                actions.backToScan();
+              }
+            }}
+          />
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={t('more', { name: l.product.name })}
+            onClick={(e) => {
+              e.stopPropagation();
+              actions.setQuantity(l.product.id, l.quantity + 1);
+              actions.backToScan();
+            }}
+          >
+            +
+          </Button>
+        </span>
+      </td>
+      <td className="hidden px-2 py-2 text-end tabular-nums text-muted-foreground sm:table-cell">
+        {l.price === undefined && (l.discount ?? 0) === 0 ? (
+          format.decimal(l.product.price)
+        ) : (
+          <span title={l.reason}>
+            <s className="me-1 opacity-60">{format.decimal(l.product.price)}</s>
+            <span className="text-foreground">{format.decimal(money(unitOf(l)))}</span>
+            {(l.discount ?? 0) > 0 ? (
+              <span className="ms-1 text-xs text-success">
+                −{format.decimal(String(l.discount))}%
+              </span>
+            ) : null}
+          </span>
+        )}
+      </td>
+      <td className="px-2 py-2 text-end text-base font-semibold tabular-nums">
+        {format.decimal(money(lineAmount(l, pricesIncludeTax)))}
+      </td>
+      <td className="px-1 py-1 text-end">
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={t('removeLine', { name: l.product.name })}
+          onClick={(e) => {
+            e.stopPropagation();
+            actions.remove(l.product.id);
+            actions.backToScan();
+          }}
+        >
+          ×
+        </Button>
+      </td>
+    </tr>
+  );
+});
+
 /** `3*` typed before an item: the quantity of the next item added (RFC 0040 §2). */
 const MULTIPLY = /^(\d+(?:[.,]\d+)?)\*(.*)$/;
 /** `*0.5` then Enter: the selected line's quantity. */
@@ -427,6 +546,25 @@ export function Register({ api }: PageProps): ReactElement {
     );
   const removeLine = (id: number): void =>
     setCart((lines) => lines.filter((l) => l.product.id !== id));
+  // The cart lines' actions, made once: they use only setters and refs.
+  const cartActions = useMemo<CartActions>(
+    () => ({
+      select: (id) => {
+        setSelected(id);
+        setTimeout(() => search.current?.focus(), 60);
+      },
+      setQuantity: (id, quantity) =>
+        setCart((lines) => lines.map((l) => (l.product.id === id ? { ...l, quantity } : l))),
+      remove: (id) => {
+        setCart((lines) => lines.filter((l) => l.product.id !== id));
+        setSelected((s) => (s === id ? null : s));
+      },
+      backToScan: () => {
+        setTimeout(() => search.current?.focus(), 60);
+      },
+    }),
+    [],
+  );
   // What the typed text matches, under the scan box (a scan's exact barcode never waits for this list).
   const results = query.trim() === '' ? [] : shown.slice(0, 8);
   // `3*` typed first: kept as the next item's quantity, the box keeps only what follows.
@@ -1734,105 +1872,16 @@ export function Register({ api }: PageProps): ReactElement {
                 </tr>
               </thead>
               <tbody>
-                {cart.map((l, index) => {
-                  const isSelected = l.product.id === selected;
-                  return (
-                    <tr
-                      key={l.product.id}
-                      aria-selected={isSelected}
-                      onClick={() => {
-                        setSelected(l.product.id);
-                        backToScan();
-                      }}
-                      className={`cursor-pointer border-t ${isSelected ? 'bg-accent/60' : 'hover:bg-muted/50'}`}
-                    >
-                      <td className="px-2 py-2 tabular-nums text-muted-foreground">{index + 1}</td>
-                      <td className="truncate px-2 py-2 text-base font-medium">{l.product.name}</td>
-                      <td className="px-1 py-1">
-                        <span className="inline-flex items-center gap-0.5">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={t('less', { name: l.product.name })}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (l.quantity <= 1) removeLine(l.product.id);
-                              else setQuantity(l.product.id, l.quantity - 1);
-                              backToScan();
-                            }}
-                          >
-                            −
-                          </Button>
-                          <input
-                            id={`counter-qty-${l.product.id}`}
-                            aria-label={t('quantityOf', { name: l.product.name })}
-                            inputMode="decimal"
-                            className="w-14 rounded border bg-surface px-1 py-1 text-center text-base tabular-nums"
-                            value={String(l.quantity)}
-                            onClick={(e) => e.stopPropagation()}
-                            onChange={(e) => {
-                              const q = numberOf(e.target.value);
-                              if (Number.isFinite(q) && q >= 0) setQuantity(l.product.id, q);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === 'Escape') {
-                                e.preventDefault();
-                                backToScan();
-                              }
-                            }}
-                          />
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={t('more', { name: l.product.name })}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setQuantity(l.product.id, l.quantity + 1);
-                              backToScan();
-                            }}
-                          >
-                            +
-                          </Button>
-                        </span>
-                      </td>
-                      <td className="hidden px-2 py-2 text-end tabular-nums text-muted-foreground sm:table-cell">
-                        {l.price === undefined && (l.discount ?? 0) === 0 ? (
-                          format.decimal(l.product.price)
-                        ) : (
-                          <span title={l.reason}>
-                            <s className="me-1 opacity-60">{format.decimal(l.product.price)}</s>
-                            <span className="text-foreground">
-                              {format.decimal(money(unitOf(l)))}
-                            </span>
-                            {(l.discount ?? 0) > 0 ? (
-                              <span className="ms-1 text-xs text-success">
-                                −{format.decimal(String(l.discount))}%
-                              </span>
-                            ) : null}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-2 py-2 text-end text-base font-semibold tabular-nums">
-                        {format.decimal(money(lineAmount(l, pricesIncludeTax)))}
-                      </td>
-                      <td className="px-1 py-1 text-end">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label={t('removeLine', { name: l.product.name })}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeLine(l.product.id);
-                            if (selected === l.product.id) setSelected(null);
-                            backToScan();
-                          }}
-                        >
-                          ×
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {cart.map((l, index) => (
+                  <CartRow
+                    key={l.product.id}
+                    line={l}
+                    index={index}
+                    selected={l.product.id === selected}
+                    pricesIncludeTax={pricesIncludeTax}
+                    actions={cartActions}
+                  />
+                ))}
               </tbody>
             </table>
           )}
