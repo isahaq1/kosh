@@ -19,6 +19,7 @@ import {
   paymentRows,
 } from './compute.js';
 import { FormulaError, parse, variablesOf } from './formula.js';
+import { type Frequency, paymentDateOf, periodOf } from './periods.js';
 import { variablesNow } from './variables.js';
 
 const officer = (env: Env) => env.administrator || env.groups.has('payroll.officer');
@@ -57,6 +58,89 @@ export function payrollWorker(context: Pick<ModuleContext, 'shutro'>): Worker {
     },
     { pollMs: 1000 },
   ) as unknown as Worker;
+}
+
+/** A run of the period, planned for a pay group (or for the people in none), and the one already there. */
+export interface PlannedRun {
+  readonly group: number | null;
+  readonly groupName: string | null;
+  readonly frequency: Frequency;
+  readonly from: string;
+  readonly to: string;
+  readonly paymentDate: string;
+  readonly title: string;
+  readonly people: number;
+  readonly existing: { readonly id: number; readonly name: string } | null;
+}
+
+/**
+ * The regular runs of the period that `date` falls in, one per active pay group by its calendar, and a monthly one
+ * for the running contracts in no group — when there are any. A run is there already when a regular run of the
+ * group, not cancelled, covers part of the period.
+ */
+export async function planRuns(env: Env, date: string): Promise<PlannedRun[]> {
+  const groups = await env.model('payroll.group').search({ order: ['name asc'] });
+  // How many running contracts each run pays: counted as the system — a Payroll officer does not read HR's
+  // contracts, and a count names nobody.
+  const people = (group: number | null): Promise<number> =>
+    env.asSuperuser(
+      { reason: 'people a payroll run pays' },
+      async (su) =>
+        (
+          await su.model('hr.contract').search({
+            where: { state: 'running', payGroup: group } as never,
+          })
+        ).length,
+    );
+  const month = (iso: string): string =>
+    new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  const plan: PlannedRun[] = [];
+  const targets: {
+    group: number | null;
+    name: string | null;
+    frequency: Frequency;
+    delay: number;
+  }[] = [
+    ...[...groups].map((g) => ({
+      group: g.id as number,
+      name: g.name,
+      frequency: (g.frequency ?? 'monthly') as Frequency,
+      delay: g.payDelay ?? 0,
+    })),
+    { group: null, name: null, frequency: 'monthly', delay: 0 },
+  ];
+  for (const t of targets) {
+    const count = await people(t.group);
+    if (t.group === null && count === 0) continue;
+    const { from, to } = periodOf(t.frequency, date);
+    const [existing] = await env.model('payroll.run').search({
+      where: {
+        kind: 'regular',
+        payGroup: t.group,
+        state: { ne: 'cancelled' },
+        dateFrom: { lte: to },
+        dateTo: { gte: from },
+      } as never,
+      limit: 1,
+    });
+    const when = t.frequency === 'monthly' ? month(from) : `${from} – ${to}`;
+    plan.push({
+      group: t.group,
+      groupName: t.name,
+      frequency: t.frequency,
+      from,
+      to,
+      paymentDate: paymentDateOf(to, t.delay),
+      title: t.name === null ? `Salaries ${when}` : `${t.name}: ${when}`,
+      people: count,
+      existing: existing === undefined ? null : { id: existing.id as number, name: existing.name },
+    });
+  }
+  return plan;
 }
 
 export function registerPayrollRoutes(context: ModuleContext): void {
@@ -111,6 +195,76 @@ export function registerPayrollRoutes(context: ModuleContext): void {
       // Acting as the system is recorded: the request writes.
       { write: true },
     );
+  });
+
+  // The period's runs, one per pay group by its own calendar, and one for the people in no group (RFC 0039):
+  // `GET …/plan?date=` says what would be drafted, `POST …/draft { date }` drafts the runs that are not there.
+  const dateOf = (value: unknown): string => {
+    const date = typeof value === 'string' ? value : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))
+      throw new HttpProblem(400, 'bad-request', 'Which day', 'date is a day: 2026-11-30.');
+    return date;
+  };
+  app.get('/api/v1/payroll/runs/plan', async (request) => {
+    const date = dateOf((request.query as { date?: unknown }).date);
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        if (!officer(env))
+          throw new HttpProblem(
+            403,
+            'access',
+            'Payroll officers',
+            'This needs the Payroll officer role.',
+          );
+        return { runs: await planRuns(env, date) };
+      },
+      // Counting as the system is recorded: the request writes.
+      { write: true },
+    );
+  });
+  app.post('/api/v1/payroll/runs/draft', async (request, reply) => {
+    const date = dateOf((request.body as { date?: unknown } | null)?.date);
+    const runs = await request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        if (!officer(env))
+          throw new HttpProblem(
+            403,
+            'access',
+            'Payroll officers',
+            'This needs the Payroll officer role.',
+          );
+        const planned = await planRuns(env, date);
+        const out = [];
+        for (const r of planned) {
+          if (r.existing !== null) {
+            out.push({ ...r, drafted: false });
+            continue;
+          }
+          const made = await env.model('payroll.run').create([
+            {
+              title: r.title,
+              kind: 'regular',
+              dateFrom: r.from,
+              dateTo: r.to,
+              paymentDate: r.paymentDate,
+              ...(r.group === null ? {} : { payGroup: r.group }),
+            } as never,
+          ]);
+          await env.flush();
+          const [run] = await env.model('payroll.run').browse(made.ids);
+          out.push({
+            ...r,
+            existing: run === undefined ? null : { id: run.id, name: run.name },
+            drafted: true,
+          });
+        }
+        return out;
+      },
+      { write: true },
+    );
+    return reply.status(201).send({ runs });
   });
 
   app.post('/api/v1/payroll/runs/:id/correction', async (request, reply) => {

@@ -394,6 +394,8 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
         { header: 'Name', field: 'name' },
         { header: 'Code', field: 'code' },
         { header: 'Note', field: 'note' },
+        { header: 'Paid', field: 'frequency' },
+        { header: 'Paid days after the period', field: 'payDelay' },
       ],
     },
     {
@@ -514,6 +516,12 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
   },
   actions: {
     'payroll.action_runs': action(PayrollRun, { label: 'Runs', views: ['list', 'form'] }),
+    // One run per pay group by its calendar, at once (RFC 0039).
+    'payroll.action_draft': {
+      type: 'client',
+      page: 'payroll.DraftRuns',
+      label: 'Draft the period’s runs',
+    },
     'payroll.action_slips': action(PayrollSlip, {
       label: 'Payslips',
       views: ['list', 'form', 'pivot'],
@@ -551,6 +559,14 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
       label: 'Runs',
       action: 'payroll.action_runs',
       sequence: 1,
+    },
+    {
+      id: 'payroll.draft',
+      parent: 'payroll.root',
+      label: 'Draft the period’s runs',
+      action: 'payroll.action_draft',
+      sequence: 1,
+      visibleTo: ['payroll.officer'],
     },
     {
       id: 'payroll.slips',
@@ -850,13 +866,20 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
       ],
       chatter: true,
     })),
-    'payroll.group.list': list(PayrollGroup, { columns: ['name', 'code'] }),
+    'payroll.group.list': list(PayrollGroup, {
+      columns: ['name', 'code', 'frequency', 'payDelay'],
+    }),
     'payroll.group.form': form(PayrollGroup, (k) => ({
       header: { buttons: [] },
       sheet: [
         k.group('main', ['name', 'code', 'note'], {
           description:
             'The people paid together. Name the group on their contracts; a run of the group pays them.',
+        }),
+        k.group('calendar', ['frequency', 'payDelay'], {
+          label: 'Calendar',
+          description:
+            'How often the group is paid and how long after its period ends. Payroll › Draft the period’s runs makes each group’s run by it; a weekly or half-month group’s structure pays by the days or hours worked.',
         }),
       ],
     })),

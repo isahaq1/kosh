@@ -9,6 +9,8 @@ export const bn: Readonly<Record<string, string>> = {
     'সংশোধনী: সংশোধিত রানে ব্যক্তির বেতন স্লিপের নিট।',
   'A final settlement is approved by a Payroll manager, never one’s own — and once it is computed.':
     'চূড়ান্ত নিষ্পত্তি অনুমোদন করেন একজন পে-রোল ব্যবস্থাপক, কখনো নিজেরটি নয় — এবং হিসাব হওয়ার পরেই।',
+  'A group is paid 0 to 31 days after its period ends.':
+    'সময়কাল শেষ হওয়ার ০ থেকে ৩১ দিন পরে একটি গ্রুপকে বেতন দেওয়া হয়।',
   'A loan and its instalment are positive, the instalment no more than the loan.':
     'ঋণ ও তার কিস্তি ধনাত্মক হবে, কিস্তি ঋণের চেয়ে বেশি হবে না।',
   'A rule ends on or after it starts.': 'নিয়ম শুরুর দিন বা তার পরে শেষ হয়।',
@@ -47,6 +49,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Being repaid: each approved run deducts the instalment until nothing remains.':
     'পরিশোধ চলছে: কিছু বাকি না থাকা পর্যন্ত প্রতিটি অনুমোদিত রান কিস্তি কর্তন করে।',
   Branch: 'শাখা',
+  Calendar: 'ক্যালেন্ডার',
   Cancel: 'বাতিল করুন',
   Cancelled: 'বাতিল',
   Cash: 'নগদ',
@@ -86,6 +89,7 @@ export const bn: Readonly<Record<string, string>> = {
   Deductions: 'কর্তনসমূহ',
   'Display Name': 'প্রদর্শিত নাম',
   Draft: 'খসড়া',
+  'Draft the period’s runs': 'সময়কালের রান খসড়া করুন',
   Employee: 'কর্মী',
   'Employee (own payslips once approved)': 'কর্মী (অনুমোদনের পর নিজের বেতন স্লিপ)',
   'Employee: ______________   For the company: ______________':
@@ -115,8 +119,12 @@ export const bn: Readonly<Record<string, string>> = {
   'How far the computation is. The run is approved once everybody is computed.':
     'হিসাব কতদূর এগিয়েছে। সবার হিসাব শেষ হলে রান অনুমোদন করা হয়।',
   'How it came about': 'কীভাবে হিসাব হলো',
+  'How many days after its period ends the group is paid: 0 on the last day, 7 a week later.':
+    'সময়কাল শেষ হওয়ার কত দিন পরে গ্রুপকে বেতন দেওয়া হয়: ০ মানে শেষ দিনেই, ৭ মানে এক সপ্তাহ পরে।',
   'How many people the run pays; a large run is computed in the background, a batch at a time.':
     'রানে কতজনকে বেতন দেওয়া হয়; বড় রান পটভূমিতে, দফায় দফায় হিসাব হয়।',
+  'How often the group is paid and how long after its period ends. Payroll › Draft the period’s runs makes each group’s run by it; a weekly or half-month group’s structure pays by the days or hours worked.':
+    'গ্রুপকে কত ঘন ঘন এবং সময়কাল শেষ হওয়ার কত পরে বেতন দেওয়া হয়। পে-রোল › সময়কালের রান খসড়া করুন এ অনুযায়ী প্রতিটি গ্রুপের রান তৈরি করে; সাপ্তাহিক বা অর্ধমাসিক গ্রুপের কাঠামো কাজের দিন বা ঘণ্টা অনুযায়ী বেতন দেয়।',
   ID: 'আইডি',
   'In capitals; later rules read this rule’s amount by it (BASIC, HOUSE_RENT…).':
     'বড় হাতের অক্ষরে; পরের নিয়মগুলো এটি দিয়ে এই নিয়মের অঙ্ক পড়ে (BASIC, HOUSE_RENT…)।',
@@ -140,6 +148,9 @@ export const bn: Readonly<Record<string, string>> = {
   Mine: 'আমার',
   'Mobile wallet': 'মোবাইল ওয়ালেট',
   Month: 'মাস',
+  Monthly: 'মাসিক',
+  'Monthly; twice a month (the 1st to the 15th, the 16th to the month’s end); weekly (Monday to Sunday).':
+    'মাসিক; মাসে দুবার (১ থেকে ১৫ তারিখ, ১৬ থেকে মাসের শেষ); সাপ্তাহিক (সোমবার থেকে রবিবার)।',
   Nagad: 'নগদ (Nagad)',
   Name: 'নাম',
   Net: 'নিট',
@@ -164,6 +175,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Paid by': 'পরিশোধের মাধ্যম',
   'Paid by the company on top of the gross (its share of the provident fund…).':
     'মোট বেতনের অতিরিক্ত প্রতিষ্ঠান যা পরিশোধ করে (ভবিষ্য তহবিলে তার অংশ…)।',
+  'Paid days after the period': 'সময়কালের যত দিন পরে বেতন',
   'Paid on': 'পরিশোধের তারিখ',
   Parameters: 'প্যারামিটারসমূহ',
   Pay: 'পরিশোধ',
@@ -303,6 +315,7 @@ export const bn: Readonly<Record<string, string>> = {
   'To pay': 'পরিশোধযোগ্য',
   'To pay now': 'এখন পরিশোধযোগ্য',
   Totals: 'মোট',
+  'Twice a month': 'মাসে দুবার',
   'Unpaid from': 'যে দিন থেকে অপরিশোধিত',
   'Up to': 'পর্যন্ত',
   'Updated At': 'হালনাগাদের সময়',
@@ -313,6 +326,7 @@ export const bn: Readonly<Record<string, string>> = {
   Wallet: 'ওয়ালেট',
   'Wallet number': 'ওয়ালেট নম্বর',
   Warnings: 'সতর্কবার্তা',
+  Weekly: 'সাপ্তাহিক',
   What: 'বিষয়',
   'What a person who leaves is valued by, in the payroll language. The formulas may read WAGE, UNPAID_DAYS, WORKED_DAYS, WORKED_HOURS, SERVICE_MONTHS, SERVICE_YEARS, NOTICE_DAYS, NOTICE_SERVED, NOTICE_SHORT, PAID_BY_DAY and PAID_BY_HOUR.':
     'বিদায়ী ব্যক্তির পাওনা যা দিয়ে হিসাব হয়, পে-রোলের ভাষায়। সূত্রগুলো WAGE, UNPAID_DAYS, WORKED_DAYS, WORKED_HOURS, SERVICE_MONTHS, SERVICE_YEARS, NOTICE_DAYS, NOTICE_SERVED, NOTICE_SHORT, PAID_BY_DAY ও PAID_BY_HOUR পড়তে পারে।',

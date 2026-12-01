@@ -867,6 +867,81 @@ test('pay groups: each run pays its group, a run for everybody pays the rest, an
     expect((await run(id, 'cancel', 'otto')).status).toBe(200);
 });
 
+test('the period’s runs drafted at once: one per pay group by its calendar, one for the rest, never twice (RFC 0039)', async () => {
+  const groupOf = async (code: string) =>
+    (
+      (
+        await call(
+          'GET',
+          `/api/v1/models/payroll.group?filter=${encodeURIComponent(JSON.stringify({ code }))}&fields=id`,
+          'pia',
+        )
+      ).json.items as Json[]
+    )[0]?.id as number;
+  const office = await groupOf('HO');
+  const factory = await groupOf('FACTORY');
+  // The factory is paid weekly, three days after its week; a delay beyond a month is refused.
+  expect(
+    (
+      await call('PATCH', `/api/v1/models/payroll.group/${factory}`, 'pia', {
+        frequency: 'weekly',
+        payDelay: 3,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (await call('PATCH', `/api/v1/models/payroll.group/${factory}`, 'pia', { payDelay: 40 }))
+      .status,
+  ).toBe(422);
+  const plan = await call('GET', `${RUNS}/plan?date=2028-05-10`, 'otto');
+  expect(plan.status, JSON.stringify(plan.json)).toBe(200);
+  const byGroup = new Map((plan.json.runs as Json[]).map((r) => [r.group, r]));
+  expect(byGroup.get(office)).toMatchObject({
+    frequency: 'monthly',
+    from: '2028-05-01',
+    to: '2028-05-31',
+    paymentDate: '2028-05-31',
+    people: 1,
+    existing: null,
+  });
+  expect(byGroup.get(factory)).toMatchObject({
+    frequency: 'weekly',
+    from: '2028-05-08',
+    to: '2028-05-14',
+    paymentDate: '2028-05-17',
+    people: 1,
+  });
+  // The people in no group: a monthly run of their own.
+  expect(byGroup.get(null)).toMatchObject({
+    from: '2028-05-01',
+    to: '2028-05-31',
+    title: 'Salaries May 2028',
+  });
+  expect((byGroup.get(null)?.people as number) > 0).toBe(true);
+
+  const drafted = await call('POST', `${RUNS}/draft`, 'otto', { date: '2028-05-10' });
+  expect(drafted.status, JSON.stringify(drafted.json)).toBe(201);
+  expect((drafted.json.runs as Json[]).every((r) => r.drafted === true)).toBe(true);
+  const weekly = (drafted.json.runs as Json[]).find((r) => r.group === factory);
+  const made = await call('GET', `${R}/${weekly?.existing.id}`, 'otto');
+  expect(made.json).toMatchObject({
+    state: 'draft',
+    kind: 'regular',
+    dateFrom: '2028-05-08',
+    dateTo: '2028-05-14',
+    paymentDate: '2028-05-17',
+  });
+  // Again, the same week: nothing new.
+  const again = await call('POST', `${RUNS}/draft`, 'otto', { date: '2028-05-12' });
+  expect((again.json.runs as Json[]).some((r) => r.drafted === true)).toBe(false);
+  // Not a day; not a Payroll officer.
+  expect((await call('POST', `${RUNS}/draft`, 'otto', { date: 'May' })).status).toBe(400);
+  expect((await call('POST', `${RUNS}/draft`, 'rahim', { date: '2028-05-10' })).status).toBe(403);
+  // Put back: later tests count the same people.
+  for (const r of drafted.json.runs as Json[])
+    expect((await run(r.existing.id, 'cancel', 'otto')).status).toBe(200);
+});
+
 test('the demo data loads', async () => {
   const auth = host.server.auth;
   if (auth === undefined) throw new Error('base is installed');

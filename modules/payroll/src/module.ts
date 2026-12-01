@@ -32,6 +32,7 @@ import {
   startRun,
 } from './compute.js';
 import { FormulaError, parse } from './formula.js';
+import { FREQUENCIES } from './periods.js';
 import {
   computeSettlement,
   fillSettlementRun,
@@ -153,6 +154,27 @@ export const PayrollGroup = defineModel('payroll.group', {
       help: 'A short name for files and reports: HO, FACTORY, DRIVERS.',
     }),
     note: f.text(),
+    // The group's calendar (RFC 0039): how often it is paid, and how long after its period ends.
+    frequency: f.selection(FREQUENCIES, {
+      required: true,
+      default: 'monthly',
+      label: 'Paid',
+      help: 'Monthly; twice a month (the 1st to the 15th, the 16th to the month’s end); weekly (Monday to Sunday).',
+    }),
+    payDelay: f.integer({
+      required: true,
+      default: 0,
+      label: 'Paid days after the period',
+      help: 'How many days after its period ends the group is paid: 0 on the last day, 7 a week later.',
+    }),
+  },
+  constraints: {
+    payDelay: {
+      ...check('payroll.group', ['payDelay'], (groups) =>
+        [...groups].filter((g) => g.payDelay < 0 || g.payDelay > 31).map((g) => g.id),
+      ),
+      message: 'A group is paid 0 to 31 days after its period ends.',
+    },
   },
   sqlConstraints: {
     oneCode: { unique: ['code'], message: 'Another pay group has this code.' },

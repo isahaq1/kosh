@@ -69,3 +69,33 @@ test('the Payroll overview', async ({ page }) => {
   for (const title of ['Net pay this month', 'Runs to approve', 'Gross by person'])
     await expect(page.getByRole('region', { name: title, exact: true })).toBeVisible();
 });
+
+test('the period’s runs drafted at once, one per pay group and one for everybody else (RFC 0039)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina'); // Payroll manager
+  await page.goto('/payroll/a/payroll.action_draft');
+  await page.getByLabel('For the day').fill('2031-01-15');
+  const table = page.getByRole('table', { name: 'Runs of the period' });
+  const rest = table.getByRole('row', { name: /Everybody else/ });
+  await expect(rest).toContainText('To draft');
+  await expect(rest).toContainText('Monthly');
+  await page.getByRole('button', { name: /^Draft \d+ runs?$/ }).click();
+  await expect(page.getByText(/\d+ runs? drafted\./)).toBeVisible();
+  await expect(rest.getByRole('link', { name: /\(drafted\)/ })).toBeVisible();
+  // Again: nothing left to draft for the period.
+  await expect(page.getByRole('button', { name: 'Nothing to draft' })).toBeDisabled();
+  // Put back: the drafted runs are cancelled, so the overview and other tests count as before.
+  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const planned = (await (
+    await page.request.get('/api/v1/payroll/runs/plan?date=2031-01-15')
+  ).json()) as { runs: { existing: { id: number } | null }[] };
+  for (const r of planned.runs)
+    if (r.existing !== null) {
+      const cancelled = await page.request.post(
+        `/api/v1/models/payroll.run/${r.existing.id}/transitions/cancel`,
+        { headers: { 'x-csrf-token': csrf ?? '' } },
+      );
+      expect(cancelled.status()).toBeLessThan(300);
+    }
+});

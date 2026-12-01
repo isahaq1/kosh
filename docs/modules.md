@@ -1040,6 +1040,12 @@ on its own, and a problem in one group does not hold the others. **Nobody is pai
 run leaves out whoever another regular run of the company already pays for an overlapping period (corrections
 and final settlements are their own), and the approval's proof checks it again in the database, which also
 catches two runs computed at the same moment. Runs are grouped by pay group in the list.
+Each group has a **calendar**: paid monthly, twice a month (the 1st to the 15th, the 16th to the month's end) or
+weekly (Monday to Sunday), a number of days after its period ends. *Payroll › Draft the period's runs* (Payroll
+officers) shows, for a day, each group's period, pay day and number of people, and a monthly run for the people in
+no group, then drafts the runs that are not there yet — never a second regular run of a group for the same period
+(`GET /api/v1/payroll/runs/plan?date=`, `POST /api/v1/payroll/runs/draft`). A weekly or half-month group's structure
+pays by the days or hours worked (`PAID_BY_DAY`, `PAID_BY_HOUR`): the contract's wage is a month's.
 
 **The proof of a run.** Before a run is approved the server proves it, over every payslip: everybody the run pays
 has exactly one payslip, nobody is also paid by another regular run of the period, every payslip is the sum of its lines to the poisha, and the run's figures are its

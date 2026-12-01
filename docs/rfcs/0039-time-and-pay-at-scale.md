@@ -463,7 +463,25 @@ each group a run of its own, computed side by side, approved and paid on its own
   duplicate named by the proof and refused at approval; the batch-size test cancels each run before the next
   pays the same people.
 - **Left**: a pay group's own calendar (paid twice a month, weekly) and payment day; one action that drafts the
-  month's run for every group.
+  month's run for every group. Both done 2026-11-30 (below).
+
+## Implementation notes — pay group calendars and drafting the period's runs (2026-11-30)
+
+- **A group's calendar**: `frequency` (monthly, twice a month — 1–15 and 16 to the month's end —, weekly, Monday
+  to Sunday) and `payDelay` (0 to 31 days after the period ends), on the form, the list and the import template.
+  The arithmetic is `periods.ts` (`periodOf`, `paymentDateOf`), calendar days without time zones.
+- **Drafting**: `planRuns` — for a day, each active group's period by its calendar and the pay day, and a monthly
+  run for the running contracts in no group when there are any; a run is there already when a regular run of the
+  group, not cancelled, covers part of the period. The head counts are taken as the system: a Payroll officer does
+  not read HR's contracts, and a count names nobody. `POST /payroll/runs/draft` drafts what is missing, as the
+  officer, titled by group and period; again for the same period, nothing.
+- **The page**: *Payroll › Draft the period's runs* — Payroll's first page of its own (`@kosh/payroll/web`): the
+  day, the plan as a table with each run that exists linked, and *Draft n runs*.
+- **Tests**: months, halves, weeks across a month and a year, leap years, pay days; the plan by group with its
+  people, the drafted runs with their periods and pay days, nothing drafted twice, a bad day and a non-officer
+  refused, a delay beyond a month refused; E2E: the period's runs drafted from the page.
+- **Not built**: drafting by itself on a schedule (a group's runs drafted the day its period starts), and the pay
+  day moved off a holiday by the working calendar.
 
 ## 7. Open questions
 
