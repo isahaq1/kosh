@@ -99,3 +99,19 @@ test('the period’s runs drafted at once, one per pay group and one for everybo
       expect(cancelled.status()).toBeLessThan(300);
     }
 });
+
+test('a salary rule shows what its formula may read, searched and copied by name (RFC 0039)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina'); // Payroll manager
+  await page.goto('/payroll/a/payroll.action_rules');
+  await page.getByRole('row').nth(1).click();
+  const picker = page.getByRole('region', { name: 'What the formula may read' });
+  await expect(picker.getByRole('button', { name: 'Copy WAGE' })).toBeVisible();
+  await picker.getByRole('textbox', { name: 'Search a name' }).fill('overtime');
+  await expect(picker.getByRole('button', { name: 'Copy OVERTIME_HOURS' })).toBeVisible();
+  await expect(picker.getByRole('button', { name: 'Copy WAGE' })).toHaveCount(0);
+  // The structure's own rules, by their codes.
+  await picker.getByRole('textbox', { name: 'Search a name' }).fill('');
+  await expect(picker.getByText('<RULE CODE>')).toBeVisible();
+});

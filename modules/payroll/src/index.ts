@@ -923,11 +923,21 @@ export const payroll: ReturnType<typeof defineModule> = defineModule({
       header: { buttons: [] },
       sheet: [
         k.group('main', ['structure', 'sequence', 'code', 'name', 'category', 'appearsOnSlip']),
-        k.group('calculation', ['formula', 'condition'], {
-          label: 'Formula',
-          // The one list (`variables.ts`), held to what the engine sets by a test.
-          description: VARIABLES_HELP,
-        }),
+        (() => {
+          const calculation = k.group('calculation', ['formula', 'condition'], {
+            label: 'Formula',
+            // The one list (`variables.ts`), held to what the engine sets by a test.
+            description: VARIABLES_HELP,
+          });
+          // Beside it, the names searched and copied, with this company's codes (RFC 0039).
+          return {
+            ...calculation,
+            children: [
+              ...calculation.children,
+              { kind: 'component' as const, id: 'rule_variables', component: 'payroll.Variables' },
+            ],
+          };
+        })(),
         k.group('validity', ['dateFrom', 'dateTo', 'note'], { label: 'In force' }),
       ],
     })),

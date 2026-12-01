@@ -610,9 +610,24 @@ test('many people: a long request is computed in the background, and every night
   expect(asked.json).toMatchObject({ written: 0 });
   expect(asked.json.people).toBeGreaterThanOrEqual(60);
   expect(asked.json.queued).toBeGreaterThanOrEqual(1);
+  // Followed to its end (RFC 0039): every batch waiting, then every one done.
+  const batch = `/api/v1/attendance/days/batches/${encodeURIComponent(asked.json.batch)}`;
+  expect((await call('GET', batch, 'hana')).json).toMatchObject({
+    jobs: asked.json.queued,
+    waiting: asked.json.queued,
+    done: 0,
+  });
+  expect((await call('GET', batch, 'rahim')).status).toBe(403);
+  expect((await call('GET', '/api/v1/attendance/days/batches/nightly:1', 'hana')).status).toBe(400);
   expect(await daysOf(crew, '2027-01-01', '2027-03-31')).toEqual([]);
   const worker = attendanceWorker({ shutro: host.server.shutro });
   expect(await worker.drain()).toBe(asked.json.queued);
+  expect((await call('GET', batch, 'hana')).json).toMatchObject({
+    jobs: asked.json.queued,
+    waiting: 0,
+    done: asked.json.queued,
+    failed: 0,
+  });
   // Absent on every working day of the three months (the weekends have nothing to say).
   const [absent] = await daysOf(crew, '2027-01-01', '2027-03-31');
   expect(absent).toMatch(/^absent 6\d$/);

@@ -11,6 +11,7 @@
  * - `POST /api/v1/attendance/import`               managers: `{ format: 'zkteco' | 'csv', content }`
  * - `POST /api/v1/attendance/days/compute`         managers: `{ from, to, employees?, department? }` → `{ written, queued, people }`:
  *                                                  up to 5 000 person-days at once, more in the background
+ * - `GET  /api/v1/attendance/days/batches/:batch`  managers: how far a computation in the background is
  *
  * Every night the days of yesterday are computed for everybody, in the background (`enqueueYesterday`).
  * - `GET  /api/v1/attendance/formats`              the device file formats
@@ -481,6 +482,36 @@ export function registerAttendanceRoutes(context: ModuleContext): void {
     );
   });
 
+  // How far a computation in the background is (RFC 0039): its jobs by state — waiting, at work, done, given up.
+  app.get('/api/v1/attendance/days/batches/:batch', async (request) => {
+    const batch = String((request.params as { batch?: unknown }).batch ?? '');
+    if (!/^asked:\d+:\d{4}-\d{2}-\d{2}:\d{4}-\d{2}-\d{2}:\d+$/.test(batch))
+      throw new HttpProblem(
+        400,
+        'invalid-batch',
+        'Which computation',
+        'Give the batch the computation returned.',
+      );
+    return request.env(async (raw) => {
+      const env = raw as unknown as Env;
+      managers(env);
+      const rows = await env.sql<{ state: string; n: string | number }>`
+        SELECT state, count(*) AS n FROM shutro_job
+         WHERE name = ${DAYS_JOB} AND company_id = ${env.companyId as number}
+           AND key LIKE ${`${DAYS_JOB}:${batch}:%`}
+         GROUP BY state`;
+      const of = (state: string) => Number(rows.find((r) => r.state === state)?.n ?? 0);
+      const jobs = rows.reduce((sum, r) => sum + Number(r.n), 0);
+      return {
+        jobs,
+        waiting: of('pending'),
+        running: of('running'),
+        done: of('done'),
+        failed: of('dead'),
+      };
+    });
+  });
+
   app.post('/api/v1/attendance/days/compute', async (request) => {
     const body = (request.body ?? {}) as Row;
     const from = body['from'];
@@ -524,14 +555,9 @@ export function registerAttendanceRoutes(context: ModuleContext): void {
           // background, a job per 500 people, and the answer says how many jobs were made.
           const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
           if (ids.length * days > INLINE_PERSON_DAYS) {
-            const queued = await enqueueDays(
-              env,
-              ids,
-              from,
-              to,
-              `asked:${env.uid}:${from}:${to}:${Date.now()}`,
-            );
-            return { written: 0, queued, people: ids.length };
+            const batch = `asked:${env.uid}:${from}:${to}:${Date.now()}`;
+            const queued = await enqueueDays(env, ids, from, to, batch);
+            return { written: 0, queued, people: ids.length, batch };
           }
           const written = await recomputeDays(su, ids, from, to);
           await su.flush();

@@ -965,7 +965,8 @@ Install it with `shutro-erp apps install attendance`.
 **Every night** the server computes yesterday's day of everybody, in the background: a person who did not come is
 absent without anybody asking. A manager recomputes a period on *Attendance › Compute days* — for everybody or
 one department, at most three months — or through the API: a few thousand person-days at once, more in the
-background, and the page says so (RFC 0039; 30 000 people: a day in 14 seconds, a week in 43):
+background, and the page follows it to the end with a progress bar (`GET /api/v1/attendance/days/batches/:batch`)
+(RFC 0039; 30 000 people: a day in 14 seconds, a week in 43):
 
 ```http
 POST /api/v1/attendance/days/compute   { "from": "2026-11-01", "to": "2026-11-30", "employees"?: [ids], "department"?: id }
@@ -1022,7 +1023,8 @@ days worked on it; a shift not worked reads as 0:
 **Everything a rule may read** is listed under the formula on the rule's form, and
 `GET /api/v1/payroll/variables?structure=<id>` (Payroll officers) returns it with what each name means and the
 codes that exist in your data: `SHIFT_NIGHT`, `LEAVE_CL`, `TYPE_TEMP`, `P_…`, `E_…`, `INPUT_…`, the slab tables
-and the structure's own rule codes.
+and the structure's own rule codes. Beside the formula the list is searched as typed and each name copied with one
+click (*What the formula may read*), its descriptions in English or Bangla.
 
 **Large runs** (RFC 0039). A run of up to 200 people is computed when *Compute payslips* is pressed. A larger one
 is computed **in the background, 500 people at a time**: the button answers at once, the run shows *People

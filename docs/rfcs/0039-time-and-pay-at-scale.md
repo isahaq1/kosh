@@ -175,6 +175,9 @@ Asked: "payroll should be calculate accuratly with a shortime".
   or one department (`department` in the API: its people only, so a department of thousands is computed
   without the rest of the company) —, saying what was written or how many batches went to the background.
 - **Left**: the page does not follow the background batches to their end (the days appear as each is done).
+  Done 2026-12-01: the answer names its batch, `GET /api/v1/attendance/days/batches/:batch` (Attendance managers)
+  counts its jobs waiting, at work, done and given up, and the page shows a progress bar every two seconds until
+  every batch has ended — saying how many could not be computed, if any.
 
 ### Implementation notes (2026-11-29): recomputing days that are there already
 
@@ -434,6 +437,11 @@ exist — the shifts', the leave and employment types', the parameters, the valu
 tables, a structure's rule codes. A test reads `compute.ts` and fails when a name is set there and not listed,
 or listed and not set. **Not built**: a picker in the form that inserts a name into the formula (the list is
 text under the field), and Bangla for each variable's description (the API's descriptions are English).
+Done 2026-12-01: the rule form has *What the formula may read* beside the formula (`payroll.Variables`, Payroll's
+web part) — the names by group, the families with this company's codes and the structure's rules, the functions
+and slab tables, searched as typed, each **copied** with one click (a form component cannot write into a field, so
+it copies rather than inserts), every description in Bangla from the page's messages, held to `variables.ts` by a
+test. The API's descriptions stay English.
 
 **Days by shift** are done (2026-11-26): a shift has a **code** (`NIGHT`, `A`, `B2` — capitals, unique; the
 shipped shifts are `GEN` and `NIGHT` on new installations, an existing one types them in), and a rule reads

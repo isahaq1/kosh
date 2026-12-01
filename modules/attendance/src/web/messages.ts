@@ -11,6 +11,13 @@ export const messages: Readonly<Record<string, object>> = {
     computeNote:
       'At most three months at a time. A large period goes to the background, 500 people at a time; every night yesterday is computed for everybody by itself.',
     computeButton: 'Compute',
+    computeProgress: 'How far the computation is',
+    computeRunning: '{{done}} of {{jobs}} batches done…',
+    computeEnded: 'Done: the days of {{people}} people are computed.',
+    computeFailed_one:
+      '{{count}} batch of {{jobs}} could not be computed; the others are done. Try again for the period.',
+    computeFailed_other:
+      '{{count}} batches of {{jobs}} could not be computed; the others are done. Try again for the period.',
     computing: 'Computing…',
     computeWritten_one: 'Done: {{count}} day for {{people}} people.',
     computeWritten_other: 'Done: {{count}} days for {{people}} people.',
@@ -59,6 +66,13 @@ export const messages: Readonly<Record<string, object>> = {
     computeNote:
       'একবারে সর্বোচ্চ তিন মাস। বড় সময় ব্যাকগ্রাউন্ডে যায়, একবারে ৫০০ জন; প্রতি রাতে সবার জন্য গতকাল নিজে থেকেই হিসাব হয়।',
     computeButton: 'হিসাব করুন',
+    computeProgress: 'হিসাব কতদূর',
+    computeRunning: '{{jobs}}টির মধ্যে {{done}}টি ব্যাচ শেষ…',
+    computeEnded: 'শেষ: {{people}} জনের দিন হিসাব হয়েছে।',
+    computeFailed_one:
+      '{{jobs}}টির মধ্যে {{count}}টি ব্যাচ হিসাব করা যায়নি; বাকিগুলো শেষ। সময়কালটির জন্য আবার চেষ্টা করুন।',
+    computeFailed_other:
+      '{{jobs}}টির মধ্যে {{count}}টি ব্যাচ হিসাব করা যায়নি; বাকিগুলো শেষ। সময়কালটির জন্য আবার চেষ্টা করুন।',
     computing: 'হিসাব হচ্ছে…',
     computeWritten_one: 'সম্পন্ন: {{people}} জনের {{count}}টি দিন।',
     computeWritten_other: 'সম্পন্ন: {{people}} জনের {{count}}টি দিন।',
