@@ -24,6 +24,7 @@ import { payrollMessages, registerPayrollWeb } from '@kosh/payroll/web';
 import { approvalPanelMessages, registerPermissionsWeb } from '@kosh/permissions/web';
 import { portalMessages, registerPortalWeb } from '@kosh/portal/web';
 import { posMessages, registerPosWeb } from '@kosh/pos/web';
+import { registerRestaurantWeb, restaurantMessages } from '@kosh/pos_restaurant/web';
 import { productMessages, registerProductWeb } from '@kosh/product/web';
 import { projectMessages, registerProjectWeb } from '@kosh/project/web';
 import { purchaseStockMessages, registerPurchaseStockWeb } from '@kosh/purchase_stock/web';
@@ -63,6 +64,7 @@ registerStockAccountWeb(registry);
 registerEventWeb(registry);
 registerWebsiteWeb(registry);
 registerPosWeb(registry);
+registerRestaurantWeb(registry);
 registerLivechatWeb(registry);
 registerCalendarSyncWeb(registry);
 registerProductWeb(registry);
@@ -90,6 +92,7 @@ const messages = {
   event: eventMessages,
   website: websiteMessages,
   pos: posMessages,
+  pos_restaurant: restaurantMessages,
   livechat: livechatMessages,
   calendar_sync: calendar_syncMessages,
   attendance: attendanceMessages,

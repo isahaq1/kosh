@@ -1292,6 +1292,27 @@ code to scan only: neither has a request the merchant can push to a phone in the
 Another app may know customers another way: it overrides `findCustomer` of `pos.shop` (Loyalty at the Counter
 adds the loyalty card's number, and says what the card holds in `note`).
 
+### Restaurant (`modules/pos_restaurant`, RFC 0038 step 9)
+
+A Counter shop marked **Restaurant** serves at tables. Managers set up **floors** (the dining room, the terrace) and
+their **tables** with their seats (*Counter › Floors*, *Tables (setup)*); waiters are the Counter's cashiers.
+
+- *Counter › Tables*: the floor's tables, free or with their tab's guests, total and what is still to send, cooking or
+  ready. A free table opens a **tab** in the waiter's own open session (one open tab a table). Items are added by
+  name or code to a **course** (1 the starters, 2 the mains…) with a note for the kitchen ("no onion"), priced as
+  the register would.
+- *Send* sends a course's new lines — or all of them — to the kitchen **once**; a line sent is never sent again.
+  Changing or taking off a line already in the kitchen, or cancelling a tab that has one, needs a **manager's PIN**
+  (the till's approvals, used once, recorded with the session); managers need none.
+- *Counter › Kitchen* (the Counter's people and the **Kitchen** role): each table's lines sent and not ready, by
+  course, with the note and the minutes they have waited, oldest table first, live; a tap says a line is ready, and
+  the waiter marks it served at the table.
+- The tab's **Bill** prints on the 80 mm roll. Events: `pos.tab.sent`, `pos.tab.cancelled`.
+- The staff change tabs only through these screens and `GET|POST /api/v1/counter/floors|tabs|kitchen…`: the models
+  are read-only through the API for them.
+
+Paying a tab at the register (whole or split) and the floor plan with tables moved and merged are the next parts.
+
 ### Live chat (`modules/livechat`, RFC 0034)
 
 A chat your site offers, answered by the people who are there. Install it with `shutro-erp apps install livechat`.

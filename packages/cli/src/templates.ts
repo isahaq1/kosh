@@ -58,6 +58,7 @@ export type AppName =
   | 'website_hiring'
   | 'website_sale_loyalty'
   | 'pos_loyalty'
+  | 'pos_restaurant'
   | 'project_purchase'
   | 'approvals_purchase'
   | 'indent_purchase'
@@ -418,6 +419,12 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'websiteSaleLoyalty',
     bridge: ['website_sale', 'loyalty'],
+  },
+  pos_restaurant: {
+    label: 'Restaurant: floors and tables, tabs by course, the kitchen screen (Counter at tables)',
+    icon: '🍽️',
+    server: 'posRestaurant',
+    web: 'registerRestaurantWeb',
   },
   pos_loyalty: {
     label: 'Loyalty at the Counter: the customer named by card, points earned and given back',

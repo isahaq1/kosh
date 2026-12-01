@@ -31,7 +31,9 @@ test('a shop, a session, a sale paid in cash, the session closed', async ({ page
 
   await page.goto('/counter/a/counter.action_register');
   const shopButton = page.getByRole('button', { name: 'E2E Shop' });
-  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  // Several shops (another spec may add one): the register asks which first.
+  await expect(shopButton.or(page.getByLabel('Cash in the drawer'))).toBeVisible();
+  if (await shopButton.isVisible()) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('1000');
   await page.getByRole('button', { name: 'Open the session' }).click();
   const search = page.getByRole('combobox', { name: 'Search or scan' });
@@ -83,7 +85,9 @@ test('a sale rung up with the keyboard only: 2* before an item, + and −, F9, E
   await signIn(page, 'dina');
   await page.goto('/counter/a/counter.action_register');
   const shopButton = page.getByRole('button', { name: 'E2E Shop' });
-  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  // Several shops (another spec may add one): the register asks which first.
+  await expect(shopButton.or(page.getByLabel('Cash in the drawer'))).toBeVisible();
+  if (await shopButton.isVisible()) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('300');
   await page.getByRole('button', { name: 'Open the session' }).click();
   const scan = page.getByRole('combobox', { name: 'Search or scan' });
@@ -134,7 +138,9 @@ test('the payment: Exact, then a note tapped, the change shown large, Enter conf
   await signIn(page, 'dina');
   await page.goto('/counter/a/counter.action_register');
   const shopButton = page.getByRole('button', { name: 'E2E Shop' });
-  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  // Several shops (another spec may add one): the register asks which first.
+  await expect(shopButton.or(page.getByLabel('Cash in the drawer'))).toBeVisible();
+  if (await shopButton.isVisible()) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('100');
   await page.getByRole('button', { name: 'Open the session' }).click();
   const scan = page.getByRole('combobox', { name: 'Search or scan' });
@@ -172,7 +178,9 @@ test('hold (F7) and recall (Shift+F7), a price check (F6), the customer display 
   await signIn(page, 'dina');
   await page.goto('/counter/a/counter.action_register');
   const shopButton = page.getByRole('button', { name: 'E2E Shop' });
-  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  // Several shops (another spec may add one): the register asks which first.
+  await expect(shopButton.or(page.getByLabel('Cash in the drawer'))).toBeVisible();
+  if (await shopButton.isVisible()) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('100');
   await page.getByRole('button', { name: 'Open the session' }).click();
   const scan = page.getByRole('combobox', { name: 'Search or scan' });
@@ -241,7 +249,9 @@ test('a manager sets a PIN; a cashier gets a discount and cash out with it, a wr
   const openRegister = async (cash: string) => {
     await page.goto('/counter/a/counter.action_register');
     const shopButton = page.getByRole('button', { name: 'E2E Shop' });
-    if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+    // Several shops (another spec may add one): the register asks which first.
+    await expect(shopButton.or(page.getByLabel('Cash in the drawer'))).toBeVisible();
+    if (await shopButton.isVisible()) await shopButton.click();
     await page.getByLabel('Cash in the drawer').fill(cash);
     await page.getByRole('button', { name: 'Open the session' }).click();
     await expect(page.getByRole('combobox', { name: 'Search or scan' })).toBeFocused();
@@ -325,7 +335,9 @@ test('part of a sale back, the X report, the Z report at the close (RFC 0040 §7
   await signIn(page, 'dina');
   await page.goto('/counter/a/counter.action_register');
   const shopButton = page.getByRole('button', { name: 'E2E Shop' });
-  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  // Several shops (another spec may add one): the register asks which first.
+  await expect(shopButton.or(page.getByLabel('Cash in the drawer'))).toBeVisible();
+  if (await shopButton.isVisible()) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('100');
   await page.getByRole('button', { name: 'Open the session' }).click();
   await expect(page.getByRole('combobox', { name: 'Search or scan' })).toBeFocused();
@@ -374,7 +386,9 @@ test('budgets: a scan on screen within 50 ms, ready for the next sale within a s
   await signIn(page, 'dina');
   await page.goto('/counter/a/counter.action_register');
   const shopButton = page.getByRole('button', { name: 'E2E Shop' });
-  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  // Several shops (another spec may add one): the register asks which first.
+  await expect(shopButton.or(page.getByLabel('Cash in the drawer'))).toBeVisible();
+  if (await shopButton.isVisible()) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('100');
   await page.getByRole('button', { name: 'Open the session' }).click();
   const scan = page.getByRole('combobox', { name: 'Search or scan' });
@@ -434,7 +448,9 @@ test('a sale held without the network stays on the device and reaches the server
   await signIn(page, 'dina');
   await page.goto('/counter/a/counter.action_register');
   const shopButton = page.getByRole('button', { name: 'E2E Shop' });
-  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  // Several shops (another spec may add one): the register asks which first.
+  await expect(shopButton.or(page.getByLabel('Cash in the drawer'))).toBeVisible();
+  if (await shopButton.isVisible()) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('100');
   await page.getByRole('button', { name: 'Open the session' }).click();
   const scan = page.getByRole('combobox', { name: 'Search or scan' });
@@ -493,7 +509,9 @@ test('a label from the scale: the item by its code, its weight as the quantity (
   await signIn(page, 'dina');
   await page.goto('/counter/a/counter.action_register');
   const shopButton = page.getByRole('button', { name: 'E2E Shop' });
-  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  // Several shops (another spec may add one): the register asks which first.
+  await expect(shopButton.or(page.getByLabel('Cash in the drawer'))).toBeVisible();
+  if (await shopButton.isVisible()) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('200');
   await page.getByRole('button', { name: 'Open the session' }).click();
   const scan = page.getByRole('combobox', { name: 'Search or scan' });
@@ -538,7 +556,9 @@ test('the customer of a sale is named at the till by what they say, and is on th
 
   await page.goto('/counter/a/counter.action_register');
   const shopButton = page.getByRole('button', { name: 'E2E Shop' });
-  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  // Several shops (another spec may add one): the register asks which first.
+  await expect(shopButton.or(page.getByLabel('Cash in the drawer'))).toBeVisible();
+  if (await shopButton.isVisible()) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('500');
   await page.getByRole('button', { name: 'Open the session' }).click();
   const box = page.getByRole('textbox', { name: 'Customer of this sale' });
@@ -600,7 +620,9 @@ test('a gift card typed at the till comes off the sale, by the server’s arithm
 
   await page.goto('/counter/a/counter.action_register');
   const shopButton = page.getByRole('button', { name: 'E2E Shop' });
-  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  // Several shops (another spec may add one): the register asks which first.
+  await expect(shopButton.or(page.getByLabel('Cash in the drawer'))).toBeVisible();
+  if (await shopButton.isVisible()) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('500');
   await page.getByRole('button', { name: 'Open the session' }).click();
   await page.getByRole('combobox', { name: 'Search or scan' }).fill('Steel beam');
@@ -677,7 +699,9 @@ test('a method paid through a provider: the till shows a code, the customer pays
 
   await page.goto('/counter/a/counter.action_register');
   const shopButton = page.getByRole('button', { name: 'E2E Shop' });
-  if (await shopButton.isVisible().catch(() => false)) await shopButton.click();
+  // Several shops (another spec may add one): the register asks which first.
+  await expect(shopButton.or(page.getByLabel('Cash in the drawer'))).toBeVisible();
+  if (await shopButton.isVisible()) await shopButton.click();
   await page.getByLabel('Cash in the drawer').fill('500');
   await page.getByRole('button', { name: 'Open the session' }).click();
   await page.getByRole('combobox', { name: 'Search or scan' }).fill('Steel beam');

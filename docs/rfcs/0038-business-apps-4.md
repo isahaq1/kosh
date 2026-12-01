@@ -427,6 +427,58 @@ The trip of a Stockroom transfer from its gate details, drivers' licences from W
   route takes the drawing; the phone screen is to come); travel time and opening hours in the route; recurring
   visits from a maintenance contract; the customer told when the technician is on the way.
 
+## 4b. Step 9 — Restaurant (`pos_restaurant`)
+
+Taken 2026-12-01 ("continue with remaining", after the open question was put): the Counter at tables.
+
+### What makes it better than Odoo's
+
+- **One till, two ways**: a restaurant shop is a Counter shop with floors; a tab is paid through the same register
+  (cash notes, PINs, receipts on the roll, loyalty, QR payments) — nothing is built twice.
+- **The server keeps the kitchen honest**: lines go to the kitchen by course and only once; a line sent cannot be
+  changed or taken off without a manager's PIN (the same approvals as the till); the kitchen screen is live through
+  the realtime gateway, oldest first, with the time each line has waited.
+- **Split bills priced by the server**: a tab split by lines or by guests becomes several Counter sales, each paid
+  on its own; the tab is closed only when every line is paid.
+
+### Models
+
+- `pos.floor` (a shop's room: name, sequence) and `pos.table` (floor, name, seats, its place on the plan, active).
+- `pos.tab` — what a table is eating: the table, the session it opened in, guests, the waiter, `state` (`open` →
+  `paid` | `cancelled`), the lines, the total so far; one open tab per table.
+- `pos.tab.line` — a product, a quantity, a note for the kitchen ("no onion"), a `course` (1, 2, 3…), a `state`
+  (`new` → `sent` → `ready` → `served`), when it was sent, the sale that paid it.
+
+### Parts
+
+1. Floors and tables on the shop; tabs opened at a table with lines and courses; *Send* sends a course's new lines
+   to the kitchen once; the kitchen screen (lines sent, by table and course, oldest first, *Ready*, then *Served*
+   from the tab); a sent line changed or removed only with a manager's approval.
+2. Paying a tab through the register — whole, or split by lines into several sales —; the tab closed when every
+   line is paid.
+3. The floor plan: tables placed by dragging, a table's tab moved to another table or merged with another.
+
+### Implementation notes — part 1 (2026-12-01)
+
+- **As built**: `@kosh/pos_restaurant` — `pos.floor`, `pos.table` (its place on the plan kept for part 3),
+  `pos.tab` (one open a table: a check before creating and a partial unique index), `pos.tab.line`; the shop's
+  *Restaurant* box. The staff read tabs and lines through the API and change them only through the routes, which
+  write as the system after their checks: the waiter's own open session at the table's shop, the shop's price,
+  a line sent once, a sent line changed or removed — and a tab with one cancelled — only with a manager's approval
+  for a void (the till's, used once, within 15 minutes) or by a manager.
+- **Screens**: *Tables* (floors, tables with their tab's figures, the tab by course with Send, Served, take off and
+  Cancel, the PIN asked when needed) and *Kitchen* (tickets oldest first, minutes waited, a ticket bordered after 20
+  minutes, Ready); both live through the realtime gateway. Access: the Counter's cashiers as waiters, the new
+  *Kitchen* role for cooks.
+- **Module standard**: the tab is a document — tracked state, chatter, the *Bill* on the 80 mm roll, events
+  `pos.tab.sent` and `pos.tab.cancelled`; Bangla for every label.
+- **Tests**: a tab opened in one's own session, one a table, lines priced by the shop, a course sent once, the
+  kitchen's ticket, ready once, served; a sent line changed only with a manager's PIN (and not twice with it), the
+  models closed to the staff through the API, a tab with a sent line cancelled only with a PIN; the kitchen and
+  the floors closed to people outside the Counter. E2E: a table seated, the order sent, made in the kitchen,
+  served, the tab cancelled. Demo: two floors, six tables, a tab at T1 with a course ready and one cooking.
+- **Next**: part 2 — paying a tab at the register, whole or split.
+
 ## 5. Open questions
 
 1. The order of §2 — is Quality first right, or does Fleet or Campaigns matter more now?

@@ -49,6 +49,7 @@ import { permissions } from '@kosh/permissions';
 import { pos } from '@kosh/pos';
 import { posLoyalty } from '@kosh/pos_loyalty';
 import { posPayment } from '@kosh/pos_payment';
+import { posRestaurant } from '@kosh/pos_restaurant';
 import { posStock } from '@kosh/pos_stock';
 import { product } from '@kosh/product';
 import { production } from '@kosh/production';
@@ -240,6 +241,7 @@ export function demoCatalogue(): KoshModule[] {
     posStock,
     posLoyalty,
     posPayment,
+    posRestaurant,
     expenseAccount,
     fleetAccount,
     payrollAccount,
