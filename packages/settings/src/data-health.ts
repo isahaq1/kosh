@@ -43,6 +43,26 @@ export function registerDataHealthRoutes(context: ModuleContext): void {
         'Ask an Administrator.',
       );
   };
+  // Duplicates: Administrators, and Duplicates managers for the models they may change (a Contacts manager with the
+  // role merges contacts; the links in other apps move as the system, audited).
+  const reviewer = (env: Env): void => {
+    if (!env.administrator && !env.groups.has('settings.duplicates'))
+      throw new HttpProblem(
+        403,
+        'access',
+        'Forbidden',
+        'Merging duplicates is for Administrators and Duplicates managers.',
+        'Ask an Administrator for the Settings / Duplicates manager access.',
+      );
+  };
+  const mayMerge = (env: Env, model: string): boolean => {
+    if (env.administrator) return true;
+    try {
+      return env.access.can(model as never, 'write');
+    } catch {
+      return false;
+    }
+  };
   const positive = (value: unknown, what: string): number => {
     const n = Number(value);
     if (!Number.isSafeInteger(n) || n <= 0)
@@ -51,12 +71,14 @@ export function registerDataHealthRoutes(context: ModuleContext): void {
   };
 
   app.get('/api/v1/settings/data-health', async (request) => {
-    const company = await request.env(async (env) => {
-      administrator(env);
-      return env.companyId as number;
+    const { company, checks } = await request.env(async (env) => {
+      reviewer(env);
+      return { company: env.companyId as number, checks: env.administrator };
     });
+    // The checks are the Administrators'; a Duplicates manager sees the duplicates only.
+    if (!checks) return { last: null, checks: false };
     const last = (await lastDataHealth(context.driver)).find((h) => h.company === company);
-    return { last: last ?? null };
+    return { last: last ?? null, checks: true };
   });
 
   app.post('/api/v1/settings/data-health/run', async (request) => {
@@ -100,9 +122,9 @@ export function registerDataHealthRoutes(context: ModuleContext): void {
 
   app.get('/api/v1/settings/duplicates', async (request) =>
     request.env(async (env) => {
-      administrator(env);
+      reviewer(env);
       const groups = [];
-      for (const spec of specs)
+      for (const spec of specs.filter((s) => mayMerge(env, s.model)))
         for (const g of await findDuplicates(env, models, spec))
           groups.push({ ...g, label: models.get(g.model)?.label ?? g.model });
       return { groups };
@@ -124,7 +146,14 @@ export function registerDataHealthRoutes(context: ModuleContext): void {
     const merge = Array.isArray(body.merge) ? body.merge.map((v) => positive(v, 'merge')) : [];
     return request.env(
       async (env) => {
-        administrator(env);
+        reviewer(env);
+        if (!mayMerge(env, model))
+          throw new HttpProblem(
+            403,
+            'access',
+            'Forbidden',
+            `Merging ${models.get(model)?.label ?? model} needs the right to change them.`,
+          );
         return env.asSuperuser({ reason: `merge ${model}` }, (su) =>
           mergeRecords(su, models, { model, keep, merge, user: env.userId as number }),
         );
@@ -134,20 +163,25 @@ export function registerDataHealthRoutes(context: ModuleContext): void {
   });
 
   app.get('/api/v1/settings/merges', async (request) =>
-    request.env(async (env) => {
-      administrator(env);
-      // As the Administrator themselves: reading needs no system scope (which a read-only request cannot open).
-      return { merges: await listMerges(env) };
-    }),
+    request.env(
+      async (env) => {
+        reviewer(env);
+        // The log is private: read as the system (a write request, so it may open that scope), then only the
+        // merges of models the person may change.
+        const all = await env.asSuperuser({ reason: 'merges listed' }, (su) => listMerges(su));
+        return { merges: all.filter((m) => mayMerge(env, m.model)) };
+      },
+      { write: true },
+    ),
   );
 
   app.post('/api/v1/settings/merges/:id/undo', async (request) => {
     const id = positive((request.params as { id?: unknown }).id, 'id');
     return request.env(
       async (env) => {
-        administrator(env);
+        reviewer(env);
         return env.asSuperuser({ reason: `merge ${id} undone` }, (su) =>
-          undoMerge(su, id, env.userId as number),
+          undoMerge(su, id, env.userId as number, (model) => mayMerge(env, model)),
         );
       },
       { write: true },

@@ -330,12 +330,25 @@ export async function listMerges(su: Env, limit = 50): Promise<MergeLog[]> {
 }
 
 /** Undoes a merge: every link moved is put back (when it still points at the record kept), the duplicate restored. */
-export async function undoMerge(su: Env, id: number, user: number): Promise<MergeLog> {
+export async function undoMerge(
+  su: Env,
+  id: number,
+  user: number,
+  /** Whether the person may undo merges of this model (Duplicates managers: the models they may change). */
+  may: (model: string) => boolean = () => true,
+): Promise<MergeLog> {
   const found = await model(su, 'kosh.merge').search({ where: { id }, limit: 1 });
   const [row] = (await found.load(KEYS)).read(['id', ...KEYS]);
   if (row === undefined)
     throw new HttpProblem(404, 'unknown-merge', 'Unknown merge', `There is no merge ${id}.`);
   const log = logOf(row, su.now());
+  if (!may(log.model))
+    throw new HttpProblem(
+      403,
+      'access',
+      'Forbidden',
+      'This merge is of records you may not change.',
+    );
   if (log.undoneAt !== null) refuse('This merge was undone already.');
   if (!log.canUndo)
     refuse(

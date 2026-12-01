@@ -452,7 +452,7 @@ export const messages: Readonly<Record<string, object>> = {
       title: 'Data health',
       intro:
         'Where the company’s data stands: what must always hold in it, checked; and records that look like one another, for you to merge when they are one.',
-      administrators: 'Data health is for Administrators.',
+      administrators: 'Data health is for Administrators and Duplicates managers.',
       checks: 'Checks',
       run: 'Run now',
       never:
@@ -1096,7 +1096,7 @@ export const messages: Readonly<Record<string, object>> = {
       title: 'ডেটার অবস্থা',
       intro:
         'প্রতিষ্ঠানের ডেটা কোন অবস্থায় আছে: যা সবসময় ঠিক থাকা উচিত তার যাচাই; আর যে রেকর্ডগুলো একই রকম দেখায়, একই হলে সেগুলো একীভূত করুন।',
-      administrators: 'ডেটার অবস্থা অ্যাডমিনিস্ট্রেটরদের জন্য।',
+      administrators: 'ডেটার অবস্থা অ্যাডমিনিস্ট্রেটর ও ডুপ্লিকেট ম্যানেজারদের জন্য।',
       checks: 'যাচাই',
       run: 'এখন চালান',
       never: 'ডেটা কখনো যাচাই করা হয়নি। এখন যাচাই চালান; চালু সার্ভার সপ্তাহে একবার নিজেই করে।',

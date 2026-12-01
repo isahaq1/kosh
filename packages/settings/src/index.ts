@@ -70,6 +70,12 @@ export const settingsShutro: ReturnType<typeof orm.defineModule> = orm.defineMod
       implies: ['base.user'],
     }),
     orm.defineGroup({ code: 'settings.people', label: 'People manager', implies: ['base.user'] }),
+    // Duplicates managers (RFC 0036 leftover): review and merge the duplicates of the records they may change.
+    orm.defineGroup({
+      code: 'settings.duplicates',
+      label: 'Duplicates manager',
+      implies: ['base.user'],
+    }),
   ],
   models: [Invitation],
 });
@@ -93,6 +99,7 @@ export function settingsModule(options: Partial<PeopleOptions> = {}): KoshModule
       apps: { label: 'App manager', groups: ['settings.apps'] },
       company: { label: 'Company settings', groups: ['settings.company'] },
       people: { label: 'People manager', groups: ['settings.people'] },
+      duplicates: { label: 'Duplicates manager', groups: ['settings.duplicates'] },
     },
     privateModels: ['settings.invitation'],
     actions: {
@@ -115,7 +122,7 @@ export function settingsModule(options: Partial<PeopleOptions> = {}): KoshModule
         type: 'client',
         page: 'settings.DataHealth',
         label: 'Data health',
-        visibleTo: ['base.admin'],
+        visibleTo: ['base.admin', 'settings.duplicates'],
       },
       'settings.action_people': { type: 'client', page: 'settings.People', label: 'People' },
       'settings.action_roles': {
@@ -195,7 +202,7 @@ export function settingsModule(options: Partial<PeopleOptions> = {}): KoshModule
         label: 'Data health',
         action: 'settings.action_data_health',
         sequence: 3,
-        visibleTo: ['base.admin'],
+        visibleTo: ['base.admin', 'settings.duplicates'],
       },
       { id: 'settings.group_apps', parent: 'settings.root', label: 'Apps', sequence: 40 },
       {

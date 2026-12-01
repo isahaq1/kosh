@@ -105,7 +105,12 @@ test('the catalogue: apps with their access levels, roles, companies', async () 
   const catalogue = await call('GET', `${P}/catalogue`, 'hana');
   expect(catalogue.status, JSON.stringify(catalogue.json)).toBe(200);
   const settingsApp = catalogue.json.apps.find((a: Json) => a.module === 'settings');
-  expect(settingsApp.levels.map((l: Json) => l.key)).toEqual(['apps', 'company', 'people']);
+  expect(settingsApp.levels.map((l: Json) => l.key)).toEqual([
+    'apps',
+    'company',
+    'people',
+    'duplicates',
+  ]);
   expect(catalogue.json.companies).toEqual([{ id: company, name: 'Padma Traders' }]);
   expect(catalogue.json.administratorGroups.length).toBeGreaterThan(0);
   expect((await call('GET', `${P}/catalogue`, 'bob')).status).toBe(403);

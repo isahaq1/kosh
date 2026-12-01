@@ -65,7 +65,11 @@ const invited = () =>
 beforeAll(async () => {
   erp = await testInstallation({
     modules: [base, settings, accounting, calendarApp],
-    users: { maria: ['account.manager', 'contacts.manager'] },
+    users: {
+      maria: ['account.manager', 'contacts.manager'],
+      // A Contacts manager given the Duplicates manager role: merges contacts, not products, runs no checks.
+      rumi: ['contacts.manager', 'settings.duplicates'],
+    },
   });
   await system(async (env) => {
     await installChart(env as never, 'generic');
@@ -207,6 +211,43 @@ test('a merge moves every link to the contact kept and archives the other; Undo 
   });
   const twice = await call('POST', `/api/v1/settings/merges/${merged.json.id}/undo`, 'admin');
   expect(twice.status).toBe(409);
+});
+
+test('a Duplicates manager merges the records they may change, and undoes it; not the checks, not products', {
+  retry: 0,
+}, async () => {
+  const page = await call('GET', '/api/v1/settings/data-health', 'rumi');
+  expect(page.status, JSON.stringify(page.json)).toBe(200);
+  expect(page.json).toEqual({ last: null, checks: false });
+  expect((await call('POST', '/api/v1/settings/data-health/run', 'rumi', {})).status).toBe(403);
+  const found = await call('GET', '/api/v1/settings/duplicates', 'rumi');
+  expect(found.status).toBe(200);
+  expect(found.json.groups.some((g: { key: string }) => g.key === 'Email')).toBe(true);
+  expect(found.json.groups.every((g: { model: string }) => g.model === 'res.partner')).toBe(true);
+  const products = await call('POST', '/api/v1/settings/duplicates/merge', 'rumi', {
+    model: 'product.product',
+    keep: 1,
+    merge: [2],
+  });
+  expect(products.status).toBe(403);
+
+  const merged = await call('POST', '/api/v1/settings/duplicates/merge', 'rumi', {
+    model: 'res.partner',
+    keep,
+    merge: [duplicate],
+  });
+  expect(merged.status, JSON.stringify(merged.json)).toBe(200);
+  // Links in Accounting moved too, as the system.
+  expect(await links()).toEqual({ parent: keep, partner: keep, active: false });
+  const log = await call('GET', '/api/v1/settings/merges', 'rumi');
+  expect(log.status, JSON.stringify(log.json)).toBe(200);
+  expect(log.json.merges[0]).toMatchObject({ id: merged.json.id, canUndo: true });
+  expect(
+    (await call('POST', `/api/v1/settings/merges/${merged.json.id}/undo`, 'maria')).status,
+  ).toBe(403);
+  const undone = await call('POST', `/api/v1/settings/merges/${merged.json.id}/undo`, 'rumi');
+  expect(undone.status, JSON.stringify(undone.json)).toBe(200);
+  expect(await links()).toEqual({ parent: duplicate, partner: duplicate, active: true });
 });
 
 test('a contact with a posted invoice is not merged, and nothing is left half-done', {

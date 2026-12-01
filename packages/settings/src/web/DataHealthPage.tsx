@@ -1,5 +1,6 @@
 /**
- * Settings › Data health (RFC 0036 §2.3), for Administrators: where the company's data stands — the checks the
+ * Settings › Data health (RFC 0036 §2.3), for Administrators — and its duplicates for Duplicates managers, of the
+ * records they may change: where the company's data stands — the checks the
  * installed apps declare, run now or as last recorded —, the records that look like one another, merging the ones
  * that are one, and undoing a merge. The server finds, checks, merges and refuses; this page shows its answers.
  */
@@ -65,7 +66,8 @@ export function DataHealthPage({ api }: PageProps): ReactElement {
 
   const last = useQuery({
     queryKey: ['settings', 'data-health'],
-    queryFn: () => api.call<{ last: Summary | null }>('GET', '/api/v1/settings/data-health'),
+    queryFn: () =>
+      api.call<{ last: Summary | null; checks: boolean }>('GET', '/api/v1/settings/data-health'),
     retry: false,
   });
   const duplicates = useQuery({
@@ -145,63 +147,65 @@ export function DataHealthPage({ api }: PageProps): ReactElement {
       </header>
       {notice !== null ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
 
-      <section aria-labelledby={`${id}-checks`} className="grid gap-3 rounded-lg border p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id={`${id}-checks`} className="font-semibold">
-            {t('dataHealth.checks')}
-          </h2>
-          <Button variant="primary" busy={run.isPending} onClick={() => run.mutate()}>
-            {t('dataHealth.run')}
-          </Button>
-        </div>
-        {health === null ? (
-          <p className="text-sm text-muted-foreground">
-            {summary === null
-              ? t('dataHealth.never')
-              : summary.ok
-                ? t('dataHealth.lastOk', { at: format.datetime(summary.checkedAt) })
-                : t('dataHealth.lastFound', {
-                    at: format.datetime(summary.checkedAt),
-                    what: summary.failing.map((f) => `${f.label} (${f.findings})`).join('; '),
-                  })}
-          </p>
-        ) : (
-          <ul className="grid gap-2" aria-live="polite">
-            {health.checks.map((c) => (
-              <li key={`${c.module}:${c.key}`} className="rounded-md border p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={c.ok ? 'success' : 'warning'}>
-                    {c.ok
-                      ? t('dataHealth.holds')
-                      : t('dataHealth.found', { count: c.findings.length })}
-                  </Badge>
-                  <span className="font-medium">{c.label}</span>
-                </div>
-                {c.error !== undefined ? (
-                  <p className="mt-1 text-sm text-danger">
-                    {t('dataHealth.broken', { error: c.error })}
-                  </p>
-                ) : null}
-                {c.findings.length > 0 ? (
-                  <ul className="mt-2 grid gap-1 text-sm">
-                    {c.findings.slice(0, 20).map((f) => (
-                      <li key={`${f.what}:${f.detail}`}>
-                        <span className="font-medium">{f.what}</span>: {f.detail}
-                        {f.records !== undefined && f.records.ids.length > 0 ? (
-                          <span className="text-muted-foreground">
-                            {' '}
-                            ({f.records.model} {f.records.ids.slice(0, 10).join(', ')})
-                          </span>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {last.data?.checks !== true ? null : (
+        <section aria-labelledby={`${id}-checks`} className="grid gap-3 rounded-lg border p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id={`${id}-checks`} className="font-semibold">
+              {t('dataHealth.checks')}
+            </h2>
+            <Button variant="primary" busy={run.isPending} onClick={() => run.mutate()}>
+              {t('dataHealth.run')}
+            </Button>
+          </div>
+          {health === null ? (
+            <p className="text-sm text-muted-foreground">
+              {summary === null
+                ? t('dataHealth.never')
+                : summary.ok
+                  ? t('dataHealth.lastOk', { at: format.datetime(summary.checkedAt) })
+                  : t('dataHealth.lastFound', {
+                      at: format.datetime(summary.checkedAt),
+                      what: summary.failing.map((f) => `${f.label} (${f.findings})`).join('; '),
+                    })}
+            </p>
+          ) : (
+            <ul className="grid gap-2" aria-live="polite">
+              {health.checks.map((c) => (
+                <li key={`${c.module}:${c.key}`} className="rounded-md border p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={c.ok ? 'success' : 'warning'}>
+                      {c.ok
+                        ? t('dataHealth.holds')
+                        : t('dataHealth.found', { count: c.findings.length })}
+                    </Badge>
+                    <span className="font-medium">{c.label}</span>
+                  </div>
+                  {c.error !== undefined ? (
+                    <p className="mt-1 text-sm text-danger">
+                      {t('dataHealth.broken', { error: c.error })}
+                    </p>
+                  ) : null}
+                  {c.findings.length > 0 ? (
+                    <ul className="mt-2 grid gap-1 text-sm">
+                      {c.findings.slice(0, 20).map((f) => (
+                        <li key={`${f.what}:${f.detail}`}>
+                          <span className="font-medium">{f.what}</span>: {f.detail}
+                          {f.records !== undefined && f.records.ids.length > 0 ? (
+                            <span className="text-muted-foreground">
+                              {' '}
+                              ({f.records.model} {f.records.ids.slice(0, 10).join(', ')})
+                            </span>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby={`${id}-duplicates`} className="grid gap-3 rounded-lg border p-4">
         <h2 id={`${id}-duplicates`} className="font-semibold">

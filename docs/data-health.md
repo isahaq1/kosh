@@ -1,6 +1,6 @@
 # Data health
 
-**Settings › Data health** (for Administrators) and `shutro-erp check data` check what must always hold in each
+**Settings › Data health** (for Administrators; its duplicates also for Duplicates managers) and `shutro-erp check data` check what must always hold in each
 company's data, and name what does not with the records behind it (RFC 0036 §2.3). Looking changes nothing.
 
 ## On screen
@@ -10,6 +10,12 @@ company's data, and name what does not with the records behind it (RFC 0036 §2.
 - **Duplicates**: the records that share what should be theirs alone (the same email, tax ID, phone or name).
   Choose the one to keep and **Merge into the one kept**; the page asks first.
 - **Recent merges**: each merge with what was moved, and **Undo** for 7 days.
+
+People who are not Administrators can be given **Settings › Duplicates manager** (in Roles & permissions). They see
+the page without its checks: the duplicates of the records they may change — a Contacts manager with the role
+merges contacts, a Products manager products —, the merges of those, and Undo. The links a merge moves in other
+apps (a draft invoice's partner) move as the system, audited, whatever the person's rights in those apps; Run now
+and the checks stay with Administrators.
 
 ## From the command line
 
@@ -100,7 +106,8 @@ spaces; the digits only for a phone number):
 | Contacts | tax ID, email, phone, name |
 | Products | name (codes and barcodes are unique already) |
 
-An Administrator reviews the groups and merges the ones that are one record, on the page or through the API:
+An Administrator, or a Duplicates manager for the models they may change, reviews the groups and merges the ones
+that are one record, on the page or through the API:
 
 | Route | What it does |
 | --- | --- |
@@ -136,4 +143,4 @@ export const library = defineModule({
 
 ## Not yet
 
-Merging by an app's own managers, and the check labels in Bangla on the page (they are served in English).
+The check labels in Bangla on the page (they are served in English).
