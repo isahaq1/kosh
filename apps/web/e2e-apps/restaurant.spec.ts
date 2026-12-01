@@ -152,3 +152,55 @@ test('a table seated, its order sent to the kitchen, made, served and paid in tw
   await expect(waiter.getByText(/closed: .* sold, difference/)).toBeVisible();
   await context.close();
 });
+
+test('a manager places a table on the floor plan: picked, then put in its cell', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const headers = { 'x-csrf-token': csrf ?? '' };
+  const made = await page.request.post('/api/v1/models/pos.shop', {
+    headers,
+    data: {
+      name: 'E2E Plan',
+      restaurant: true,
+      methods: { create: [{ name: 'Cash', kind: 'cash' }] },
+    },
+  });
+  const shop = (await made.json()) as { id: number };
+  const floor = await page.request.post('/api/v1/models/pos.floor', {
+    headers,
+    data: {
+      shop: shop.id,
+      name: 'Plan room',
+      tables: {
+        create: [
+          { name: 'P1', planX: 0, planY: 0 },
+          { name: 'P2', planX: 1, planY: 0 },
+        ],
+      },
+    },
+  });
+  expect(floor.status()).toBeLessThan(300);
+  await page.goto('/counter/a/counter.action_tables');
+  const plan = page.getByRole('region', { name: 'Tables' });
+  await plan.getByRole('button', { name: 'E2E Plan' }).click();
+  await plan.getByRole('button', { name: 'Plan room' }).click();
+  await plan.getByRole('button', { name: 'Edit the plan' }).click();
+  await plan.getByRole('button', { name: 'P2, free' }).click();
+  await plan.getByRole('button', { name: 'Place the table here (column 4, row 2)' }).click();
+  // Placed: the cell it left is free, the one it took is not.
+  await expect(
+    plan.getByRole('button', { name: 'Place the table here (column 2, row 1)' }),
+  ).toBeVisible();
+  await expect(
+    plan.getByRole('button', { name: 'Place the table here (column 4, row 2)' }),
+  ).toHaveCount(0);
+  const tables = (await (
+    await page.request.get(`/api/v1/counter/floors?shop=${shop.id}`)
+  ).json()) as { floors: { tables: { name: string; planX: number; planY: number }[] }[] };
+  expect(tables.floors[0]?.tables.find((t) => t.name === 'P2')).toMatchObject({
+    planX: 3,
+    planY: 1,
+  });
+});

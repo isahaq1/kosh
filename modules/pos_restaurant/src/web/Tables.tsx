@@ -29,6 +29,8 @@ interface Floor {
     readonly id: number;
     readonly name: string;
     readonly seats: number;
+    readonly planX: number;
+    readonly planY: number;
     readonly tab: TableTab | null;
   }[];
 }
@@ -238,6 +240,58 @@ export function Tables({ api }: PageProps): ReactElement {
     );
   };
   const [cancelReason, setCancelReason] = useState('');
+  // The floor plan (part 3): managers place tables on a grid — pick a table, then a cell, or drag it; arrows
+  // move the picked one.
+  const pinState = useQuery({
+    queryKey: ['counter', 'pin'],
+    queryFn: () => api.call<{ manager: boolean }>('GET', '/api/v1/counter/pin'),
+  });
+  const [editing, setEditing] = useState(false);
+  const [placing, setPlacing] = useState<number | null>(null);
+  const place = useMutation({
+    mutationFn: ({ table, x, y }: { table: number; x: number; y: number }) =>
+      api.call('PATCH', `/api/v1/models/pos.table/${table}`, { planX: x, planY: y }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['counter', 'floors'] }),
+    onError: (e) => setError(message(e)),
+  });
+  const [moveTo, setMoveTo] = useState('');
+  const [mergeInto, setMergeInto] = useState('');
+  const move = useMutation({
+    mutationFn: () =>
+      api.call('POST', `/api/v1/counter/tabs/${tabId}/move`, { table: Number(moveTo) }),
+    onSuccess: () => {
+      setMoveTo('');
+      setError(null);
+      refresh();
+    },
+    onError: (e) => setError(message(e)),
+  });
+  const merge = useMutation({
+    mutationFn: () =>
+      api.call('POST', `/api/v1/counter/tabs/${tabId}/merge`, { into: Number(mergeInto) }),
+    onSuccess: () => {
+      setTabId(Number(mergeInto));
+      setMergeInto('');
+      setError(null);
+      refresh();
+    },
+    onError: (e) => setError(message(e)),
+  });
+
+  // The plan is used when the floor's tables have places of their own; otherwise they flow in a grid.
+  const tablesHere = floor?.tables ?? [];
+  const planned =
+    editing ||
+    (tablesHere.length > 0 &&
+      new Set(tablesHere.map((tb) => `${tb.planX},${tb.planY}`)).size === tablesHere.length);
+  const rows = Math.max(3, ...tablesHere.map((tb) => tb.planY + 2));
+  const taken = new Set(tablesHere.map((tb) => `${tb.planX},${tb.planY}`));
+  const emptyCells: [number, number][] = [];
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < 8; x++) if (!taken.has(`${x},${y}`)) emptyCells.push([x, y]);
+  const allTables = (floors.data ?? []).flatMap((f) =>
+    f.tables.map((tb) => ({ ...tb, floor: f.name })),
+  );
 
   if (shops.isPending) return <Spinner label={t('loading')} />;
   if (shop === undefined) return <Alert tone="info">{t('noShop')}</Alert>;
@@ -263,6 +317,19 @@ export function Tables({ api }: PageProps): ReactElement {
                 </Button>
               ))
             : null}
+          {pinState.data?.manager === true ? (
+            <Button
+              size="sm"
+              variant={editing ? 'primary' : 'ghost'}
+              aria-pressed={editing}
+              onClick={() => {
+                setEditing(!editing);
+                setPlacing(null);
+              }}
+            >
+              {t('editPlan')}
+            </Button>
+          ) : null}
           {/* biome-ignore lint/a11y/useSemanticElements: a named group of floor choices */}
           <div role="group" aria-label={t('floors')} className="flex flex-wrap gap-1">
             {(floors.data ?? []).map((f) => (
@@ -290,12 +357,45 @@ export function Tables({ api }: PageProps): ReactElement {
         {floors.data !== undefined && floors.data.length === 0 ? (
           <Alert tone="info">{t('noFloors')}</Alert>
         ) : null}
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+        <ul
+          aria-label={t('plan')}
+          className={
+            planned
+              ? 'grid grid-cols-[repeat(8,minmax(7rem,1fr))] auto-rows-[7.5rem] gap-3 overflow-x-auto'
+              : 'grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3'
+          }
+        >
           {(floor?.tables ?? []).map((table) => {
             const busy = table.tab !== null;
             return (
-              <li key={table.id}>
+              <li
+                key={table.id}
+                style={
+                  planned
+                    ? { gridColumnStart: table.planX + 1, gridRowStart: table.planY + 1 }
+                    : undefined
+                }
+              >
                 <button
+                  draggable={editing}
+                  onDragStart={(e) => e.dataTransfer.setData('text/plain', String(table.id))}
+                  onKeyDown={(e) => {
+                    if (!editing || placing !== table.id) return;
+                    const step: Record<string, [number, number]> = {
+                      ArrowLeft: [-1, 0],
+                      ArrowRight: [1, 0],
+                      ArrowUp: [0, -1],
+                      ArrowDown: [0, 1],
+                    };
+                    const d = step[e.key];
+                    if (d === undefined) return;
+                    e.preventDefault();
+                    place.mutate({
+                      table: table.id,
+                      x: Math.min(7, Math.max(0, table.planX + d[0])),
+                      y: Math.max(0, table.planY + d[1]),
+                    });
+                  }}
                   type="button"
                   aria-label={t(busy ? 'tableBusy' : 'tableFree', {
                     name: table.name,
@@ -303,10 +403,13 @@ export function Tables({ api }: PageProps): ReactElement {
                   })}
                   aria-pressed={table.tab !== null && table.tab.id === tabId}
                   onClick={() => {
-                    if (table.tab !== null) setTabId(table.tab.id);
+                    if (editing) setPlacing(placing === table.id ? null : table.id);
+                    else if (table.tab !== null) setTabId(table.tab.id);
                     else setOpening(table.id);
                   }}
                   className={`grid h-28 w-full content-between rounded-xl border p-3 text-start ${
+                    editing && placing === table.id ? 'outline outline-2 outline-primary' : ''
+                  } ${
                     busy ? 'border-primary bg-primary/10' : 'bg-surface hover:bg-muted'
                   } ${table.tab !== null && table.tab.id === tabId ? 'ring-2 ring-primary' : ''}`}
                 >
@@ -370,6 +473,30 @@ export function Tables({ api }: PageProps): ReactElement {
               </li>
             );
           })}
+          {/* The editor's empty places: a picked or dragged table goes there. */}
+          {editing && planned
+            ? emptyCells.map(([x, y]) => (
+                <li key={`cell-${x}-${y}`} style={{ gridColumnStart: x + 1, gridRowStart: y + 1 }}>
+                  <button
+                    type="button"
+                    aria-label={t('placeHere', { x: x + 1, y: y + 1 })}
+                    disabled={placing === null}
+                    className="h-full w-full rounded-xl border border-dashed text-xs text-muted-foreground"
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const table = Number(e.dataTransfer.getData('text/plain'));
+                      if (Number.isSafeInteger(table) && table > 0) place.mutate({ table, x, y });
+                    }}
+                    onClick={() => {
+                      if (placing !== null) place.mutate({ table: placing, x, y });
+                    }}
+                  >
+                    +
+                  </button>
+                </li>
+              ))
+            : null}
         </ul>
       </section>
 
@@ -536,6 +663,54 @@ export function Tables({ api }: PageProps): ReactElement {
                 </ul>
               </section>
             ))}
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <select
+                aria-label={t('moveTo')}
+                className="h-9 rounded-md border bg-surface px-2 text-sm"
+                value={moveTo}
+                onChange={(e) => setMoveTo(e.target.value)}
+              >
+                <option value="">{t('moveTo')}</option>
+                {allTables
+                  .filter((tb) => tb.tab === null)
+                  .map((tb) => (
+                    <option key={tb.id} value={tb.id}>
+                      {tb.floor} · {tb.name}
+                    </option>
+                  ))}
+              </select>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={moveTo === '' || move.isPending}
+                onClick={() => move.mutate()}
+              >
+                {t('move')}
+              </Button>
+              <select
+                aria-label={t('mergeInto')}
+                className="h-9 rounded-md border bg-surface px-2 text-sm"
+                value={mergeInto}
+                onChange={(e) => setMergeInto(e.target.value)}
+              >
+                <option value="">{t('mergeInto')}</option>
+                {allTables
+                  .filter((tb) => tb.tab !== null && tb.tab.id !== tabData.id)
+                  .map((tb) => (
+                    <option key={tb.id} value={tb.tab?.id}>
+                      {tb.floor} · {tb.name}
+                    </option>
+                  ))}
+              </select>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={mergeInto === '' || merge.isPending}
+                onClick={() => merge.mutate()}
+              >
+                {t('merge')}
+              </Button>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <Button
                 variant="secondary"

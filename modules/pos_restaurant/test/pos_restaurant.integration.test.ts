@@ -361,3 +361,64 @@ test('a tab paid at the register in two sales: each line once, carried by its sa
   expect((await call('karim', 'GET', `/api/v1/counter/tabs/${tab}`)).json.state).toBe('paid');
   expect((await tableNamed('T2')).tab).toBeNull();
 });
+
+test('a tab moved to a free table, and merged with another: its lines and guests, the total, one tab left', async () => {
+  const floorId = (await call('karim', 'GET', `/api/v1/counter/floors?shop=${ids['shop']}`)).json
+    .floors[0].id as number;
+  const t3 = await call('dina', 'POST', '/api/v1/models/pos.table', {
+    floor: floorId,
+    name: 'T3',
+    seats: 2,
+  });
+  expect(t3.status, JSON.stringify(t3.json)).toBe(201);
+  const open = async (table: string, guests: number, product: number) => {
+    const tab = (
+      await call('karim', 'POST', '/api/v1/counter/tabs', {
+        table: (await tableNamed(table)).id,
+        guests,
+      })
+    ).json.tab.id as number;
+    await call('karim', 'POST', `/api/v1/counter/tabs/${tab}/lines`, { product });
+    return tab;
+  };
+  const first = await open('T1', 2, ids['tea'] as number);
+  const second = await open('T2', 1, ids['biryani'] as number);
+  // Moved to the free table; not onto a table with a tab.
+  const moved = await call('karim', 'POST', `/api/v1/counter/tabs/${second}/move`, {
+    table: t3.json.id,
+  });
+  expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+  expect((await tableNamed('T2')).tab).toBeNull();
+  expect((await tableNamed('T3')).tab).toMatchObject({ id: second });
+  expect(
+    (await call('karim', 'POST', `/api/v1/counter/tabs/${first}/move`, { table: t3.json.id }))
+      .status,
+  ).toBe(422);
+  // Merged: one party at T1.
+  expect(
+    (await call('karim', 'POST', `/api/v1/counter/tabs/${second}/merge`, { into: second })).status,
+  ).toBe(422);
+  const merged = await call('karim', 'POST', `/api/v1/counter/tabs/${second}/merge`, {
+    into: first,
+  });
+  expect(merged.status, JSON.stringify(merged.json)).toBe(200);
+  const party = await call('karim', 'GET', `/api/v1/counter/tabs/${first}`);
+  expect(party.json).toMatchObject({ guests: 3, total: '530' });
+  expect(party.json.lines.map((l: Json) => l.name).sort()).toEqual([
+    'Kacchi biryani',
+    'Masala tea',
+  ]);
+  expect((await tableNamed('T3')).tab).toBeNull();
+  const gone = await call(
+    'dina',
+    'GET',
+    `/api/v1/models/pos.tab/${second}?fields=state,cancelReason`,
+  );
+  expect(gone.json.state).toBe('cancelled');
+  expect(gone.json.cancelReason).toMatch(/^Merged into TAB\//);
+  // People outside the Counter move nothing.
+  expect(
+    (await call('nadia', 'POST', `/api/v1/counter/tabs/${first}/move`, { table: t3.json.id }))
+      .status,
+  ).toBe(403);
+});

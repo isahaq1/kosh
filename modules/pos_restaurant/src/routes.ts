@@ -13,6 +13,8 @@
  * - `POST /api/v1/counter/tabs/:id/send`                `{ course? }`: the new lines (of that course) to the kitchen
  * - `POST /api/v1/counter/tabs/:id/lines/:line/served`  a ready line at the table
  * - `POST /api/v1/counter/tabs/:id/cancel`              `{ reason, approval? }`
+ * - `POST /api/v1/counter/tabs/:id/move`                `{ table }`: the tab to a free table of the shop
+ * - `POST /api/v1/counter/tabs/:id/merge`               `{ into }`: its lines and guests into another open tab
  * - `GET  /api/v1/counter/kitchen?shop=`                what the kitchen has to make, oldest first
  * - `POST /api/v1/counter/kitchen/lines/:line/ready`    the kitchen says it is ready
  */
@@ -482,6 +484,90 @@ export function registerRestaurantRoutes(context: ModuleContext): void {
         });
         await env.emit('pos.tab.cancelled', { id: tab.id });
         return { cancelled: id };
+      },
+      { write: true },
+    );
+  });
+
+  // A tab moved to a free table of the same shop (the guests changed tables).
+  app.post('/api/v1/counter/tabs/:id/move', async (request) => {
+    const id = idOf((request.params as { id?: unknown }).id, 'tab');
+    const table = idOf((request.body as { table?: unknown } | null)?.table, 'table');
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        const { tab } = await openTab(env, id);
+        const [target] = await env
+          .model('pos.table')
+          .search({ where: { id: table as Id<'pos.table'> }, limit: 1 })
+          .then((found) => found.load({ floor: true }));
+        if (target === undefined) throw missing('table');
+        if (
+          (target.floor.shop as { id: unknown }).id !== (tab.table.floor.shop as { id: unknown }).id
+        )
+          throw new HttpProblem(
+            422,
+            'other-shop',
+            'Another shop',
+            'Move a tab to a table of its own shop.',
+          );
+        const [taken] = await env
+          .model('pos.tab')
+          .search({ where: { table: table as never, state: 'open' } as never, limit: 1 });
+        if (taken !== undefined)
+          throw new HttpProblem(
+            422,
+            'table-taken',
+            'Table taken',
+            'That table has an open tab: merge the tabs instead.',
+          );
+        await env.asSuperuser({ reason: 'a tab moved to another table' }, async (su) => {
+          await su
+            .model('pos.tab')
+            .browse([tab.id])
+            .write({ table } as never);
+          await su.flush();
+        });
+        return { moved: id, table };
+      },
+      { write: true },
+    );
+  });
+
+  // Two tables become one party: the tab's lines and guests go into the other open tab of the shop, and it closes.
+  app.post('/api/v1/counter/tabs/:id/merge', async (request) => {
+    const id = idOf((request.params as { id?: unknown }).id, 'tab');
+    const into = idOf((request.body as { into?: unknown } | null)?.into, 'tab');
+    if (into === id)
+      throw new HttpProblem(422, 'same-tab', 'The same tab', 'Merge a tab into another one.');
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        const { tab } = await openTab(env, id);
+        const { tab: target } = await openTab(env, into);
+        if (
+          (target.table.floor.shop as { id: unknown }).id !==
+          (tab.table.floor.shop as { id: unknown }).id
+        )
+          throw new HttpProblem(422, 'other-shop', 'Another shop', 'Merge tabs of the same shop.');
+        await env.asSuperuser({ reason: 'two tabs merged' }, async (su) => {
+          const lines = [...tab.lines].map((l) => l.id);
+          if (lines.length > 0)
+            await su
+              .model('pos.tab.line')
+              .browse(lines)
+              .write({ tab: target.id } as never);
+          await su
+            .model('pos.tab')
+            .browse([target.id])
+            .write({ guests: Math.min(200, target.guests + tab.guests) } as never);
+          await su
+            .model('pos.tab')
+            .browse([tab.id])
+            .write({ state: 'cancelled', cancelReason: `Merged into ${target.name}` } as never);
+          await su.flush();
+        });
+        return { merged: id, into };
       },
       { write: true },
     );

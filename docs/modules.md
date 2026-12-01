@@ -1317,7 +1317,10 @@ their **tables** with their seats (*Counter › Floors*, *Tables (setup)*); wait
   paid yet, and only if the sale carries their quantities — and the tab is paid when the last line is; any refusal
   undoes the sale. Any open session of the shop takes the payment. A tab paid in part is paid, not cancelled.
 
-The floor plan with tables moved and merged is the next part.
+- **The floor plan**: a floor whose tables have places of their own shows them where they stand on an eight-column
+  grid. A manager's *Edit the plan* picks a table and puts it in an empty cell (or drags it; the arrow keys move
+  the picked one). A tab **moves** to a free table of the same shop, or **merges** into another open tab — its
+  lines and guests go there and it closes, *Merged into …* (`POST /api/v1/counter/tabs/:id/move | merge`).
 
 ### Live chat (`modules/livechat`, RFC 0034)
 

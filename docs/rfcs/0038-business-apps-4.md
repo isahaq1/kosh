@@ -494,6 +494,18 @@ Taken 2026-12-01 ("continue with remaining", after the open question was put): t
   a tab paid in part not cancelled, the table free at the end; E2E: one dish paid apart, then the rest.
 - **Next**: part 3 — the floor plan, tables moved and merged.
 
+### Implementation notes — part 3 (2026-12-01)
+
+- **The plan**: a floor's tables are laid out on an eight-column grid by `planX` / `planY` when their places are
+  distinct (otherwise they flow as before). *Edit the plan*, for managers: a table picked then an empty cell, the
+  browser's own drag and drop, or the arrow keys — written through the API (`pos.table` is the managers').
+  No drag-and-drop library: a pick-then-place works on a touch screen and with a keyboard.
+- **Move and merge**: `move` to a free table of the same shop (a taken one refused: merge instead); `merge` moves
+  every line and the guests into the other open tab of the shop, the tab merged closed with *Merged into …*.
+- **Tests**: a tab moved, refused onto a taken table, merged with its total and guests, the merged tab closed,
+  refused to people outside the Counter; E2E: a table picked and placed on the plan.
+- Step 9 (Restaurant) is complete. Left out: a tab split by guests (split by lines covers it), reservations.
+
 ## 5. Open questions
 
 1. The order of §2 — is Quality first right, or does Fleet or Campaigns matter more now?
