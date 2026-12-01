@@ -479,6 +479,21 @@ Taken 2026-12-01 ("continue with remaining", after the open question was put): t
   served, the tab cancelled. Demo: two floors, six tables, a tab at T1 with a course ready and one cooking.
 - **Next**: part 2 — paying a tab at the register, whole or split.
 
+### Implementation notes — part 2 (2026-12-01)
+
+- **The Counter's hook**: a sale may carry an `origin`; `pos.order.fromOrigin(origin)` runs as the system in the
+  sale's transaction once it is paid, and a reason it returns refuses the whole sale (409). The Counter knows
+  nothing of tabs; the Restaurant overrides the hook (`SaleFromTab`).
+- **A tab paid**: the lines named must be the tab's and unpaid, and the sale must carry at least their quantity of
+  each product; they take the sale as theirs; the tab is paid when every line is. Any open session of the tab's
+  shop takes the payment. A tab with a paid line is not cancelled.
+- **Screens**: on *Tables*, a box on each unpaid line, *Pay the tab* and *Pay … apart*; the register opens with
+  the lines in its cart (`?tab=…&lines=…`, the tab's price kept when the till's differs), says which table it is
+  paying, and clears it once paid.
+- **Tests**: two sales paying a tab, a line paid twice and a sale not carrying its line refused with nothing sold,
+  a tab paid in part not cancelled, the table free at the end; E2E: one dish paid apart, then the rest.
+- **Next**: part 3 — the floor plan, tables moved and merged.
+
 ## 5. Open questions
 
 1. The order of §2 — is Quality first right, or does Fleet or Campaigns matter more now?

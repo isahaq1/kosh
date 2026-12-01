@@ -14,6 +14,7 @@ import {
   type Env,
   extendModel,
   f,
+  type Records,
 } from './.kosh/bindings.js';
 
 const ALL = ['read', 'write', 'create', 'unlink'] as const;
@@ -200,6 +201,74 @@ export const PosTabLine = defineModel('pos.tab.line', {
   },
 });
 
+/**
+ * A Counter sale that pays a tab (part 2): the lines it names are the tab's, not paid yet, and the sale has at
+ * least their quantities of each product; they become the sale's, and the tab is paid once every line is.
+ * Run as the system in the sale's transaction: a refusal undoes the sale.
+ */
+export const SaleFromTab = extendModel('pos.order', {
+  overrides: {
+    fromOrigin: async function (
+      this: unknown,
+      next: (origin: Readonly<Record<string, unknown>>) => Promise<string | null>,
+      origin: Readonly<Record<string, unknown>>,
+    ): Promise<string | null> {
+      const before = await next(origin);
+      if (before !== null || origin['kind'] !== 'tab') return before;
+      const orders = this as Records<'pos.order'>;
+      const su = orders.env as unknown as Env;
+      const tabId = Number(origin['tab']);
+      const wanted = Array.isArray(origin['lines'])
+        ? (origin['lines'] as unknown[]).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0)
+        : [];
+      if (!Number.isSafeInteger(tabId) || tabId <= 0 || wanted.length === 0)
+        return 'Name the tab and the lines this sale pays.';
+      const [tab] = await su
+        .model('pos.tab')
+        .search({ where: { id: tabId as never }, limit: 1 })
+        .then((found) => found.load({ lines: true, session: true }));
+      if (tab === undefined || tab.state !== 'open') return 'This tab is paid or cancelled.';
+      const lines = [...tab.lines].filter((l) => wanted.includes(l.id as number));
+      if (lines.length !== new Set(wanted).size) return 'A line named is not of this tab.';
+      if (lines.some((l) => l.order !== null)) return 'A line of this tab is paid already.';
+      for (const o of await orders.load({ lines: true, session: true })) {
+        // Any open session of the shop takes the payment: the cashier at the register, not only the waiter.
+        if ((o.session.shop as { id: unknown }).id !== (tab.session.shop as { id: unknown }).id)
+          return 'This tab is of another shop.';
+        // The sale carries at least what it pays for, product by product.
+        const sold = new Map<number, Decimal>();
+        for (const l of o.lines)
+          sold.set(
+            l.product.id as number,
+            (sold.get(l.product.id as number) ?? ZERO).plus(l.quantity),
+          );
+        const owed = new Map<number, Decimal>();
+        for (const l of lines)
+          owed.set(
+            l.product.id as number,
+            (owed.get(l.product.id as number) ?? ZERO).plus(l.quantity),
+          );
+        for (const [product, quantity] of owed)
+          if ((sold.get(product) ?? ZERO).lt(quantity))
+            return 'The sale does not carry what the tab’s lines hold.';
+        await su
+          .model('pos.tab.line')
+          .browse(lines.map((l) => l.id))
+          .write({ order: o.id } as never);
+      }
+      await su.flush();
+      const [after] = await su.model('pos.tab').browse([tab.id]).load({ lines: true });
+      if (after !== undefined && [...after.lines].every((l) => l.order !== null))
+        await su
+          .model('pos.tab')
+          .browse([tab.id])
+          .write({ state: 'paid' } as never);
+      await su.flush();
+      return null;
+    },
+  },
+});
+
 export const posRestaurantShutro = defineModule({
   name: 'pos_restaurant',
   version: '0.1.0',
@@ -214,5 +283,5 @@ export const posRestaurantShutro = defineModule({
     orm.defineSequence({ code: 'pos.tab', prefix: 'TAB/{year}/', padding: 5, reset: 'yearly' }),
   ],
   models: [PosFloor, PosTable, PosTab, PosTabLine],
-  extensions: [ShopRestaurant],
+  extensions: [ShopRestaurant, SaleFromTab],
 });

@@ -1311,7 +1311,13 @@ their **tables** with their seats (*Counter › Floors*, *Tables (setup)*); wait
 - The staff change tabs only through these screens and `GET|POST /api/v1/counter/floors|tabs|kitchen…`: the models
   are read-only through the API for them.
 
-Paying a tab at the register (whole or split) and the floor plan with tables moved and merged are the next parts.
+- **Paying**: *Pay the tab* opens the register with the tab's unpaid lines; ticking lines and *Pay … apart* pays
+  them alone (a split bill), the rest staying on the tab. The sale says what it pays for (`origin` of
+  `POST /api/v1/counter/orders`): in its own transaction the lines become the sale's — only lines of that tab, not
+  paid yet, and only if the sale carries their quantities — and the tab is paid when the last line is; any refusal
+  undoes the sale. Any open session of the shop takes the payment. A tab paid in part is paid, not cancelled.
+
+The floor plan with tables moved and merged is the next part.
 
 ### Live chat (`modules/livechat`, RFC 0034)
 

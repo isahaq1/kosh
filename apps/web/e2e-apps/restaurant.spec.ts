@@ -1,7 +1,7 @@
 /**
  * The Restaurant end to end (RFC 0038 step 9): a manager sets up a room; Karim, a cashier, seats a table, takes an
- * order by course and sends it; the kitchen screen shows it and it is made; it is served at the table; the tab is
- * cancelled with the reason and the manager's PIN (its dishes went through the kitchen).
+ * order by course and sends it; the kitchen screen shows it and it is made; it is served at the table; the bill is
+ * split: one dish paid apart at the register, then the rest — and the table is free.
  */
 import { expect, type Page, test } from '@playwright/test';
 
@@ -15,7 +15,7 @@ async function signIn(page: Page, login: string): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Apps' })).toBeVisible();
 }
 
-test('a table seated, its order sent to the kitchen, made, served and the tab cancelled', async ({
+test('a table seated, its order sent to the kitchen, made, served and paid in two at the register', async ({
   page,
   browser,
 }) => {
@@ -85,7 +85,7 @@ test('a table seated, its order sent to the kitchen, made, served and the tab ca
   await ticket.getByRole('button', { name: 'Steel beam for E1 is ready' }).click();
   await expect(ticket.getByRole('button', { name: /is ready$/ })).toHaveCount(0);
 
-  // Served at the table; the tab cancelled with the reason and the manager's PIN.
+  // Served at the table; a second dish for the mains.
   await waiter.goto('/counter/a/counter.action_tables');
   await expect(shopTab.or(plan.getByRole('button', { name: 'E2E room' })).first()).toBeVisible();
   if (await shopTab.isVisible()) await shopTab.click();
@@ -93,10 +93,49 @@ test('a table seated, its order sent to the kitchen, made, served and the tab ca
   await plan.getByRole('button', { name: 'E1, 2 guests' }).click();
   await tab.getByRole('button', { name: 'Served' }).click();
   await expect(tab.getByRole('region', { name: 'Course 1' })).toContainText('Served');
-  await tab.getByLabel('Why the tab is cancelled').fill('E2E');
-  await tab.getByRole('button', { name: 'Cancel the tab' }).click();
-  await tab.getByLabel('Manager’s PIN').fill('2580');
-  await tab.getByRole('button', { name: 'Allow' }).click();
+  await tab.getByRole('button', { name: 'Course 2' }).click();
+  await tab.getByLabel('Add an item: name or code').fill('steel beam');
+  await tab.getByLabel('Add an item: name or code').press('Enter');
+  await expect(tab.getByRole('region', { name: 'Course 2' })).toContainText('Steel beam');
+
+  // A split bill: one guest pays the first dish at the register.
+  await tab
+    .getByRole('region', { name: 'Course 1' })
+    .getByRole('checkbox', { name: 'Pay Steel beam apart' })
+    .check();
+  await tab.getByRole('button', { name: 'Pay 1 line apart' }).click();
+  await expect(waiter.getByRole('note')).toContainText('Paying E1: 1 line of its tab.');
+  await expect(waiter.getByRole('textbox', { name: /Quantity of Steel beam/ })).toHaveValue('1');
+  await waiter.keyboard.press('F9');
+  await waiter
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Exact/ })
+    .click();
+  await expect(waiter.getByRole('dialog').getByLabel('Cash', { exact: true })).toBeFocused();
+  await waiter.keyboard.press('Enter');
+  await expect(waiter.getByText('E1: paid.')).toBeVisible();
+
+  // The rest of the tab; then the table is free.
+  await waiter.goto('/counter/a/counter.action_tables');
+  await expect(shopTab.or(plan.getByRole('button', { name: 'E2E room' })).first()).toBeVisible();
+  if (await shopTab.isVisible()) await shopTab.click();
+  await plan.getByRole('button', { name: 'E2E room' }).click();
+  await plan.getByRole('button', { name: 'E1, 2 guests' }).click();
+  await expect(tab.getByRole('region', { name: 'Course 1' })).toContainText('Paid');
+  await tab.getByRole('button', { name: 'Pay the tab' }).click();
+  await expect(waiter.getByRole('note')).toContainText('Paying E1: 1 line of its tab.');
+  await waiter.keyboard.press('F9');
+  await waiter
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Exact/ })
+    .click();
+  await expect(waiter.getByRole('dialog').getByLabel('Cash', { exact: true })).toBeFocused();
+  await waiter.keyboard.press('Enter');
+  await expect(waiter.getByText('E1: paid.')).toBeVisible();
+  await waiter.goto('/counter/a/counter.action_tables');
+  await expect(shopTab.or(plan.getByRole('button', { name: 'E2E room' })).first()).toBeVisible();
+  if (await shopTab.isVisible()) await shopTab.click();
+  await plan.getByRole('button', { name: 'E2E room' }).click();
   await expect(plan.getByRole('button', { name: 'E1, free' })).toBeVisible();
 
   // The session closes as usual.

@@ -73,6 +73,7 @@ const lineOut = (l: {
   sentAt: Date | null;
   readyAt: Date | null;
   product: { id: unknown };
+  order: { id: unknown } | null;
 }) => ({
   id: l.id as number,
   product: l.product.id as number,
@@ -84,6 +85,7 @@ const lineOut = (l: {
   state: l.state,
   sentAt: l.sentAt?.toISOString() ?? null,
   readyAt: l.readyAt?.toISOString() ?? null,
+  paid: l.order !== null,
 });
 
 /**
@@ -461,6 +463,13 @@ export function registerRestaurantRoutes(context: ModuleContext): void {
       async (raw) => {
         const env = raw as unknown as Env;
         const { tab, session } = await openTab(env, id);
+        if ([...tab.lines].some((l) => l.order !== null))
+          throw new HttpProblem(
+            409,
+            'tab-part-paid',
+            'Part of it is paid',
+            'Lines of this tab are paid at the register: it is paid, not cancelled.',
+          );
         // Nothing reached the kitchen: the waiter cancels; otherwise a manager.
         if ([...tab.lines].some((l) => l.state !== 'new'))
           await approvalFor(env, session, body.approval);

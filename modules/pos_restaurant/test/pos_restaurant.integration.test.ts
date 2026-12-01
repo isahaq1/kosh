@@ -311,3 +311,53 @@ test('a line in the kitchen changes only with a manager’s approval; the staff 
       .status,
   ).toBe(409);
 });
+
+test('a tab paid at the register in two sales: each line once, carried by its sale, the tab paid at the last', async () => {
+  const t2 = await tableNamed('T2');
+  const opened = await call('karim', 'POST', '/api/v1/counter/tabs', { table: t2.id, guests: 2 });
+  expect(opened.status, JSON.stringify(opened.json)).toBe(201);
+  const tab = opened.json.tab.id as number;
+  const add = async (product: number, quantity: string) =>
+    (await call('karim', 'POST', `/api/v1/counter/tabs/${tab}/lines`, { product, quantity })).json
+      .line.id as number;
+  const tea = await add(ids['tea'] as number, '2');
+  const biryani = await add(ids['biryani'] as number, '1');
+  const cash = (await call('karim', 'GET', '/api/v1/counter/shops')).json.shops.find(
+    (s: Json) => s.id === ids['shop'],
+  ).methods[0].id as number;
+  const sale = (clientId: string, lines: Json[], amount: string, paid: number[]) =>
+    call('karim', 'POST', '/api/v1/counter/orders', {
+      session: ids['session'],
+      clientId,
+      lines,
+      payments: [{ method: cash, amount }],
+      origin: { kind: 'tab', tab, lines: paid },
+    });
+  // One guest pays the teas.
+  const first = await sale('tab-1', [{ product: ids['tea'], quantity: '2' }], '160', [tea]);
+  expect(first.status, JSON.stringify(first.json)).toBe(201);
+  const half = await call('karim', 'GET', `/api/v1/counter/tabs/${tab}`);
+  expect(half.json.state).toBe('open');
+  expect(half.json.lines.map((l: Json) => [l.name, l.paid])).toEqual([
+    ['Masala tea', true],
+    ['Kacchi biryani', false],
+  ]);
+  // The teas again; a sale that does not carry the biryani: refused, and nothing is sold.
+  expect(
+    (await sale('tab-2', [{ product: ids['biryani'], quantity: '1' }], '450', [tea])).status,
+  ).toBe(409);
+  expect(
+    (await sale('tab-3', [{ product: ids['tea'], quantity: '1' }], '80', [biryani])).status,
+  ).toBe(409);
+  const stillOwed = await call('karim', 'GET', `/api/v1/counter/tabs/${tab}`);
+  expect(stillOwed.json.lines.find((l: Json) => l.id === biryani).paid).toBe(false);
+  // A tab paid in part is not cancelled.
+  expect(
+    (await call('dina', 'POST', `/api/v1/counter/tabs/${tab}/cancel`, { reason: 'x' })).status,
+  ).toBeGreaterThanOrEqual(409);
+  // The other guest pays the biryani: the tab is paid and the table free.
+  const last = await sale('tab-4', [{ product: ids['biryani'], quantity: '1' }], '450', [biryani]);
+  expect(last.status, JSON.stringify(last.json)).toBe(201);
+  expect((await call('karim', 'GET', `/api/v1/counter/tabs/${tab}`)).json.state).toBe('paid');
+  expect((await tableNamed('T2')).tab).toBeNull();
+});

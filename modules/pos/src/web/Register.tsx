@@ -249,7 +249,11 @@ export function Register({ api }: PageProps): ReactElement {
     queryKey: ['counter', 'shops'],
     queryFn: () => api.call<{ shops: Shop[] }>('GET', '/api/v1/counter/shops').then((r) => r.shops),
   });
-  const [shopId, setShopId] = useState<number | null>(null);
+  // The shop named by the address (a Restaurant tab paid here comes with its shop), else the one chosen.
+  const [shopId, setShopId] = useState<number | null>(() => {
+    const n = Number(new URLSearchParams(window.location.search).get('shop'));
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  });
   const shop =
     (shops.data ?? []).find((s) => s.id === shopId) ??
     (shops.data?.length === 1 ? shops.data[0] : undefined);
@@ -692,11 +696,71 @@ export function Register({ api }: PageProps): ReactElement {
     },
     onError: () => setCustomerMissing(true),
   });
+  // A Restaurant tab to pay (`?tab=…&lines=…`): its lines fill the cart once, and the sale says what it pays for.
+  const [origin, setOrigin] = useState<{
+    kind: 'tab';
+    tab: number;
+    lines: number[];
+    label: string;
+  } | null>(null);
+  const tabAsked = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: filled once, when the catalogue and the session are there
+  useEffect(() => {
+    if (tabAsked.current || products.length === 0 || sessionId === null) return;
+    const params = new URLSearchParams(window.location.search);
+    const tab = Number(params.get('tab'));
+    if (!Number.isSafeInteger(tab) || tab <= 0) return;
+    tabAsked.current = true;
+    const only = (params.get('lines') ?? '')
+      .split(',')
+      .map(Number)
+      .filter((n) => Number.isSafeInteger(n) && n > 0);
+    void api
+      .call<{
+        id: number;
+        table: { name: string };
+        lines: {
+          id: number;
+          product: number;
+          quantity: string;
+          priceUnit: string;
+          paid: boolean;
+        }[];
+      }>('GET', `/api/v1/counter/tabs/${tab}`)
+      .then((t) => {
+        const byId = new Map(products.map((p) => [p.id, p]));
+        const toPay = t.lines.filter((l) => !l.paid && (only.length === 0 || only.includes(l.id)));
+        const merged = new Map<number, CartLine>();
+        for (const l of toPay) {
+          const product = byId.get(l.product);
+          if (product === undefined) continue;
+          const had = merged.get(l.product);
+          const price = Number(l.priceUnit);
+          merged.set(l.product, {
+            product,
+            quantity: (had?.quantity ?? 0) + Number(l.quantity),
+            // The price the tab was taken at, when it is not the till's today.
+            ...(Math.abs(price - Number(product.price)) > 0.004 ? { price } : {}),
+          });
+        }
+        setCart([...merged.values()]);
+        setOrigin({
+          kind: 'tab',
+          tab: t.id,
+          lines: toPay.map((l) => l.id),
+          label: t.table.name,
+        });
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  }, [products.length, sessionId]);
   const sell = useMutation({
     mutationFn: async (): Promise<{ order: Sale | null; queued: boolean }> => {
       const body = {
         session: session.data?.id,
         clientId: clientId.current,
+        ...(origin === null
+          ? {}
+          : { origin: { kind: origin.kind, tab: origin.tab, lines: origin.lines } }),
         ...(customer === null ? {} : { partner: customer.partner }),
         lines: cart.map(lineOut),
         // What the server quoted is asked for again with the sale; without a quote, the sale is as shown.
@@ -740,6 +804,11 @@ export function Register({ api }: PageProps): ReactElement {
     onSuccess: (r) => {
       if (r.queued) setQueued((n) => n + 1);
       setLastSale(r.order);
+      if (origin !== null) {
+        setNotice(t('tabPaid', { table: origin.label }));
+        setOrigin(null);
+        window.history.replaceState(null, '', window.location.pathname);
+      }
       if (r.order !== null && shop?.receiptPrinting === 'always') void printReceipt(r.order, true);
       setCart([]);
       setAsked({});
@@ -2554,6 +2623,11 @@ export function Register({ api }: PageProps): ReactElement {
             </Button>
           ) : null}
         </div>
+        {origin === null ? null : (
+          <p role="note" className="rounded-md bg-primary/10 px-2 py-1 text-sm">
+            {t('payingTab', { table: origin.label, count: origin.lines.length })}
+          </p>
+        )}
         {notice === null ? null : (
           <p aria-live="polite" className="text-sm text-muted-foreground">
             {notice}

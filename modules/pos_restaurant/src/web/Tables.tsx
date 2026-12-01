@@ -39,6 +39,7 @@ interface Line {
   readonly course: number;
   readonly note: string;
   readonly state: 'new' | 'sent' | 'ready' | 'served';
+  readonly paid: boolean;
 }
 interface Tab {
   readonly id: number;
@@ -229,6 +230,13 @@ export function Tables({ api }: PageProps): ReactElement {
     onError: (e) => setError(message(e)),
   });
   const [notice, setNotice] = useState<string | null>(null);
+  // A split bill: the lines picked are paid together at the register; the rest stay on the tab.
+  const [picked, setPicked] = useState<number[]>([]);
+  const payAt = (lines: readonly number[]): void => {
+    window.location.assign(
+      `/counter/a/counter.action_register?shop=${shop?.id ?? 0}&tab=${tabId ?? 0}${lines.length === 0 ? '' : `&lines=${lines.join(',')}`}`,
+    );
+  };
   const [cancelReason, setCancelReason] = useState('');
 
   if (shops.isPending) return <Spinner label={t('loading')} />;
@@ -456,17 +464,34 @@ export function Tables({ api }: PageProps): ReactElement {
                         key={l.id}
                         className="flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-sm"
                       >
-                        <span className="min-w-0">
-                          <span className="font-medium">
-                            {format.decimal(l.quantity)} × {l.name}
-                          </span>
-                          {l.note === '' ? null : (
-                            <span className="block text-xs text-muted-foreground">{l.note}</span>
+                        <span className="flex min-w-0 items-start gap-2">
+                          {l.paid ? null : (
+                            <input
+                              type="checkbox"
+                              className="mt-1"
+                              aria-label={t('pickLine', { name: l.name })}
+                              checked={picked.includes(l.id)}
+                              onChange={(e) =>
+                                setPicked(
+                                  e.target.checked
+                                    ? [...picked, l.id]
+                                    : picked.filter((id) => id !== l.id),
+                                )
+                              }
+                            />
                           )}
+                          <span className="min-w-0">
+                            <span className="font-medium">
+                              {format.decimal(l.quantity)} × {l.name}
+                            </span>
+                            {l.note === '' ? null : (
+                              <span className="block text-xs text-muted-foreground">{l.note}</span>
+                            )}
+                          </span>
                         </span>
                         <span className="flex shrink-0 items-center gap-1">
                           <span className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                            {t(`state_${l.state}`)}
+                            {l.paid ? t('paid') : t(`state_${l.state}`)}
                           </span>
                           {l.state === 'ready' ? (
                             <Button
@@ -486,7 +511,7 @@ export function Tables({ api }: PageProps): ReactElement {
                               {t('served')}
                             </Button>
                           ) : null}
-                          {l.state === 'served' ? null : (
+                          {l.state === 'served' || l.paid ? null : (
                             <Button
                               size="sm"
                               variant="ghost"
@@ -511,6 +536,22 @@ export function Tables({ api }: PageProps): ReactElement {
                 </ul>
               </section>
             ))}
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                disabled={!tabData.lines.some((l) => !l.paid)}
+                onClick={() => payAt([])}
+              >
+                {t('payTab')}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={picked.length === 0}
+                onClick={() => payAt(picked)}
+              >
+                {t('paySelected', { count: picked.length })}
+              </Button>
+            </div>
             <div className="grid gap-2">
               <Button
                 variant="primary"

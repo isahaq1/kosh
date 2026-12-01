@@ -679,6 +679,14 @@ export const PosOrder = defineModel('pos.order', {
      * check here; `pos_payment` checks the methods that have a provider. As the system, before the sale is paid.
      */
     settlePayments: method('pos.order', async (): Promise<string | null> => null),
+    /**
+     * What a paid sale came from, for the app that sent it there (`{ kind: 'tab', … }` from the Restaurant): run as the
+     * system in the sale's transaction once it is paid; a reason refuses the whole sale. None by default.
+     */
+    fromOrigin: method(
+      'pos.order',
+      async (_origin: Readonly<Record<string, unknown>>): Promise<string | null> => null,
+    ),
   },
   sqlConstraints: {
     oneClientId: {

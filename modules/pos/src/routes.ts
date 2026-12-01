@@ -75,6 +75,8 @@ export interface SaleInput {
   readonly note?: string;
   /** What the cashier asked another app to take off, by the keys its fields have (`saleExtras`). */
   readonly extras?: Readonly<Record<string, unknown>>;
+  /** What the sale pays for, for the app it came from (`fromOrigin`): a Restaurant tab's lines. */
+  readonly origin?: Readonly<Record<string, unknown>>;
   readonly lines: readonly {
     readonly product: number;
     readonly quantity: string;
@@ -1471,6 +1473,26 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
               throw new HttpProblem(409, 'payment-unproven', 'Not paid yet', unproven);
             await orders.pay();
             await env.flush();
+            // What the sale paid for, in the same transaction: refused, nothing is sold.
+            if (!quote && input.origin !== undefined && input.origin !== null) {
+              if (typeof input.origin !== 'object' || JSON.stringify(input.origin).length > 4_000)
+                throw new HttpProblem(
+                  400,
+                  'invalid-origin',
+                  'Invalid origin',
+                  'An origin is a small object.',
+                );
+              const refused = await env.asSuperuser(
+                { reason: 'what a counter sale paid for' },
+                (su) =>
+                  su
+                    .model('pos.order')
+                    .browse([orderId])
+                    .fromOrigin(input.origin as never),
+              );
+              if (refused !== null)
+                throw new HttpProblem(409, 'origin-refused', 'Not for this sale', refused);
+            }
             if (extras.lines.length > 0)
               await env.asSuperuser({ reason: 'what was taken off a counter sale is kept' }, (su) =>
                 su.model('pos.order').browse([orderId]).extrasKept(extras.token),
