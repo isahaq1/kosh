@@ -78,6 +78,7 @@ import { repairStock } from '@kosh/repair_stock';
 import { reporting } from '@kosh/reporting';
 import { saleAccount } from '@kosh/sale_account';
 import { saleCommission } from '@kosh/sale_commission';
+import { saleCommissionPayroll } from '@kosh/sale_commission_payroll';
 import { saleCrm } from '@kosh/sale_crm';
 import { saleProject } from '@kosh/sale_project';
 import { saleStock } from '@kosh/sale_stock';
@@ -237,6 +238,7 @@ export function demoCatalogue(): KoshModule[] {
     saleCrm,
     marketingSale,
     elearningHr,
+    saleCommissionPayroll,
     repairStock,
     repairAccount,
     rentalAccount,

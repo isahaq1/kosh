@@ -2589,3 +2589,22 @@ figure traceable to its invoices. It needs Sales and Accounting.
 
 Roles: **Salesperson** (own statements) and **Commissions manager** (plans, assignments, every statement).
 
+### Paid through payroll
+
+`@kosh/sale_commission_payroll` is installed by itself when Commissions and Payroll are:
+
+- An **approved** statement becomes a **payroll input** of its salesperson's employee record, **once**, dated the
+  day it was approved and under the plan's **Payroll input** code (`COMMISSION` unless the plan says otherwise).
+  A salary rule pays it by reading `INPUT_` and the code:
+
+  ```text
+  code: COMMISSION    formula: INPUT_COMMISSION    condition: INPUT_COMMISSION != 0
+  ```
+
+  A negative statement — more taken back than earned — becomes a negative input.
+- **Reopened** before it is paid, the statement takes its input back; approved again, it makes a new one.
+- When the **payroll run** whose period holds the input's date, and which pays that person, is **approved**, the
+  statement is **paid** by itself.
+- A salesperson who is **not an employee** of the company gets no input: a Commissions manager marks the
+  statement paid by hand, as without the bridge.
+

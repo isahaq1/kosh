@@ -97,6 +97,7 @@ import { repairStock } from '@kosh/repair_stock';
 import { installTemplates, reporting } from '@kosh/reporting';
 import { saleAccount } from '@kosh/sale_account';
 import { saleCommission } from '@kosh/sale_commission';
+import { saleCommissionPayroll } from '@kosh/sale_commission_payroll';
 import { saleCrm } from '@kosh/sale_crm';
 import { salePortal } from '@kosh/sale_portal';
 import { saleProject } from '@kosh/sale_project';
@@ -288,6 +289,7 @@ const CATALOGUE = [
   saleCrm,
   marketingSale,
   elearningHr,
+  saleCommissionPayroll,
   repairStock,
   repairAccount,
   rentalAccount,

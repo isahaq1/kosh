@@ -269,6 +269,9 @@ importers:
       '@kosh/sale_commission':
         specifier: workspace:*
         version: link:../../modules/sale_commission
+      '@kosh/sale_commission_payroll':
+        specifier: workspace:*
+        version: link:../../modules/sale_commission_payroll
       '@kosh/sale_crm':
         specifier: workspace:*
         version: link:../../modules/sale_crm
@@ -734,6 +737,9 @@ importers:
       '@kosh/sale_commission':
         specifier: workspace:*
         version: link:../../modules/sale_commission
+      '@kosh/sale_commission_payroll':
+        specifier: workspace:*
+        version: link:../../modules/sale_commission_payroll
       '@kosh/sale_portal':
         specifier: workspace:*
         version: link:../../modules/sale_portal
@@ -3701,6 +3707,37 @@ importers:
         specifier: ^12.2.1
         version: 12.2.1
 
+  modules/sale_commission_payroll:
+    dependencies:
+      '@kosh/hr':
+        specifier: workspace:*
+        version: link:../hr
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/payroll':
+        specifier: workspace:*
+        version: link:../payroll
+      '@kosh/sale_commission':
+        specifier: workspace:*
+        version: link:../sale_commission
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+    devDependencies:
+      '@kosh/accounting':
+        specifier: workspace:*
+        version: link:../accounting
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+
   modules/sale_crm:
     dependencies:
       '@kosh/crm':
@@ -4834,6 +4871,9 @@ importers:
       '@kosh/sale_commission':
         specifier: workspace:*
         version: link:../../modules/sale_commission
+      '@kosh/sale_commission_payroll':
+        specifier: workspace:*
+        version: link:../../modules/sale_commission_payroll
       '@kosh/sale_crm':
         specifier: workspace:*
         version: link:../../modules/sale_crm

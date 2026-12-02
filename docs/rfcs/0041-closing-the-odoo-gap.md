@@ -233,6 +233,96 @@ run that carries it is approved.
   template is there, its PDF not rendered in a test.
 - **Next**: part 3, the Payroll bridge.
 
+### Implementation notes — item 3, part 3: the Payroll bridge (2026-12-02)
+
+- **`@kosh/sale_commission_payroll`** bridges Commissions and Payroll (it also depends on Workforce, for the
+  employee of a user). It adds two fields and no model: the plan's `payrollCode` (capitals, digits and `_`,
+  `COMMISSION` by default) and the statement's `payrollInput`, written by the system only.
+- **Three subscribers on the outbox**, each as the system: `commission.statement.approved` makes the input —
+  the statement's row locked, so twice the event is once the input —; `commission.statement.reopened` (a named
+  event added to Commissions for this) unlinks it; `payroll.run.approved` pays the approved statements whose
+  input's date is inside the run's period and whose employee has a payslip in it, found in one query.
+- **The input is dated the day of the approval**: commission of November approved on 5 December is paid by
+  December's run. Payroll's engine already sums a month's inputs per code as `INPUT_<CODE>`; nothing was
+  changed in Payroll.
+- **Not an employee, or nothing to pay**: no input; *Mark as paid* stays the manager's.
+- **Tests**: the input made once under the plan's code for the employee, not writable by a manager; no input
+  for a salesperson who is not an employee; reopened and approved again; a run of another period and a run
+  without the person paying nothing, the run that carries it paying once.
+- **Left out**: a salary rule is not installed by the bridge — the company's structure decides where
+  commission sits (taxable, before or after provident fund); the docs give the rule to add.
+- **Item 3 complete.** Next: item 4, barcode operations on a phone with batch and wave picking.
+
+## Item 4 — barcode operations on a phone, batch and wave picking (design, 2026-12-02)
+
+A new module, `stock_barcode` (the **Scanner**), on Stockroom. Stockroom keeps every rule — reservations, lots,
+backorders, never below zero —; the Scanner is another way to fill in *Done* and to validate.
+
+### What a person sees
+
+- **One screen for every operation**, made for a phone held in one hand: the warehouse's work by kind (receipts,
+  picks, packs, deliveries, internal moves, counts, batches), then the transfer as large lines — product, the
+  location it is reserved in, *done / expected* — with the scan box keeping the focus. A hardware scanner types
+  into it; the phone's camera reads a code where the browser can (`BarcodeDetector`, no dependency).
+- **A scan** is a product's barcode (one more, or `3*` then the code as at the Counter), a lot or serial number
+  (that lot, on its line), or a location. A line turns green when it is complete; a scan that fits no line says
+  so in words and with a sound, and changes nothing.
+- **Validate** shows what is missing first: lines not scanned at all go to a **backorder**, never validated in
+  full by mistake.
+- **Move** without a transfer: scan the location it is in, the product, the location it goes to — an internal
+  transfer is made and validated in one step.
+- **Without the network** the scans are kept on the device and sent when it is back, each **once** (a device
+  reference per scan, as the Counter's sales); what the server refuses then is listed with its reason.
+
+### Batches and waves
+
+- A **batch** is several confirmed transfers of one warehouse and kind picked in one walk by one person. Its
+  **walk** is the reserved quantities of all of them, by location in walking order (a location's *Walk order*,
+  then its name), each stop saying how many of which product and lot, and **for which transfer** (a tote number
+  per transfer) — picked once from the shelf, sorted as it is picked.
+- A **wave** is a batch made by a **rule**: the warehouse, the kind, the carrier, scheduled up to a day, at most
+  so many transfers and lines. Run by hand (*Make a wave*, previewed first) or on a schedule; only transfers
+  whose stock is fully reserved are taken, the others are named with what they wait for.
+- A batch is **done** when each of its transfers is validated — each with its own backorder for what was short.
+  A transfer is in one open batch at a time, and leaves it when cancelled.
+
+### Better than Odoo's because
+
+- The scan screen works **offline and replays once**; Odoo's barcode app needs the connection.
+- The walk is **ordered and says the tote**; a wave **says what it left out and why**.
+- An unscanned line is **never validated silently**.
+- It is part of the product, not a paid extra app.
+
+### Models and rules
+
+- `stock.location` gains `barcode` (unique) and `walkOrder`; `stock.picking` gains `batch` and `tote`.
+- `stock.batch`: number, warehouse, kind, responsible, the rule that made it, transfers; draft → in progress →
+  done, or cancelled. `stock.wave.rule`: the criteria above.
+- `stock.scan` (private, the server's): the device reference (unique), the transfer, the line, the barcode, the
+  quantity, who and when, and whether it was applied or why not — the trail of a transfer's scanning.
+- A scan **adds to `quantityDone`** of the first open line of that product, never beyond the line's quantity (a
+  receipt may be told to accept more by a Stockroom manager's setting, off by default); a lot adds to the
+  transfer's lot lines. Everything as the scanning user: Stockroom's access and record rules apply.
+- A transfer the Scanner has touched has `quantityDone` **0, not empty,** on its unscanned lines at validation —
+  empty means *all of it* in Stockroom.
+
+### Routes (`/api/v1/scanner`)
+
+- `GET work?warehouse=` — the open transfers and batches with their lines, the barcodes and the reserved
+  locations, small enough to keep on the device.
+- `POST scans` — a list of scans, each applied once by its device reference; the answer per scan.
+- `POST pickings/:id/validate` — what is missing (`?preview`), then validated with its backorder.
+- `POST moves` — the three-scan internal move.
+- `GET batches/:id/walk`, `POST batches/:id/start | done`, `POST waves/:rule/preview | make`.
+- Counts keep Stockroom's `counts/:id/scan`, reached from the same screen.
+
+### Parts
+
+1. `stock_barcode`: location barcodes, `work`, `scans` applied once, validation with the rest as a backorder; the
+   Scanner page with the device's queue; English and Bangla.
+2. Batches: the model, the walk with totes, done; wave rules with their preview and schedule.
+3. The three-scan move, counts from the Scanner, the camera, lots and serial numbers scanned on receipts.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

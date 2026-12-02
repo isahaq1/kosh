@@ -78,6 +78,7 @@
     "@kosh/product": "workspace:*",
     "@kosh/sale_account": "workspace:*",
     "@kosh/sale_commission": "workspace:*",
+    "@kosh/sale_commission_payroll": "workspace:*",
     "@kosh/purchase_account": "workspace:*",
     "@kosh/project": "workspace:*",
     "@kosh/calendar": "workspace:*",
