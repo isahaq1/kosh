@@ -109,3 +109,99 @@ test('a course published by a manager is taken by a learner, in order, to its en
   await expect(nadia.getByRole('region', { name: 'আমার কোর্স' })).toContainText('সম্পন্ন');
   await context.close();
 });
+
+test('a quiz is answered on its own page: a failed try, then a passed one does the lesson (part 2)', async ({
+  page,
+  browser,
+}) => {
+  await signIn(page, 'dina');
+  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const headers = { 'x-csrf-token': csrf ?? '' };
+  const survey = await page.request.post('/api/v1/models/survey.survey', {
+    headers,
+    data: {
+      name: 'E2E extinguisher quiz',
+      audience: 'invited',
+      questions: {
+        create: [
+          {
+            sequence: 10,
+            title: 'Which extinguisher for an electrical fire?',
+            kind: 'choice',
+            required: true,
+            choices: {
+              create: [
+                { sequence: 10, label: 'Carbon dioxide', score: '10' },
+                { sequence: 20, label: 'Water', score: '0' },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  });
+  expect(survey.status(), await survey.text()).toBeLessThan(300);
+  const quiz = ((await survey.json()) as { id: number }).id;
+  expect(
+    (
+      await page.request.post(`/api/v1/models/survey.survey/${quiz}/transitions/publish`, {
+        headers,
+      })
+    ).status(),
+  ).toBe(200);
+  const made = await page.request.post('/api/v1/models/elearning.course', {
+    headers,
+    data: {
+      name: 'E2E Extinguishers',
+      summary: 'One quiz.',
+      lessons: { create: [{ name: 'Check what you know', sequence: 1, kind: 'quiz', quiz }] },
+    },
+  });
+  expect(made.status(), await made.text()).toBeLessThan(300);
+  const course = ((await made.json()) as { id: number }).id;
+  expect(
+    (
+      await page.request.post(`/api/v1/models/elearning.course/${course}/transitions/publish`, {
+        headers,
+      })
+    ).status(),
+  ).toBe(200);
+
+  const context = await browser.newContext();
+  const nadia = await context.newPage();
+  await signIn(nadia, 'nadia');
+  await nadia.goto(`${PAGE}?course=${course}`);
+  await nadia.getByRole('button', { name: 'Enrol' }).click();
+  const panel = nadia.getByRole('region', { name: 'Quiz' });
+  await expect(panel).toContainText('70 % or more passes');
+  // No "Done, next" on a quiz: it is passed, not ticked.
+  await expect(nadia.getByRole('button', { name: 'Done, next' })).toHaveCount(0);
+
+  const answerWith = async (start: string, choice: string): Promise<void> => {
+    const [form] = await Promise.all([
+      context.waitForEvent('page'),
+      panel.getByRole('button', { name: start }).click(),
+    ]);
+    await expect(
+      form.getByRole('heading', { name: 'E2E extinguisher quiz', level: 1 }),
+    ).toBeVisible();
+    await form
+      .getByRole('group', { name: /Which extinguisher/ })
+      .getByText(choice, { exact: true })
+      .click();
+    await form.getByRole('button', { name: 'Send' }).click();
+    await expect(form.getByRole('status')).toBeVisible();
+    await form.close();
+  };
+  await answerWith('Start the quiz', 'Water');
+  // The page follows by itself: scored by the server from the response.
+  const tries = panel.getByRole('list', { name: 'Your tries' });
+  await expect(tries).toContainText('Did not pass', { timeout: 20_000 });
+  await expect(tries).toContainText('0 %');
+  await answerWith('Try again', 'Carbon dioxide');
+  await expect(tries).toContainText('Passed', { timeout: 20_000 });
+  await expect(tries).toContainText('100 %');
+  await expect(nadia.getByText('Completed')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await context.close();
+});

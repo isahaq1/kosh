@@ -612,6 +612,31 @@ gamification points and badges, SCORM packages.
   rules looked at), a cover picture, a course's own responsible person editing it without the manager role.
 - **Next**: part 2, quizzes through Surveys.
 
+### Implementation notes — part 2, quizzes (2026-12-02)
+
+- **A quiz lesson** (`kind: 'quiz'`) names a survey (`quiz`, required by a check); the course has `passMark`
+  (0–100, 70 by default). Learning now depends on Surveys: a quiz is the course's own content, not a hook of
+  another app, so no bridge. `publish` is refused while a quiz's survey is missing or not open.
+- **A try** (`elearning.attempt`: enrolment, lesson, number, the invitation and its link, the response, the
+  score, `open` / `passed` / `failed`) is made by `POST …/lessons/:id/attempt` — as the system, after the route
+  checked the lesson is the person's and open: `startAttempt` makes the try and a Surveys invitation that says it
+  is about this try (`inviteAbout`, no email), good once. A try not answered yet gives the same link again; a
+  passed quiz takes no more tries. The link is kept on the try: a learner has no right to read Surveys'
+  invitations — the first version read it there and refused the learner, found by the test.
+- **Scored from the response**: the subscriber `elearning.quiz_responses` on `survey.response.received` calls
+  `recordQuizResponse` — the try's row locked, recorded once: its score, passed at the pass mark or more (a quiz
+  whose questions give no points is passed by answering), and a passed try does the lesson through
+  `recordLessonDone`, so progress and completion follow as for any lesson. `…/done` refuses a quiz (409).
+- **The page**: the quiz panel with the rule, one's tries with their result and score, *Start the quiz* / *Try
+  again* opening the survey's page in a new tab; while a try is open the page asks again every three seconds and
+  follows the result by itself.
+- **Tests**: a quiz without a survey refused, the course not published over a draft survey; a try started once
+  with its link, not by someone not enrolled, a quiz not ticked by hand; a failed try (0 %), its link used up, a
+  second try passed (100 %) completing the course, the response handled once; a try unseen by another learner and
+  typed by nobody. E2E: the quiz answered in its own tab, failed then passed. Demo: the sales course's quiz, passed
+  by Rahim at his second try.
+- **Next**: part 3, certificates and mandatory training.
+
 ## 5. Open questions
 
 1. The order of §2 — is Quality first right, or does Fleet or Campaigns matter more now?

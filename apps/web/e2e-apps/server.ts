@@ -28,7 +28,7 @@ import { calendarSyncModule, fakeProvider } from '@kosh/calendar_sync';
 import { contacts } from '@kosh/contacts';
 import { crm } from '@kosh/crm';
 import { documents } from '@kosh/documents';
-import { elearning } from '@kosh/elearning';
+import { elearning, elearningWorker } from '@kosh/elearning';
 import { event } from '@kosh/event';
 import { eventAccount } from '@kosh/event_account';
 import { expense } from '@kosh/expense';
@@ -404,6 +404,8 @@ const host = await createAppHost({
   logger: { level: 'warn' },
 });
 const server = host.server;
+// Schedules are off here; Learning's quizzes are scored from Surveys' responses by this subscriber (RFC 0038).
+elearningWorker({ shutro: server.shutro }).start();
 const auth = server.auth;
 if (auth === undefined) throw new Error('base is installed');
 const { company, admin } = await installBase(server.shutro, auth, {

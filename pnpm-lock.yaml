@@ -1295,6 +1295,9 @@ importers:
       '@kosh/server':
         specifier: workspace:*
         version: link:../../packages/server
+      '@kosh/survey':
+        specifier: workspace:*
+        version: link:../survey
       '@kosh/ui':
         specifier: workspace:*
         version: link:../../packages/ui

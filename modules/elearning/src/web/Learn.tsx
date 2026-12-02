@@ -33,7 +33,7 @@ interface CourseLesson {
   readonly id: number;
   readonly name: string;
   readonly section: string | null;
-  readonly kind: 'article' | 'video';
+  readonly kind: 'article' | 'video' | 'quiz';
   readonly minutes: number;
   readonly required: boolean;
   readonly done: boolean;
@@ -57,7 +57,18 @@ interface CourseView {
 interface LessonView {
   readonly id: number;
   readonly name: string;
-  readonly kind: 'article' | 'video';
+  readonly kind: 'article' | 'video' | 'quiz';
+  /** A quiz: its pass mark and one's tries; a try not answered yet has the link where it is answered. */
+  readonly quiz?: {
+    readonly passMark: number;
+    readonly attempts: readonly {
+      readonly id: number;
+      readonly number: number;
+      readonly result: 'open' | 'passed' | 'failed';
+      readonly percent: number | null;
+      readonly link: string | null;
+    }[];
+  };
   readonly body: string;
   readonly videoUrl: string;
   readonly minutes: number;
@@ -94,6 +105,8 @@ export function LearnPage({ api }: PageProps): ReactElement {
   const [courseId, setCourseId] = useState<number | null>(() => idIn('course'));
   const [lessonId, setLessonId] = useState<number | null>(() => idIn('lesson'));
   const [error, setError] = useState<string | null>(null);
+  // The last lesson was just finished: the end of the course is shown, whatever the course's data still says.
+  const [finished, setFinished] = useState(false);
 
   // The address follows what is open, and Back / Forward bring it back.
   const go = (course: number | null, lesson: number | null): void => {
@@ -104,6 +117,7 @@ export function LearnPage({ api }: PageProps): ReactElement {
     window.history.pushState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
     setCourseId(course);
     setLessonId(lesson);
+    setFinished(false);
     setError(null);
   };
   useEffect(() => {
@@ -127,16 +141,46 @@ export function LearnPage({ api }: PageProps): ReactElement {
     retry: false,
   });
   // No lesson chosen: the first one still to do that is open to an enrolled person.
-  const current =
-    lessonId ??
-    (course.data?.enrolment == null
-      ? null
-      : (course.data.lessons.find((l) => !l.done && !l.locked)?.id ?? null));
+  const current = finished
+    ? null
+    : (lessonId ??
+      (course.data?.enrolment == null
+        ? null
+        : (course.data.lessons.find((l) => !l.done && !l.locked)?.id ?? null)));
+  // The lesson shown stays the one shown: a quiz passed in another tab keeps its result on screen, and the
+  // address names the lesson (without a new history entry: Back leaves the course).
+  useEffect(() => {
+    if (finished || lessonId !== null || current === null || courseId === null) return;
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}?course=${courseId}&lesson=${current}`,
+    );
+    setLessonId(current);
+  }, [finished, lessonId, current, courseId]);
   const lesson = useQuery({
     queryKey: ['learning', 'lesson', current],
     queryFn: () => api.call<LessonView>('GET', `/api/v1/learning/lessons/${current}`),
     enabled: courseId !== null && current !== null,
     retry: false,
+    // A quiz being answered in another tab: this page follows it until its result is in.
+    refetchInterval: (query) =>
+      query.state.data?.quiz?.attempts.some((a) => a.result === 'open') === true ? 3000 : false,
+  });
+  // The quiz's result came in: the course's progress and the next lesson follow.
+  const quizDone = lesson.data?.kind === 'quiz' && lesson.data.done;
+  useEffect(() => {
+    if (quizDone) void client.invalidateQueries({ queryKey: ['learning', 'course'] });
+  }, [quizDone, client]);
+  const attempt = useMutation({
+    mutationFn: (id: number) =>
+      api.call<{ link: string | null }>('POST', `/api/v1/learning/lessons/${id}/attempt`, {}),
+    onSuccess: (made) => {
+      // The quiz's own page, beside this one.
+      if (made.link !== null) window.open(made.link, '_blank', 'noopener');
+      void client.invalidateQueries({ queryKey: ['learning', 'lesson'] });
+    },
+    onError: (e) => setError(message(e)),
   });
   const refresh = (): void => {
     void client.invalidateQueries({ queryKey: ['learning'] });
@@ -159,6 +203,7 @@ export function LearnPage({ api }: PageProps): ReactElement {
     onSuccess: (done) => {
       refresh();
       go(courseId, done.next);
+      if (done.next === null) setFinished(true);
     },
     onError: (e) => setError(message(e)),
   });
@@ -395,6 +440,62 @@ export function LearnPage({ api }: PageProps): ReactElement {
                 </p>
               )}
               <RichTextView value={open.body} />
+              {open.quiz === undefined ? null : (
+                <section aria-label={t('quiz')} className="grid gap-3 rounded-lg border p-4">
+                  <p className="text-sm">{t('quizRule', { mark: open.quiz.passMark })}</p>
+                  {open.quiz.attempts.length === 0 ? null : (
+                    <ol className="grid gap-1 text-sm" aria-label={t('attempts')}>
+                      {open.quiz.attempts.map((a) => (
+                        <li key={a.id} className="flex items-center gap-2">
+                          <span>{t('attempt', { number: a.number })}</span>
+                          <Badge
+                            tone={
+                              a.result === 'passed'
+                                ? 'success'
+                                : a.result === 'failed'
+                                  ? 'danger'
+                                  : 'neutral'
+                            }
+                          >
+                            {t(`result_${a.result}`)}
+                          </Badge>
+                          {a.percent === null ? null : (
+                            <span className="tabular-nums text-muted-foreground">
+                              {t('score', { value: a.percent })}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  {open.done ? null : open.quiz.attempts.some((a) => a.result === 'open') ? (
+                    <div className="grid gap-2">
+                      <p className="text-sm text-muted-foreground" aria-live="polite">
+                        {t('quizWaiting')}
+                      </p>
+                      <div>
+                        <Button
+                          variant="secondary"
+                          busy={attempt.isPending}
+                          onClick={() => attempt.mutate(open.id)}
+                        >
+                          {t('quizOpenAgain')}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <Button
+                        variant="primary"
+                        busy={attempt.isPending}
+                        onClick={() => attempt.mutate(open.id)}
+                      >
+                        {open.quiz.attempts.length === 0 ? t('quizStart') : t('quizAgain')}
+                      </Button>
+                    </div>
+                  )}
+                </section>
+              )}
               <div className="flex flex-wrap items-center gap-2 border-t pt-3">
                 {open.done ? (
                   <>
@@ -405,7 +506,7 @@ export function LearnPage({ api }: PageProps): ReactElement {
                       </Button>
                     )}
                   </>
-                ) : (
+                ) : open.quiz !== undefined ? null : (
                   <Button
                     variant="primary"
                     busy={finish.isPending}

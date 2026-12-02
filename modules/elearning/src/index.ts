@@ -8,12 +8,14 @@ import { messaging } from '@kosh/messaging';
 import { defineModule } from '@kosh/modules-sdk';
 import { reporting } from '@kosh/reporting';
 import { base, type ModuleContext } from '@kosh/server';
+import { survey } from '@kosh/survey';
 import { action, form, list, search } from '@kosh/views';
 import { elearningDemo } from './demo.js';
-import { Course, Enrolment, elearningShutro, Lesson, Progress } from './module.js';
-import { registerLearningRoutes } from './routes.js';
+import { Attempt, Course, Enrolment, elearningShutro, Lesson, Progress } from './module.js';
+import { elearningWorker, registerLearningRoutes } from './routes.js';
 
 export {
+  Attempt,
   Course,
   Enrolment,
   elearningShutro,
@@ -22,13 +24,19 @@ export {
   Lesson,
   Progress,
 } from './module.js';
-export { lessonsFor, progressOf } from './routes.js';
+export {
+  ATTEMPT_MODEL,
+  elearningWorker,
+  lessonsFor,
+  progressOf,
+  recordQuizResponse,
+} from './routes.js';
 
 export const elearning: ReturnType<typeof defineModule> = defineModule({
   shutro: elearningShutro,
   kosh: '^0.1.0',
   hooks: { demo: elearningDemo },
-  depends: [base, messaging, reporting],
+  depends: [base, messaging, reporting, survey],
   app: {
     code: 'elearning',
     label: 'Learning',
@@ -47,7 +55,16 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
       implies: ['user'],
     },
   },
-  routes: (context: ModuleContext) => registerLearningRoutes(context),
+  routes: (context: ModuleContext) => {
+    registerLearningRoutes(context);
+    // Quizzes are scored from Surveys' responses (part 2).
+    if (process.env['KOSH_SCHEDULES'] === 'off') return;
+    const worker = elearningWorker(context);
+    worker.start();
+    context.app.addHook('onClose', async () => {
+      await worker.stop();
+    });
+  },
   events: [
     { topic: 'elearning.course.published', model: 'elearning.course', label: 'Course published' },
     {
@@ -69,6 +86,11 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
         rule: 'I1',
         model: 'elearning.progress',
         reason: 'A lesson done is recorded by the server when the person finishes it.',
+      },
+      {
+        rule: 'I1',
+        model: 'elearning.attempt',
+        reason: 'A try at a quiz is made when the person starts it and scored from their answers.',
       },
     ],
   },
@@ -256,6 +278,10 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
       label: 'Enrolments',
       views: ['list', 'form'],
     }),
+    'elearning.action_attempts': action(Attempt, {
+      label: 'Quiz attempts',
+      views: ['list', 'form'],
+    }),
     'elearning.action_progress': action(Progress, {
       label: 'Lessons done',
       views: ['list', 'form'],
@@ -301,8 +327,37 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
       sequence: 5,
       visibleTo: ['elearning.manager'],
     },
+    {
+      id: 'elearning.attempts',
+      parent: 'elearning.root',
+      label: 'Quiz attempts',
+      action: 'elearning.action_attempts',
+      sequence: 6,
+    },
   ],
   views: {
+    'elearning.attempt.list': list(Attempt, {
+      columns: [
+        'enrolment',
+        'lesson',
+        'number',
+        'percent',
+        { field: 'result', widget: 'badge' },
+        'startedAt',
+        'finishedAt',
+      ],
+      decorations: { success: { result: 'passed' }, danger: { result: 'failed' } },
+    }),
+    'elearning.attempt.form': form(Attempt, (k) => ({
+      header: { buttons: [] },
+      sheet: [
+        k.group('main', ['enrolment', 'lesson', 'number']),
+        k.group('outcome', ['percent', 'result', 'startedAt', 'finishedAt', 'response'], {
+          label: 'Result',
+          description: 'Scored by the server from the answers, against the course’s pass mark.',
+        }),
+      ],
+    })),
     'elearning.course.list': list(Course, {
       columns: [
         'name',
@@ -342,7 +397,7 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
           },
         ]),
         k.group('main', ['name', 'summary', 'topic', 'level', 'responsible']),
-        k.group('taking', ['enrol', 'sequential', 'lessonCount', 'minutes'], {
+        k.group('taking', ['enrol', 'sequential', 'passMark', 'lessonCount', 'minutes'], {
           label: 'Taking it',
           description:
             'Who sees the course and enrols, and whether its lessons are taken in order. The time is the sum of its lessons’.',
@@ -366,7 +421,9 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
       header: { buttons: [] },
       sheet: [
         k.group('main', ['course', 'name', 'section', 'sequence']),
-        k.group('how', ['kind', 'minutes', 'required', 'videoUrl'], { label: 'The lesson' }),
+        k.group('how', ['kind', 'minutes', 'required', 'videoUrl', 'quiz'], {
+          label: 'The lesson',
+        }),
         k.group('content', ['body'], { label: 'Content', columns: 1 }),
       ],
     })),
@@ -403,6 +460,14 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
     })),
   },
   search: {
+    'elearning.attempt': search(Attempt, {
+      fields: ['lesson.name', 'enrolment.name'],
+      filters: {
+        passed: { label: 'Passed', domain: { result: 'passed' }, group: 'result' },
+        failed: { label: 'Did not pass', domain: { result: 'failed' }, group: 'result' },
+      },
+      groupBy: ['lesson', 'enrolment', 'result'],
+    }),
     'elearning.course': search(Course, {
       fields: ['name', 'summary', 'topic'],
       filters: {

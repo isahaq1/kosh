@@ -51,6 +51,7 @@
     "@kosh/views": "workspace:*",
     "@kosh/messaging": "workspace:*",
     "@kosh/reporting": "workspace:*",
+    "@kosh/survey": "workspace:*",
     "@kosh/ui": "workspace:*",
     "@tanstack/react-query": "^5.104.3"
   },

@@ -2478,6 +2478,12 @@ follow.
 - **A person's learning is theirs** (record rules): a learner reads their own enrolments and lessons done; Learning
   managers read everybody's.
 - **A retired course** is taken by nobody new; those enrolled still see it and may finish, and what was done stays.
+- **Quizzes** are Surveys (the Surveys app comes with Learning): a lesson of the kind *Quiz* names a survey whose
+  choices give points, and the course has a **pass mark** (70 % unless changed). *Start the quiz* opens the
+  survey's own page with a one-time link; the answers are scored by Surveys and Learning records the try from its
+  response — passed at the pass mark or more, which does the lesson, or not passed, and then *Try again* makes a
+  new try. A quiz is never ticked by hand, a passed quiz takes no more tries, and each try is kept with its score
+  (Learning › Quiz attempts). A course is not published over a quiz whose survey is not open.
 
 | Route | What it does |
 | --- | --- |
@@ -2486,7 +2492,8 @@ follow.
 | `POST /api/v1/learning/courses/:id/enrol` | enrols oneself on an open, published course |
 | `POST /api/v1/learning/courses/:id/assign` | `{ users }`: a Learning manager enrols people |
 | `GET /api/v1/learning/lessons/:id` | a lesson's content, for the enrolled, once it is open |
-| `POST /api/v1/learning/lessons/:id/done` | marks it done; progress and state follow |
+| `POST /api/v1/learning/lessons/:id/done` | marks it done; progress and state follow (refused for a quiz) |
+| `POST /api/v1/learning/lessons/:id/attempt` | starts a try at a quiz: `{ attempt, number, link }` |
 
 Roles: **Learner** (takes courses) and **Learning manager** (writes courses, enrols people, sees everybody's
 progress).

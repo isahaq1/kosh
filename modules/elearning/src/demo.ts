@@ -1,18 +1,79 @@
 /**
  * Learning's demo data (RFC 0008 §5.8): a published safety course open to everyone, taken in order, that Rahim is
- * half way through; a sales course given to him by the manager, completed; and a draft still being written.
+ * half way through; a sales course given to him by the manager, with a quiz he passed at his second try, completed;
+ * and a draft still being written.
  */
 import type { DemoContext } from '@kosh/modules-sdk';
+import { submitSurvey } from '@kosh/survey';
 import type { Env } from './.kosh/bindings.js';
-import { lessonRows, recordLessonDone } from './routes.js';
+import { lessonRows, recordLessonDone, recordQuizResponse, startAttempt } from './routes.js';
 
-const NAFISA = { login: 'nafisa', name: 'Nafisa Haque', groups: ['elearning.manager'] } as const;
+const NAFISA = {
+  login: 'nafisa',
+  name: 'Nafisa Haque',
+  groups: ['elearning.manager', 'survey.manager'],
+} as const;
 const RAHIM = { login: 'rahim', name: 'Rahim Uddin', groups: ['elearning.user'] } as const;
 
 export async function elearningDemo(ctx: DemoContext): Promise<string> {
   const rahim = await ctx.as(RAHIM, async (raw) => (raw as Env).uid as unknown as number);
   const made = await ctx.as(NAFISA, async (raw) => {
     const env = raw as Env;
+    // The sales course's quiz: a survey whose choices give points.
+    const quizzes = await env.model('survey.survey').create([
+      {
+        name: 'Key accounts: check what you know',
+        description: 'Two questions on the course.',
+        audience: 'invited',
+        questions: {
+          create: [
+            {
+              sequence: 10,
+              title: 'What do you read before meeting a key account?',
+              kind: 'choice',
+              required: true,
+              choices: {
+                create: [
+                  { sequence: 10, label: 'Its last orders and open invoices', score: '10' },
+                  { sequence: 20, label: 'Nothing: the meeting will tell', score: '0' },
+                ],
+              },
+            },
+            {
+              sequence: 20,
+              title: 'When do you write down what was agreed?',
+              kind: 'choice',
+              required: true,
+              choices: {
+                create: [
+                  { sequence: 10, label: 'The same day', score: '10' },
+                  { sequence: 20, label: 'At the end of the month', score: '0' },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    ] as never);
+    const quizId = quizzes.ids[0] as number;
+    await env.flush(); // the questions are saved before the survey opens: an open survey's questions are fixed
+    await env
+      .model('survey.survey')
+      .browse([quizId] as never)
+      .publish();
+    const [quizLoaded] = await env
+      .model('survey.survey')
+      .browse([quizId] as never)
+      .load({ questions: { choices: true } });
+    // Each question with its right and its wrong choice.
+    const questions = [...(quizLoaded?.questions ?? [])].map((q) => {
+      const choices = [...q.choices].sort((a, b) => Number(b.score ?? 0) - Number(a.score ?? 0));
+      return {
+        id: q.id as number,
+        right: choices[0]?.id as number,
+        wrong: choices[choices.length - 1]?.id as number,
+      };
+    });
     const courses = await env.model('elearning.course').create([
       {
         name: 'Fire safety at work',
@@ -93,6 +154,13 @@ export async function elearningDemo(ctx: DemoContext): Promise<string> {
               minutes: 10,
               body: '<p>Write what was agreed on the deal the same day, and schedule the next step.</p>',
             },
+            {
+              name: 'Check what you know',
+              sequence: 3,
+              kind: 'quiz',
+              minutes: 5,
+              quiz: quizId,
+            },
           ],
         },
       },
@@ -122,7 +190,7 @@ export async function elearningDemo(ctx: DemoContext): Promise<string> {
       .browse([fire, selling] as never)
       .publish();
     await env.flush();
-    return { fire, selling };
+    return { fire, selling, quizId, questions };
   });
   if (made === null) return 'Learning: nothing made';
   // What Rahim did, recorded the way the routes record it: as the system.
@@ -139,8 +207,33 @@ export async function elearningDemo(ctx: DemoContext): Promise<string> {
     for (const lesson of fireLessons.slice(0, 2))
       await recordLessonDone(su, onFire, lesson.id, fireLessons);
     const sellingLessons = await lessonRows(su, made.selling);
-    for (const lesson of sellingLessons)
+    for (const lesson of sellingLessons.filter((l) => l.kind !== 'quiz'))
       await recordLessonDone(su, onSelling, lesson.id, sellingLessons);
+    // The quiz: a first try with one wrong answer (50 %), a second all right — scored from the responses.
+    const quizLesson = sellingLessons.find((l) => l.kind === 'quiz');
+    if (quizLesson === undefined) return;
+    for (const [number, allRight] of [
+      [1, false],
+      [2, true],
+    ] as const) {
+      const started = await startAttempt(su, {
+        enrolment: onSelling,
+        lesson: quizLesson.id,
+        quiz: made.quizId,
+        course: made.selling,
+        user: rahim,
+        number,
+        lang: 'en',
+      });
+      const key = /surveys\/([^/]+)\/page$/.exec(started.link ?? '')?.[1];
+      if (key === undefined) return;
+      const sent = await submitSurvey(su as never, key, {
+        answers: Object.fromEntries(
+          made.questions.map((q, i) => [q.id, allRight || i === 0 ? q.right : q.wrong]),
+        ),
+      });
+      if (sent.ok) await recordQuizResponse(su, sent.response);
+    }
   });
-  return 'Learning: a fire safety course open to everyone that Rahim is half way through, a sales course given to him and completed, and a draft';
+  return 'Learning: a fire safety course open to everyone that Rahim is half way through, a sales course given to him and completed with its quiz passed at the second try, and a draft';
 }

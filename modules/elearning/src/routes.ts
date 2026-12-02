@@ -8,12 +8,22 @@
  * - `POST /api/v1/learning/courses/:id/assign`     `{ users }`: a Learning manager enrols people
  * - `GET  /api/v1/learning/lessons/:id`            a lesson's content, for the enrolled, once it is open to them
  * - `POST /api/v1/learning/lessons/:id/done`       marks it done; the enrolment's progress and state follow
+ * - `POST /api/v1/learning/lessons/:id/attempt`    starts a try at a quiz: a one-time link to its survey
+ *
+ * A quiz (part 2) is not marked done by hand: its survey's scored response, announced by Surveys
+ * (`survey.response.received`), is recorded on the try by {@link recordQuizResponse}, and a try at or above the
+ * course's pass mark does the lesson.
  *
  * Reads run as the person, so their record rules decide what exists for them. Progress is written as the system,
  * after the route has checked that the lesson is the person's to do.
  */
 import { HttpProblem, type ModuleContext } from '@kosh/server';
+import { inviteAbout } from '@kosh/survey';
 import type { Env } from './.kosh/bindings.js';
+
+/** What a quiz's invitation says it is about: the try it belongs to. */
+export const ATTEMPT_MODEL = 'elearning.attempt';
+type Worker = ReturnType<ModuleContext['shutro']['subscribe']>;
 
 const idOf = (value: unknown, what: string): number => {
   const n = Number(value);
@@ -101,6 +111,121 @@ export async function recordLessonDone(
     // The next lesson still to do, in order.
     next: rows.find((l) => !done.has(l.id))?.id ?? null,
   };
+}
+
+/**
+ * A survey response is in (part 2): when it answers a try at a quiz, the try takes its score and its result
+ * against the course's pass mark — a quiz whose questions give no points is passed by answering —, once; a passed
+ * try does the lesson. **As the system.** Returns the try's id, or null when the response is not a quiz's.
+ */
+export async function recordQuizResponse(su: Env, response: number): Promise<number | null> {
+  const [answered] = await su
+    .model('survey.response')
+    .browse([response] as never)
+    .load({ invitation: true });
+  const invitation = answered?.invitation ?? null;
+  if (answered === undefined || invitation === null || invitation.resModel !== ATTEMPT_MODEL)
+    return null;
+  const id = Number(invitation.resId);
+  await su.sql`SELECT id FROM elearning_attempt WHERE id = ${id} FOR UPDATE`;
+  const [attempt] = await su
+    .model('elearning.attempt')
+    .search({ where: { id } as never, limit: 1 })
+    .then((r) => r.load({ enrolment: { course: true }, lesson: true }));
+  if (attempt === undefined || attempt.result !== 'open') return null; // recorded already
+  const percent = answered.percent ?? null;
+  const passMark = attempt.enrolment.course.passMark ?? 0;
+  const passed = percent === null || Number(percent) >= passMark;
+  await su
+    .model('elearning.attempt')
+    .browse([id] as never)
+    .write({
+      response,
+      percent,
+      result: passed ? 'passed' : 'failed',
+      finishedAt: su.now(),
+    } as never);
+  await su.flush();
+  if (passed)
+    await recordLessonDone(
+      su,
+      attempt.enrolment.id as number,
+      attempt.lesson.id as number,
+      await lessonRows(su, attempt.enrolment.course.id as number),
+    );
+  return id;
+}
+
+/**
+ * Starts a try at a quiz, **as the system**: the try, and a one-time invitation to the quiz's survey that says it
+ * is about this try — nothing is emailed, the link is answered from the lesson's page. Returns the try and its link.
+ */
+export async function startAttempt(
+  su: Env,
+  to: {
+    readonly enrolment: number;
+    readonly lesson: number;
+    readonly quiz: number;
+    readonly course: number;
+    readonly user: number;
+    readonly number: number;
+    readonly lang: 'en' | 'bn';
+  },
+): Promise<{ attempt: number; number: number; link: string | null }> {
+  const [person] = await su
+    .model('res.users')
+    .browse([to.user] as never)
+    .load(['name']);
+  const [course] = await su
+    .model('elearning.course')
+    .browse([to.course] as never)
+    .load({ company: true });
+  const attempts = await su.model('elearning.attempt').create([
+    {
+      enrolment: to.enrolment,
+      lesson: to.lesson,
+      number: to.number,
+      startedAt: su.now(),
+    },
+  ] as never);
+  await su.flush();
+  const attempt = attempts.ids[0] as number;
+  const invited = await inviteAbout(su as never, {
+    survey: to.quiz,
+    company: Number((course?.company as { id: number } | undefined)?.id ?? su.companyId),
+    name: person?.name ?? 'Learner',
+    email: null,
+    lang: to.lang,
+    resModel: ATTEMPT_MODEL,
+    resId: attempt,
+  });
+  const [invitation] = await su
+    .model('survey.invitation')
+    .browse([invited.id] as never)
+    .load(['link']);
+  const link = invitation?.link ?? null;
+  await su
+    .model('elearning.attempt')
+    .browse([attempt] as never)
+    .write({ invitation: invited.id, link } as never);
+  await su.flush();
+  return { attempt, number: to.number, link };
+}
+
+/** The subscriber that scores quizzes from Surveys' responses; tests `drain()` it, the server starts it. */
+export function elearningWorker(context: Pick<ModuleContext, 'shutro'>): Worker {
+  return context.shutro.subscribe(
+    'elearning.quiz_responses',
+    'survey.response.received',
+    async (event, env) => {
+      const id = Number((event.payload as { id?: unknown } | null)?.id);
+      if (!Number.isSafeInteger(id) || id <= 0) return;
+      await (env as unknown as Env).asSuperuser({ reason: 'learning: a quiz answered' }, (su) =>
+        recordQuizResponse(su as unknown as Env, id).then(() => undefined),
+      );
+    },
+    { pollMs: 3000 },
+  );
 }
 
 /** A course's lessons as the caller may read them (their rules), in order. */
@@ -356,11 +481,27 @@ export function registerLearningRoutes(context: ModuleContext): void {
     return { lesson, course, enrolment, rows, row };
   };
 
+  /** The caller's tries at a quiz lesson, oldest first (their own, by their rules). */
+  const myAttempts = async (env: Env, enrolment: number, lesson: number) =>
+    [
+      ...(await env
+        .model('elearning.attempt')
+        .search({ where: { enrolment, lesson } as never, order: ['number asc'] as never })
+        .then((r) => r.load(['number', 'result', 'percent', 'link']))),
+    ].map((a) => ({
+      id: a.id as number,
+      number: a.number ?? 1,
+      result: a.result,
+      percent: a.percent === null || a.percent === undefined ? null : Number(a.percent),
+      // The link of a try not answered yet: where it is answered, once.
+      link: a.result === 'open' ? (a.link ?? null) : null,
+    }));
+
   app.get('/api/v1/learning/lessons/:id', async (request) => {
     const id = idOf((request.params as { id?: unknown }).id, 'id');
     return request.env(async (raw) => {
       const env = raw as unknown as Env;
-      const { lesson, course, rows, row } = await myLesson(env, id);
+      const { lesson, course, enrolment, rows, row } = await myLesson(env, id);
       const at = rows.findIndex((l) => l.id === id);
       return {
         id: lesson.id,
@@ -370,6 +511,14 @@ export function registerLearningRoutes(context: ModuleContext): void {
         body: lesson.body ?? '',
         videoUrl: lesson.videoUrl ?? '',
         minutes: lesson.minutes ?? 0,
+        ...(lesson.kind === 'quiz'
+          ? {
+              quiz: {
+                passMark: lesson.course.passMark ?? 0,
+                attempts: await myAttempts(env, enrolment.id, id),
+              },
+            }
+          : {}),
         done: row.done,
         previous: rows[at - 1]?.id ?? null,
         next: rows[at + 1]?.id ?? null,
@@ -382,11 +531,51 @@ export function registerLearningRoutes(context: ModuleContext): void {
     return request.env(
       async (raw) => {
         const env = raw as unknown as Env;
-        const { course, enrolment, rows } = await myLesson(env, id);
+        const { lesson, course, enrolment, rows } = await myLesson(env, id);
+        if (lesson.kind === 'quiz')
+          throw new HttpProblem(
+            409,
+            'quiz',
+            'A quiz',
+            'A quiz is done by passing it: start a try and answer its questions.',
+          );
         const result = await env.asSuperuser({ reason: 'learning: lesson done' }, (su) =>
           recordLessonDone(su as unknown as Env, enrolment.id, id, rows),
         );
         return { course, ...result };
+      },
+      { write: true },
+    );
+  });
+
+  app.post('/api/v1/learning/lessons/:id/attempt', async (request, reply) => {
+    const id = idOf((request.params as { id?: unknown }).id, 'id');
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        const { lesson, enrolment, row } = await myLesson(env, id);
+        if (lesson.kind !== 'quiz' || lesson.quiz === null || lesson.quiz === undefined)
+          throw new HttpProblem(409, 'not-a-quiz', 'Not a quiz', 'This lesson is not a quiz.');
+        if (row.done)
+          throw new HttpProblem(409, 'quiz-passed', 'Passed', 'You have passed this quiz already.');
+        const before = await myAttempts(env, enrolment.id, id);
+        const open = before.find((a) => a.result === 'open');
+        // A try started and not answered: the same link again, not a second try.
+        if (open !== undefined) return { attempt: open.id, number: open.number, link: open.link };
+        const quiz = (lesson.quiz as { id: number }).id;
+        const made = await env.asSuperuser({ reason: 'learning: a quiz started' }, (su) =>
+          startAttempt(su as unknown as Env, {
+            enrolment: enrolment.id,
+            lesson: id,
+            quiz,
+            course: lesson.course.id as number,
+            user: env.uid as number,
+            number: before.length + 1,
+            lang: String(env.lang ?? '').startsWith('bn') ? 'bn' : 'en',
+          }),
+        );
+        void reply.code(201);
+        return made;
       },
       { write: true },
     );

@@ -1,23 +1,31 @@
 /** Bangla for the module's labels, keyed by their English text (RFC 0023 §3.1; `pnpm i18n:extract`). */
 export const bn: Readonly<Record<string, string>> = {
-  'A course is published once it has a lesson.': 'কোর্সে অন্তত একটি পাঠ থাকলে তবেই তা প্রকাশ করা যায়।',
+  'A course is published once it has a lesson, and each of its quizzes is a survey that is open.':
+    'কোর্সে অন্তত একটি পাঠ থাকলে এবং তার প্রতিটি কুইজ খোলা সার্ভে হলে তবেই তা প্রকাশ করা যায়।',
   'A draft is seen by Learning managers only; a published course can be taken; a retired one is taken by nobody new — those enrolled may finish it, and what they did stays.':
     'খসড়া শুধু লার্নিং ম্যানেজাররা দেখেন; প্রকাশিত কোর্স করা যায়; অবসরে পাঠানো কোর্সে নতুন কেউ ভর্তি হন না — যাঁরা ভর্তি আছেন তাঁরা শেষ করতে পারেন, আর যা করেছেন তা থেকে যায়।',
   'A lesson opens once the required lessons before it are done.':
     'আগের আবশ্যিক পাঠগুলো শেষ হলে তবেই একটি পাঠ খোলে।',
   'A lesson takes 0 to 600 minutes.': 'একটি পাঠ ০ থেকে ৬০০ মিনিটের হয়।',
+  'A pass mark is from 0 to 100.': 'পাস নম্বর ০ থেকে ১০০।',
+  'A quiz names the survey whose questions are asked.': 'কুইজে সেই সার্ভের নাম থাকে যার প্রশ্ন করা হয়।',
+  'A quiz of the course is passed at this share of its points or more.':
+    'কোর্সের কুইজে মোট নম্বরের এই অংশ বা তার বেশি পেলে উত্তীর্ণ।',
   'A video’s address starts with https://.': 'ভিডিওর ঠিকানা https:// দিয়ে শুরু হয়।',
   'About the course': 'কোর্স সম্পর্কে',
   Active: 'সক্রিয়',
   Advanced: 'উচ্চতর',
-  'An article is read on the page; a video is watched, with its text under it.':
-    'নিবন্ধ পৃষ্ঠাতেই পড়া হয়; ভিডিও দেখা হয়, তার লেখা নিচে থাকে।',
+  'Against the course’s pass mark, once the answers are in.':
+    'উত্তর জমা পড়লে কোর্সের পাস নম্বরের বিপরীতে।',
+  'An article is read on the page; a video is watched, with its text under it; a quiz is a survey answered and scored.':
+    'নিবন্ধ পৃষ্ঠাতেই পড়া হয়; ভিডিও দেখা হয়, তার লেখা নিচে থাকে; কুইজ হলো উত্তর দেওয়া ও নম্বর পাওয়া একটি সার্ভে।',
   'An article’s text; for a video, what is said under it.':
     'নিবন্ধের লেখা; ভিডিওর ক্ষেত্রে তার নিচে যা লেখা থাকে।',
   'An enrolment is completed by itself once every required lesson is done.':
     'সব আবশ্যিক পাঠ শেষ হলে ভর্তি নিজে থেকেই সম্পন্ন হয়।',
   'An enrolment starts by itself with its first lesson done.':
     'প্রথম পাঠ শেষ হলে ভর্তি নিজে থেকেই শুরু হয়।',
+  Answered: 'উত্তর দেওয়া হয়েছে',
   'Anyone may enrol': 'যে কেউ ভর্তি হতে পারেন',
   Article: 'নিবন্ধ',
   Beginner: 'প্রাথমিক',
@@ -35,6 +43,7 @@ export const bn: Readonly<Record<string, string>> = {
     'পাঠ দিয়ে তৈরি কোর্স, নিজের গতিতে করা যায়; অগ্রগতি সার্ভার নথিভুক্ত করে',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',
+  'Did not pass': 'উত্তীর্ণ হননি',
   'Display Name': 'প্রদর্শিত নাম',
   Done: 'সম্পন্ন',
   Draft: 'খসড়া',
@@ -46,6 +55,8 @@ export const bn: Readonly<Record<string, string>> = {
   Enrolments: 'ভর্তি',
   'Enrolments by course': 'কোর্স অনুযায়ী ভর্তি',
   'Enrolments by status': 'অবস্থা অনুযায়ী ভর্তি',
+  'For a quiz: the survey whose questions are asked. Give its choices points; the lesson is done when a try reaches the course’s pass mark.':
+    'কুইজের জন্য: যে সার্ভের প্রশ্ন করা হয়। তার বিকল্পগুলোতে নম্বর দিন; কোনো চেষ্টা কোর্সের পাস নম্বরে পৌঁছালে পাঠ সম্পন্ন হয়।',
   'How many lessons the course has.': 'কোর্সে কয়টি পাঠ আছে।',
   'How much one should know already: shown in the catalogue.':
     'আগে থেকে কতটা জানা দরকার: তালিকায় দেখানো হয়।',
@@ -54,6 +65,7 @@ export const bn: Readonly<Record<string, string>> = {
   'In one line': 'এক লাইনে',
   'In progress': 'চলমান',
   Intermediate: 'মধ্যম',
+  Invitation: 'আমন্ত্রণ',
   Kind: 'ধরন',
   'Learner (takes courses)': 'শিক্ষার্থী (কোর্স করেন)',
   Learning: 'লার্নিং',
@@ -68,15 +80,19 @@ export const bn: Readonly<Record<string, string>> = {
   'Lessons in order': 'পাঠ ক্রমানুসারে',
   'Lessons with the same section are shown together.': 'একই অংশের পাঠগুলো একসঙ্গে দেখানো হয়।',
   Level: 'স্তর',
+  Link: 'লিংক',
   Mine: 'আমার',
   Minutes: 'মিনিট',
   'My learning': 'আমার শেখা',
+  'Not answered yet': 'এখনো উত্তর দেওয়া হয়নি',
   'Only those it is given to': 'শুধু যাঁদের দেওয়া হয়েছে',
   'Open: everyone with Learning sees it in the catalogue and enrols. Otherwise a Learning manager enrols people, and only they see it.':
     'উন্মুক্ত: লার্নিং আছে এমন সবাই তালিকায় এটি দেখেন ও ভর্তি হন। নইলে লার্নিং ম্যানেজার মানুষকে ভর্তি করেন, আর শুধু তাঁরাই এটি দেখেন।',
   Order: 'ক্রম',
   Overview: 'সারসংক্ষেপ',
   'Page {{page}} of {{pages}}': 'পৃষ্ঠা {{page}} / {{pages}}',
+  'Pass mark %': 'পাস নম্বর %',
+  Passed: 'উত্তীর্ণ',
   Person: 'ব্যক্তি',
   Progress: 'অগ্রগতি',
   'Progress %': 'অগ্রগতি %',
@@ -84,14 +100,22 @@ export const bn: Readonly<Record<string, string>> = {
   Publish: 'প্রকাশ করুন',
   Published: 'প্রকাশিত',
   'Published courses': 'প্রকাশিত কোর্স',
+  Quiz: 'কুইজ',
+  'Quiz attempt': 'কুইজের চেষ্টা',
+  'Quiz attempts': 'কুইজের চেষ্টা',
   'Recorded by the server as the person finishes lessons: nobody types it.':
     'ব্যক্তি পাঠ শেষ করলে সার্ভার নথিভুক্ত করে: কেউ এটি হাতে লেখেন না।',
   Required: 'আবশ্যিক',
+  Response: 'উত্তর',
   Responsible: 'দায়িত্বপ্রাপ্ত',
+  Result: 'ফলাফল',
   Retire: 'অবসরে পাঠান',
   Retired: 'অবসরপ্রাপ্ত',
   'Safety, Sales, Onboarding: courses are grouped by it.':
     'নিরাপত্তা, বিক্রয়, নতুনদের পরিচিতি: কোর্সগুলো এ অনুযায়ী সাজানো হয়।',
+  'Score %': 'নম্বর %',
+  'Scored by the server from the answers, against the course’s pass mark.':
+    'সার্ভার উত্তর থেকে নম্বর দেয়, কোর্সের পাস নম্বরের বিপরীতে।',
   Section: 'অংশ',
   Started: 'শুরু',
   State: 'অবস্থা',
@@ -109,13 +133,17 @@ export const bn: Readonly<Record<string, string>> = {
     'কোর্সে যত সময় লাগে: পাঠগুলোর মিনিটের যোগফল।',
   'This lesson is done already.': 'এই পাঠ আগেই সম্পন্ন হয়েছে।',
   'This person is enrolled on this course already.': 'এই ব্যক্তি আগেই এই কোর্সে ভর্তি আছেন।',
+  'This try exists already.': 'এই চেষ্টা আগেই আছে।',
   Title: 'শিরোনাম',
   Topic: 'বিষয়',
+  Try: 'চেষ্টা',
   'Updated At': 'হালনাগাদের সময়',
   'Updated By': 'হালনাগাদ করেছেন',
   Video: 'ভিডিও',
   'Video address': 'ভিডিওর ঠিকানা',
   'What one learns, shown in the catalogue.': 'কী শেখা যায়, তালিকায় দেখানো হয়।',
+  'Where this try is answered, once. A learner may not read Surveys’ own records, so the address is kept here.':
+    'এই চেষ্টার উত্তর যেখানে দেওয়া হয়, একবার। শিক্ষার্থী সার্ভের নিজস্ব রেকর্ড পড়তে পারেন না, তাই ঠিকানাটি এখানে রাখা হয়।',
   'Who answers for the course’s content.': 'কোর্সের বিষয়বস্তুর দায়িত্ব যাঁর।',
   'Who may take it': 'কে করতে পারেন',
   'Who sees the course and enrols, and whether its lessons are taken in order. The time is the sum of its lessons’.':

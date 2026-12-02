@@ -12,6 +12,7 @@
 import { messagingShutro } from '@kosh/messaging';
 import { baseShutro, emitting } from '@kosh/server';
 import { orm } from '@kosh/server/orm';
+import { surveyShutro } from '@kosh/survey';
 import { compute, defineModel, defineModule, type Env, f, records } from './.kosh/bindings.js';
 
 const ALL = ['read', 'write', 'create', 'unlink'] as const;
@@ -28,7 +29,7 @@ export const LEVELS = {
   advanced: 'Advanced',
 } as const;
 
-export const LESSON_KINDS = { article: 'Article', video: 'Video' } as const;
+export const LESSON_KINDS = { article: 'Article', video: 'Video', quiz: 'Quiz' } as const;
 
 /**
  * A course a learner may see: published and open to everyone, or one they are enrolled on — a retired course too,
@@ -55,6 +56,12 @@ export const Course = defineModel('elearning.course', {
   rules: {
     learn: { groups: [USER], perms: ['read'], domain: visibleCourse('') },
     all: { groups: [MANAGER], perms: [...ALL], domain: {} },
+  },
+  sqlConstraints: {
+    passMark: {
+      check: orm.sql`pass_mark BETWEEN 0 AND 100`,
+      message: 'A pass mark is from 0 to 100.',
+    },
   },
   fields: {
     name: f.char({ required: true, label: 'Title' }),
@@ -92,6 +99,12 @@ export const Course = defineModel('elearning.course', {
       label: 'Lessons in order',
       help: 'A lesson opens once the required lessons before it are done.',
     }),
+    passMark: f.integer({
+      required: true,
+      default: 70,
+      label: 'Pass mark %',
+      help: 'A quiz of the course is passed at this share of its points or more.',
+    }),
     lessons: f.one2many('elearning.lesson', 'course', { label: 'Lessons' }),
     enrolments: f.one2many('elearning.enrolment', 'course', { label: 'Enrolments' }),
     lessonCount: f.integer({
@@ -119,12 +132,25 @@ export const Course = defineModel('elearning.course', {
         publish: emitting('elearning.course.published', {
           from: ['draft', 'archived'],
           to: 'published',
-          guard: records('elearning.course', async (courses) =>
-            [...(await courses.load(['lessonCount']))]
+          guard: records('elearning.course', async (courses) => {
+            const empty = [...(await courses.load(['lessonCount']))]
               .filter((c) => (c.lessonCount ?? 0) === 0)
-              .map((c) => c.id),
-          ),
-          message: 'A course is published once it has a lesson.',
+              .map((c) => c.id);
+            // A quiz that cannot be answered would close the course behind it: its survey is open.
+            const closed = await (courses.env as unknown as Env).asSuperuser(
+              { reason: 'learning: quizzes of a course to publish' },
+              (su) =>
+                su.sql<{ id: number }>`
+                  SELECT DISTINCT l.course_id AS id
+                    FROM elearning_lesson l
+                    LEFT JOIN survey_survey s ON s.id = l.quiz_id
+                   WHERE l.course_id = ANY(${courses.ids.map(Number)}::bigint[]) AND l.active
+                     AND l.kind = 'quiz' AND (s.id IS NULL OR s.state <> 'open')`,
+            );
+            return [...new Set([...empty, ...closed.map((c) => Number(c.id))])] as never;
+          }),
+          message:
+            'A course is published once it has a lesson, and each of its quizzes is a survey that is open.',
         }),
         retire: { from: ['published'], to: 'archived' },
       },
@@ -154,7 +180,7 @@ export const Lesson = defineModel('elearning.lesson', {
       required: true,
       default: 'article',
       label: 'Kind',
-      help: 'An article is read on the page; a video is watched, with its text under it.',
+      help: 'An article is read on the page; a video is watched, with its text under it; a quiz is a survey answered and scored.',
     }),
     body: f.html({
       label: 'Content',
@@ -164,6 +190,11 @@ export const Lesson = defineModel('elearning.lesson', {
       size: 500,
       label: 'Video address',
       help: 'The address of the video (https://…). A file (.mp4, .webm) plays on the page; another address opens beside it.',
+    }),
+    quiz: f.many2one('survey.survey', {
+      ondelete: 'restrict',
+      label: 'Quiz',
+      help: 'For a quiz: the survey whose questions are asked. Give its choices points; the lesson is done when a try reaches the course’s pass mark.',
     }),
     minutes: f.integer({ required: true, default: 5, label: 'Minutes' }),
     required: f.boolean({
@@ -176,6 +207,10 @@ export const Lesson = defineModel('elearning.lesson', {
     minutes: {
       check: orm.sql`minutes >= 0 AND minutes <= 600`,
       message: 'A lesson takes 0 to 600 minutes.',
+    },
+    quizHasSurvey: {
+      check: orm.sql`kind <> 'quiz' OR quiz_id IS NOT NULL`,
+      message: 'A quiz names the survey whose questions are asked.',
     },
     videoAddress: {
       check: orm.sql`video_url IS NULL OR video_url = '' OR video_url ~* '^https://'`,
@@ -279,13 +314,57 @@ export const Progress = defineModel('elearning.progress', {
   },
 });
 
+/**
+ * A try at a quiz (part 2): made when the person starts it, with a one-time invitation to the quiz's survey;
+ * scored when Surveys says the response is in. Written by the server alone.
+ */
+export const Attempt = defineModel('elearning.attempt', {
+  label: 'Quiz attempt',
+  order: ['id desc'],
+  access: { [USER]: [...READ], [MANAGER]: [...READ, 'export'] },
+  rules: {
+    own: { groups: [USER], perms: ['read'], domain: { 'enrolment.user': me } },
+    all: { groups: [MANAGER], perms: ['read'], domain: {} },
+  },
+  fields: {
+    enrolment: f.many2one('elearning.enrolment', {
+      required: true,
+      ondelete: 'cascade',
+      index: true,
+    }),
+    lesson: f.many2one('elearning.lesson', { required: true, ondelete: 'restrict', index: true }),
+    number: f.integer({ required: true, default: 1, label: 'Try' }),
+    invitation: f.many2one('survey.invitation', { ondelete: 'set null', label: 'Invitation' }),
+    link: f.char({
+      label: 'Link',
+      help: 'Where this try is answered, once. A learner may not read Surveys’ own records, so the address is kept here.',
+    }),
+    response: f.many2one('survey.response', { ondelete: 'set null', label: 'Response' }),
+    percent: f.decimal({ scale: 1, label: 'Score %' }),
+    result: f.selection(
+      { open: 'Not answered yet', passed: 'Passed', failed: 'Did not pass' },
+      {
+        required: true,
+        default: 'open',
+        label: 'Result',
+        help: 'Against the course’s pass mark, once the answers are in.',
+      },
+    ),
+    startedAt: f.datetime({ required: true, label: 'Started' }),
+    finishedAt: f.datetime({ label: 'Answered' }),
+  },
+  sqlConstraints: {
+    once: { unique: ['enrolment', 'lesson', 'number'], message: 'This try exists already.' },
+  },
+});
+
 export const elearningShutro = defineModule({
   name: 'elearning',
   version: '0.1.0',
-  depends: [baseShutro, messagingShutro],
+  depends: [baseShutro, messagingShutro, surveyShutro],
   groups: [
     orm.defineGroup({ code: USER, label: 'Learning: take courses', implies: ['base.user'] }),
     orm.defineGroup({ code: MANAGER, label: 'Learning manager', implies: [USER] }),
   ],
-  models: [Course, Lesson, Enrolment, Progress],
+  models: [Course, Lesson, Enrolment, Progress, Attempt],
 });
