@@ -188,3 +188,70 @@ performance budget unchanged (a 10k-row list still under 300 ms API time; no lay
   the watch stops), the client with a fake socket, and in the browser Dina's contact list showing Rahim on the row
   he opened, after a reload too, until he leaves.
 - Still left from this RFC: swipe actions.
+
+## Addendum — lists on phones: cards with swipe actions (proposed 2026-12-02, to approve)
+
+**Why.** §3.7 gives lists swipe actions, but below 640 px a list is still the desktop table, scrolled sideways to
+read its columns: a sideways swipe on a row already means "show me more columns", and a table row of eight cells
+is not readable on a phone anyway. The choice made on 2026-12-02: on phones a list's rows become **cards**, and
+the cards take the swipe.
+
+### A.1 What a person sees (below 640 px)
+
+- Each record is a card: the **title** (the record's name), up to **three facts** under it (label and value), the
+  **status** as a chip at the top right and the **amount**, if the list has one, in bold beside it. The row's tone
+  (`decorations`) tints the card's edge; who else has it open shows as on rows.
+- A tap opens the record (the full page: no peek panel on a phone). A long press starts selecting, and the
+  selection bar works as on the desktop.
+- **Swipe**: dragging a card sideways uncovers one action on each side, named with its icon and tinted by its tone;
+  released past a third of the width, it runs, with Undo in the toast where the action has one (archive, delete).
+  Released earlier, the card springs back.
+- Sorting, search, saved views, the pager and the quick-add row stay as they are. Totals show as one line under the
+  cards.
+- Pull to refresh is **left out**: lists are live already, and the phone's browser reloads the page on a pull.
+
+### A.2 What a list declares
+
+Nothing is required: every list gets cards from what it already says.
+
+```ts
+k.list('sale.order', {
+  columns: [...],
+  // Optional. By default: the record's name, the first three other columns, the state field, the first
+  // monetary column.
+  card: { title: 'name', facts: ['partner', 'dateOrder'], status: 'state', amount: 'amountTotal' },
+  // Optional. By default: nothing at the start, Archive at the end when the model is archivable.
+  swipe: { start: 'confirm', end: 'archive' },
+});
+```
+
+- `swipe.start` / `swipe.end` name **`archive`**, **`delete`**, or a **transition** of the model (`confirm`).
+  The start side is the reading direction's start (left in English, right in an RTL language).
+- Checked at load like the rest of a view (RFC 0023's checker too): the fields exist, the transition exists.
+
+### A.3 The server decides
+
+A swipe is the same request as the button: the archive, the delete or the transition route, with the same
+permission, record rules and guards. A card offers a side only when the person may do it (`rights` of the list,
+the record's allowed transitions as the list already reads them for bulk actions); a refusal springs the card
+back and says why.
+
+### A.4 Accessibility
+
+- A swipe is never the only way: each card has a **More** button (keyboard and screen reader reachable) listing
+  the same two actions, and the selection bar still offers them for many.
+- Cards are a list (`role="list"`), each named by its title; the status and facts are read in order.
+- With reduced motion, the card does not slide: the action runs on release without the animation.
+
+### A.5 What it does not do
+
+- No card layout above 640 px (the board is that view).
+- No inline edit on cards (the form is a tap away), no column resizing or pinning.
+- No more than one action a side, no destructive action without Undo or a confirmation.
+
+### A.6 Steps
+
+1. Cards below 640 px from the defaults (title, facts, status, amount, tone, presence), tap, long press to select.
+2. `card` and `swipe` in the list schema with their checks; the swipe with **More**, Undo and refusals.
+3. The business apps' main lists given a `card` and a `swipe` where the defaults are not the best; E2E at a phone
+   width in English and Bangla.
