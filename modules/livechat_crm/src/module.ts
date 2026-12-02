@@ -2,7 +2,7 @@
  * The data layer of the Live chat ↔ Pipeline bridge (RFC 0034 §2.6): a conversation that ended may become
  * a deal — by the channel's routing rules, or when an operator says so — with what was said.
  */
-import { crmShutro } from '@kosh/crm';
+import { crmShutro, intakeTeam } from '@kosh/crm';
 import { livechatShutro, type Routed } from '@kosh/livechat';
 import { type Module, type ModuleBase, orm } from '@kosh/server/orm';
 import { defineModule, type Env, extendModel, type Records } from './.kosh/bindings.js';
@@ -42,6 +42,8 @@ export const ChatDeal = extendModel('livechat.session', {
         await su.model('crm.stage').search({ order: ['sequence asc', 'id asc'], limit: 1 })
       ).ids;
       const partner = await contactOf(su, about.visitorEmail);
+      // To the team that takes new enquiries, when there is one: its rule gives the deal to a member.
+      const team = await intakeTeam(su as never);
       const made = await su.model('crm.deal').create([
         {
           company: about.company,
@@ -52,6 +54,7 @@ export const ChatDeal = extendModel('livechat.session', {
           partner,
           source: 'website',
           salesperson: null,
+          ...(team === null ? {} : { team }),
           ...(stage === undefined ? {} : { stage }),
         } as never,
       ]);

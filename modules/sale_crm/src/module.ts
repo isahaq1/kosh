@@ -6,7 +6,7 @@
 import { crmShutro } from '@kosh/crm';
 import { salesShutro } from '@kosh/sales';
 import { orm } from '@kosh/server/orm';
-import { defineModule, type Env, extendModel, f, record } from './.kosh/bindings.js';
+import { compute, defineModule, type Env, extendModel, f, record } from './.kosh/bindings.js';
 
 export const OrderDeal = extendModel('sale.order', {
   fields: {
@@ -14,6 +14,15 @@ export const OrderDeal = extendModel('sale.order', {
       ondelete: 'set null',
       label: 'Deal',
       help: 'The Pipeline deal this quotation is for: confirming it wins the deal.',
+    }),
+    team: f.many2one('crm.team', {
+      store: true,
+      readonly: true,
+      label: 'Sales team',
+      help: 'The team of the deal this quotation is for.',
+      ...compute('sale.order', 'team', ['deal.team'], (orders) => {
+        for (const o of orders) o.team = o.deal?.team?.id ?? null;
+      }),
     }),
   },
 });

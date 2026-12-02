@@ -100,7 +100,15 @@ export const saleCrm: ReturnType<typeof defineModule> = defineModule({
     },
     {
       view: 'sale.order.form',
-      operations: [{ append: 'dates', nodes: [field({ field: 'deal', id: 'order_deal' })] }],
+      operations: [
+        {
+          append: 'dates',
+          nodes: [
+            field({ field: 'deal', id: 'order_deal' }),
+            field({ field: 'team', id: 'order_team' }),
+          ],
+        },
+      ],
     },
   ],
   routes: (context: ModuleContext) => {

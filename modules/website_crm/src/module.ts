@@ -3,7 +3,7 @@
  * from the website, in the first stage, for no salesperson yet (so every Pipeline user sees it), named after the
  * enquiry unless the form fills the name.
  */
-import { crmShutro } from '@kosh/crm';
+import { crmShutro, intakeTeam } from '@kosh/crm';
 import { orm } from '@kosh/server/orm';
 import { websiteShutro } from '@kosh/website';
 import { defineModule, type Env, extendModel, type Records } from './.kosh/bindings.js';
@@ -24,11 +24,16 @@ export const FormDeals = extendModel('website.form', {
       const [stage] = (
         await env.model('crm.stage').search({ order: ['sequence asc', 'id asc'], limit: 1 })
       ).ids;
+      // To the team that takes new enquiries, when there is one: its rule gives the deal to a member.
+      const team = await env.asSuperuser({ reason: 'the team that takes enquiries' }, (su) =>
+        intakeTeam(su as never),
+      );
       return {
         ...values,
         name: 'Website enquiry',
         source: 'website',
         salesperson: null,
+        ...(team === null ? {} : { team }),
         ...(stage === undefined ? {} : { stage }),
       };
     },

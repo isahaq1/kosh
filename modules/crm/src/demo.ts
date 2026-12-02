@@ -7,6 +7,7 @@ import { idByName } from '@kosh/modules-sdk';
 import type { Env } from './.kosh/bindings.js';
 
 const DINA = { login: 'dina', name: 'Dina Rahman', groups: ['crm.manager'] } as const;
+const RAHIM = { login: 'rahim', name: 'Rahim Uddin', groups: ['crm.user'] } as const;
 
 export async function crmDemo(ctx: DemoContext): Promise<string> {
   await ctx.as(DINA, async (raw) => {
@@ -49,5 +50,24 @@ export async function crmDemo(ctx: DemoContext): Promise<string> {
       },
     ]);
   });
-  return 'Pipeline: 4 deals across the stages.';
+  // A sales team that takes the website's enquiries and gives them out in turn; the open deals are its own.
+  const rahim = await ctx.as(RAHIM, async (raw) => (raw as Env).uid as unknown as number);
+  await ctx.as(DINA, async (raw) => {
+    const env = raw as Env;
+    const teams = await env.model('crm.team').create([
+      {
+        name: 'Field sales',
+        leader: env.uid,
+        assignment: 'turn',
+        intake: true,
+        monthlyTarget: '2000000',
+        members: { set: [env.uid, rahim] },
+      },
+    ] as never);
+    await env.flush();
+    const open = await env.model('crm.deal').search({ where: { lost: false } as never });
+    await open.write({ team: teams.ids[0] } as never);
+    await env.flush();
+  });
+  return 'Pipeline: 4 deals across the stages, and a sales team that takes enquiries in turn.';
 }

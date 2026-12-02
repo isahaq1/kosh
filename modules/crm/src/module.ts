@@ -15,6 +15,7 @@ import {
   defineModule,
   type Env,
   f,
+  method,
   onchange,
   record,
 } from './.kosh/bindings.js';
@@ -67,19 +68,84 @@ export const REQUIRABLE: Readonly<Record<string, string>> = {
   source: 'Source',
 };
 
+const SYSTEM = ['base.admin'] as const;
+
+/**
+ * A sales team (RFC 0041 item 3): its leader, its members and how new deals are given out among them.
+ */
+export const CrmTeam = defineModel('crm.team', {
+  label: 'Sales team',
+  recName: 'name',
+  order: ['name asc'],
+  archivable: true,
+  companyScoped: { required: true },
+  access: { 'crm.user': ['read'], 'crm.manager': [...ALL, 'export', 'import'] },
+  fields: {
+    name: f.char({ required: true }),
+    leader: f.many2one('res.users', {
+      ondelete: 'set null',
+      label: 'Leader',
+      help: 'Reads and reassigns the team’s deals.',
+    }),
+    members: f.many2many('res.users', {
+      relation: 'crm_team_member',
+      label: 'Members',
+      help: 'Who takes the team’s deals.',
+    }),
+    assignment: f.selection(
+      { manual: 'By hand', turn: 'In turn', load: 'To whoever has the fewest open deals' },
+      {
+        required: true,
+        default: 'turn',
+        label: 'New deals are given',
+        help: 'A deal of the team without a salesperson is given by the server: to each member in turn, or to the one with the fewest open deals. By hand: it waits for the leader.',
+      },
+    ),
+    intake: f.boolean({
+      default: false,
+      label: 'Takes new enquiries',
+      help: 'Deals nobody typed in — from the website, from the chat — come to this team.',
+    }),
+    monthlyTarget: f.decimal({
+      scale: 2,
+      label: 'Monthly target',
+      help: 'What the team means to win in a month.',
+    }),
+    lastAssigned: f.many2one('res.users', {
+      ondelete: 'set null',
+      label: 'Last given to',
+      groups: { write: [...SYSTEM] },
+    }),
+    deals: f.one2many('crm.deal', 'team', { label: 'Deals' }),
+  },
+  methods: {
+    /**
+     * The members who are away and take no new deal now: none here. Another app answers (leave in Workforce,
+     * *Away* in Approvals). Called as the system, on one team.
+     */
+    awayUsers: method('crm.team', async (): Promise<number[]> => []),
+  },
+});
+
 export const CrmDeal = defineModel('crm.deal', {
   label: 'Deal',
   recName: 'name',
   order: ['id desc'],
   archivable: true,
   companyScoped: { required: true },
-  tracking: ['stage', 'salesperson', 'expectedRevenue', 'lost'],
+  tracking: ['stage', 'salesperson', 'team', 'expectedRevenue', 'lost'],
   access: { 'crm.user': ['read', 'write', 'create'], 'crm.manager': [...ALL, 'export', 'import'] },
   rules: {
     own: {
       groups: ['crm.user'],
       perms: ['read', 'write', 'create'],
       domain: { or: [{ salesperson: { $env: 'uid' } }, { salesperson: { isNull: true } }] },
+    },
+    // A team's leader reads and reassigns its deals.
+    led: {
+      groups: ['crm.user'],
+      perms: ['read', 'write'],
+      domain: { 'team.leader': { $env: 'uid' } },
     },
     all: { groups: ['crm.manager'], perms: [...ALL], domain: {} },
   },
@@ -91,6 +157,18 @@ export const CrmDeal = defineModel('crm.deal', {
     email: f.char(),
     phone: f.char(),
     salesperson: f.many2one('res.users', { default: (env: Env) => env.userId }),
+    team: f.many2one('crm.team', {
+      checkCompany: true,
+      ondelete: 'set null',
+      index: true,
+      label: 'Sales team',
+      help: 'With a team and no salesperson, the deal is given to a member by the team’s rule.',
+    }),
+    assignedWhy: f.char({
+      label: 'Given because',
+      help: 'Why the server gave the deal to its salesperson: in turn, or the fewest open deals.',
+      groups: { write: [...SYSTEM] },
+    }),
     stage: f.many2one('crm.stage', { ondelete: 'restrict' }),
     expectedRevenue: f.decimal({ scale: 2, label: 'Expected revenue' }),
     probability: f.integer({ default: 10, label: 'Probability (%)' }),
@@ -208,7 +286,7 @@ export const crmShutro = defineModule({
     }),
     orm.defineGroup({ code: 'crm.manager', label: 'Pipeline manager', implies: ['crm.user'] }),
   ],
-  models: [CrmStage, CrmLostReason, CrmDeal],
+  models: [CrmStage, CrmLostReason, CrmTeam, CrmDeal],
   // The board every installation starts with, and the usual reasons (theirs to change afterwards).
   data: [
     record(

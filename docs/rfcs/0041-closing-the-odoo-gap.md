@@ -179,6 +179,30 @@ run that carries it is approved.
    approval; the salesperson's own view.
 3. Credit notes clawed back, the statement printed, the Payroll bridge.
 
+### Implementation notes — item 3, part 1: sales teams (2026-12-02)
+
+- **`crm.team`** (Pipeline › Configuration › Sales teams, set up by Pipeline managers): a leader, members, how
+  new deals are given (*By hand*, *In turn*, *To whoever has the fewest open deals*), *Takes new enquiries*, a
+  monthly target. A deal has `team` and `assignedWhy`.
+- **Given by the server** (`assignDeal`, the subscriber `crm.assign` on the deal's change events): a deal that is
+  open, has a team and no salesperson gets one — the team's row locked, so two deals arriving together go to two
+  people. *In turn*: the member after the last one given to, by the members' order; *by load*: the fewest open
+  deals, the earlier on a tie (`nextMember`, a pure function). The deal says *In turn in Field sales: after Rahim*
+  or *Fewest open deals in Key accounts (1)*; that text is the server's. A deal handed back — its salesperson
+  cleared — is given again. There is no hook after a save, so it happens within seconds, not in the save itself.
+- **The leader** reads and reassigns the deals of the teams they lead (a record rule on `team.leader`); other
+  salespeople keep their own and the unassigned.
+- **Enquiries nobody typed in**: deals from website forms (`website_crm`) and from chats (`livechat_crm`) go to the
+  first team that takes new enquiries (`intakeTeam`), and so to a member by its rule.
+- **Quotations** (`sale_crm`): a quotation carries the team of its deal (a stored computed field).
+- **Away members**: `crm.team` has the hook `awayUsers` (none by default) that `assignDeal` skips; no app answers it
+  yet — Workforce's leave and Approvals' *Away* are to be bridged.
+- **Tests**: who is next, as a pure rule; teams set up by managers only; in turn with its reasons, a deal taken by
+  hand left alone, one handed back given again; by load; by hand and an empty team giving to nobody; the leader
+  reading and reassigning their team's deals and no other, the reason written by nobody; the team that takes
+  enquiries. E2E: a deal of a team given within seconds, its form saying who and why.
+- **Next**: part 2, commission plans.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

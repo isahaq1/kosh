@@ -73,3 +73,47 @@ test('the Pipeline overview (RFC 0022 step 2): the pipeline, its forecast, the f
   for (const title of ['Pipeline', 'Weighted forecast', 'Deals by stage'])
     await expect(page.getByRole('region', { name: title, exact: true })).toBeVisible();
 });
+
+test('a deal of a sales team, with nobody on it, is given to a member in turn: the deal says who and why (RFC 0041)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const headers = { 'x-csrf-token': csrf ?? '' };
+  const me = (
+    (await (await page.request.get('/api/v1/models/res.users/names?q=Dina')).json()) as {
+      items: { id: number }[];
+    }
+  ).items[0]?.id;
+  const team = await page.request.post('/api/v1/models/crm.team', {
+    headers,
+    data: { name: 'E2E Field sales', assignment: 'turn', members: { set: [me] } },
+  });
+  expect(team.status(), await team.text()).toBeLessThan(300);
+  const made = await page.request.post('/api/v1/models/crm.deal', {
+    headers,
+    data: {
+      name: 'E2E team deal',
+      team: ((await team.json()) as { id: number }).id,
+      salesperson: null,
+    },
+  });
+  expect(made.status(), await made.text()).toBeLessThan(300);
+  const id = ((await made.json()) as { id: number }).id;
+  // The server gives it within seconds; the form then says so.
+  await expect
+    .poll(
+      async () =>
+        (
+          (await (
+            await page.request.get(`/api/v1/models/crm.deal/${id}?fields=assignedWhy`)
+          ).json()) as { assignedWhy: string | null }
+        ).assignedWhy,
+      { timeout: 20_000 },
+    )
+    .toBe('In turn in E2E Field sales: the first');
+  await page.goto(`/pipeline/a/pipeline.action_deals/${id}`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('E2E team deal');
+  await expect(page.getByText('In turn in E2E Field sales: the first').first()).toBeVisible();
+  await expect(page.getByText('Dina Rahman').first()).toBeVisible();
+});

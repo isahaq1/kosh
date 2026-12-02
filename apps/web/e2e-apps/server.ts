@@ -26,7 +26,7 @@ import { automation } from '@kosh/automation';
 import { calendarApp } from '@kosh/calendar';
 import { calendarSyncModule, fakeProvider } from '@kosh/calendar_sync';
 import { contacts } from '@kosh/contacts';
-import { crm } from '@kosh/crm';
+import { crm, crmWorker } from '@kosh/crm';
 import { documents } from '@kosh/documents';
 import { elearning, elearningWorker } from '@kosh/elearning';
 import { elearningHr } from '@kosh/elearning_hr';
@@ -408,6 +408,8 @@ const host = await createAppHost({
 const server = host.server;
 // Schedules are off here; Learning's quizzes are scored from Surveys' responses by this subscriber (RFC 0038).
 elearningWorker({ shutro: server.shutro }).start();
+// Pipeline's deals are given to their team's members by this subscriber (RFC 0041 item 3).
+crmWorker({ shutro: server.shutro }).start();
 const auth = server.auth;
 if (auth === undefined) throw new Error('base is installed');
 const { company, admin } = await installBase(server.shutro, auth, {

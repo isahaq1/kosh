@@ -16,9 +16,11 @@ import { HttpProblem, type ModuleContext } from '@kosh/server';
 import type { Env } from '@kosh/server/orm';
 import { action, form, kanban, list, pivot, search } from '@kosh/views';
 import { crmDemo } from './demo.js';
-import { CrmDeal, CrmLostReason, CrmStage, crmShutro } from './module.js';
+import { CrmDeal, CrmLostReason, CrmStage, CrmTeam, crmShutro } from './module.js';
+import { assignDeal } from './teams.js';
 
-export { CrmDeal, CrmLostReason, CrmStage, crmShutro, REQUIRABLE } from './module.js';
+export { CrmDeal, CrmLostReason, CrmStage, CrmTeam, crmShutro, REQUIRABLE } from './module.js';
+export { type Assignment, assignDeal, intakeTeam, nextMember } from './teams.js';
 
 type Row = Record<string, unknown>;
 interface Records {
@@ -115,6 +117,32 @@ function registerPipelineRoutes({ app }: ModuleContext): void {
   });
 }
 
+/**
+ * The subscriber that gives deals to their team's members: every deal made or changed that has a team and no
+ * salesperson. Tests `drain()` it, the server starts it.
+ */
+export function crmWorker(
+  context: Pick<ModuleContext, 'shutro'>,
+): ReturnType<ModuleContext['shutro']['subscribe']> {
+  return context.shutro.subscribe(
+    'crm.assign',
+    'record.changed',
+    async (event, env) => {
+      const payload = (event.payload ?? {}) as Record<string, unknown>;
+      if (payload['model'] !== 'crm.deal' || payload['action'] === 'unlink') return;
+      const ids = (Array.isArray(payload['ids']) ? payload['ids'] : []).map(Number);
+      await (env as unknown as Env).asSuperuser(
+        { reason: 'a deal given to its team' },
+        async (su) => {
+          for (const id of ids)
+            if (Number.isSafeInteger(id) && id > 0) await assignDeal(su as unknown as Env, id);
+        },
+      );
+    },
+    { pollMs: 3000 },
+  );
+}
+
 export const crm: ReturnType<typeof defineModule> = defineModule({
   shutro: crmShutro,
   kosh: '^0.1.0',
@@ -139,6 +167,17 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
         { header: 'Wins the deal', field: 'won' },
         { header: 'Folded on the board', field: 'fold' },
         { header: 'Required to enter', field: 'requiredFields' },
+      ],
+    },
+    {
+      key: 'crm_team',
+      model: 'crm.team',
+      label: 'Sales team',
+      columns: [
+        { header: 'Name', field: 'name' },
+        { header: 'Leader', field: 'leader' },
+        { header: 'New deals are given', field: 'assignment' },
+        { header: 'Monthly target', field: 'monthlyTarget' },
       ],
     },
     {
@@ -175,7 +214,17 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
       },
     ],
   },
-  routes: (context: ModuleContext) => registerPipelineRoutes(context),
+  // A deal made or changed is offered to its team's rule (RFC 0041 item 3).
+  changeEvents: ['crm.deal'],
+  routes: (context: ModuleContext) => {
+    registerPipelineRoutes(context);
+    if (process.env['KOSH_SCHEDULES'] === 'off') return;
+    const worker = crmWorker(context);
+    worker.start();
+    context.app.addHook('onClose', async () => {
+      await worker.stop();
+    });
+  },
   // The Overview (RFC 0022 step 2): the pipeline and its weighted forecast, the month's wins and losses, who sells.
   overview: {
     cards: [
@@ -273,6 +322,7 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
       defaultFilters: ['open'],
     }),
     'pipeline.action_stages': action(CrmStage, { label: 'Stages', views: ['list', 'form'] }),
+    'pipeline.action_teams': action(CrmTeam, { label: 'Sales teams', views: ['list', 'form'] }),
     'pipeline.action_reasons': action(CrmLostReason, {
       label: 'Lost reasons',
       views: ['list', 'form'],
@@ -303,6 +353,13 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
       sequence: 1,
     },
     {
+      id: 'pipeline.teams',
+      parent: 'pipeline.configuration',
+      label: 'Sales teams',
+      action: 'pipeline.action_teams',
+      sequence: 0,
+    },
+    {
       id: 'pipeline.reasons',
       parent: 'pipeline.configuration',
       label: 'Lost reasons',
@@ -311,6 +368,38 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
     },
   ],
   views: {
+    'crm.team.list': list(CrmTeam, {
+      columns: ['name', 'leader', 'assignment', 'intake', { field: 'monthlyTarget', sum: true }],
+    }),
+    'crm.team.form': form(CrmTeam, (k) => ({
+      header: { buttons: [] },
+      sheet: [
+        k.stats('related', [
+          {
+            id: 'team_open',
+            label: 'Open deals',
+            model: CrmDeal,
+            where: { team: { $record: 'id' }, status: 'open' },
+            action: 'pipeline.action_deals',
+          },
+          {
+            id: 'team_unassigned',
+            label: 'Waiting for a salesperson',
+            model: CrmDeal,
+            where: { team: { $record: 'id' }, status: 'open', salesperson: { isNull: true } },
+            action: 'pipeline.action_deals',
+            tone: 'warning',
+          },
+        ]),
+        k.group('main', ['name', 'leader', 'monthlyTarget']),
+        k.group('giving', ['assignment', 'intake', 'lastAssigned'], {
+          label: 'New deals',
+          description:
+            'A deal of the team that has no salesperson is given by the server within seconds: in turn, or to the member with the fewest open deals. The deal says who got it and why.',
+        }),
+        k.group('who', ['members'], { label: 'Members', columns: 1 }),
+      ],
+    })),
     'crm.deal.kanban': kanban(CrmDeal, {
       groupBy: 'stage',
       card: {
@@ -327,6 +416,7 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
         'partner',
         'companyName',
         'salesperson',
+        'team',
         'stage',
         { field: 'expectedRevenue', sum: true },
         'probability',
@@ -343,7 +433,15 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
       sheet: [
         // The bridges' tiles (website_crm: the submissions that made or touched the deal).
         k.stats('related', []),
-        k.group('deal', ['name', 'stage', 'salesperson', 'priority', 'status']),
+        k.group('deal', [
+          'name',
+          'stage',
+          'salesperson',
+          'team',
+          'assignedWhy',
+          'priority',
+          'status',
+        ]),
         k.group('money', [
           'expectedRevenue',
           'probability',
@@ -379,6 +477,7 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
     })),
   },
   search: {
+    'crm.team': search(CrmTeam, { fields: ['name'], groupBy: ['assignment', 'leader'] }),
     'crm.deal': search(CrmDeal, {
       fields: ['name', 'partner.name', 'companyName', 'contactName', 'email'],
       filters: {
@@ -388,7 +487,7 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
         mine: { label: 'Mine', domain: { salesperson: { $env: 'uid' } } },
         unassigned: { label: 'Unassigned', domain: { salesperson: { isNull: true } } },
       },
-      groupBy: ['stage', 'salesperson', 'source', 'closeDate:month'],
+      groupBy: ['stage', 'salesperson', 'team', 'source', 'closeDate:month'],
     }),
     'crm.stage': search(CrmStage, { fields: ['name'] }),
     'crm.lost.reason': search(CrmLostReason, { fields: ['name'] }),

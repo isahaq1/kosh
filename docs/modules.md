@@ -630,6 +630,13 @@ close date); won by reaching a winning stage, lost with a reason; the weighted f
 duplicates by email, phone or company (`GET /api/v1/pipeline/deals/:id/duplicates`). Install it with
 `shutro-erp apps install crm`; *Pipeline › Salesperson* or *Manager*.
 
+**Sales teams** (RFC 0041; Pipeline › Configuration › Sales teams, for Pipeline managers): a team has a **leader**,
+**members**, and says how its new deals are given — *By hand*, *In turn*, or *To whoever has the fewest open
+deals*. A deal with a team and no salesperson is **given by the server** within seconds, and says who got it and
+why (*In turn in Field sales: after Rahim*); clearing a deal's salesperson hands it back to the team's rule. The
+leader reads and reassigns the team's deals. A team that *Takes new enquiries* receives the deals nobody typed in —
+from website forms and from chats. A quotation made for a deal carries its team.
+
 ### Workforce (`modules/hr`, RFC 0021)
 
 Employees (separate from users), the org chart, departments, positions, contracts and leave. Leave counts working
