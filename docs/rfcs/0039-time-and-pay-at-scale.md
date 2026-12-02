@@ -264,7 +264,7 @@ container on the development machine (2026-11-25):
 - Tests: the day's rule as a pure function; on PostgreSQL the request (not decided by its owner, overlap refused,
   not read by a colleague), its days, cancelling, the check-in far from the office refused then accepted on a
   home-office day; the pay rule reading it; E2E (asked by an employee, approved by HR).
-- **Decided here, to confirm** (§7 question 1): a home-office day **without a check-in counts as present**. A
+- **Decided here, confirmed 2026-12-02** (§7 question 1): a home-office day **without a check-in counts as present**. A
   company that wants proof of work asks for the check-in through its own rule (`REMOTE_DAYS` against punches) —
   or says so, and a setting is added.
 - **Left out**: a weekly pattern on the employee (works from home every Thursday) — each stretch is a request
@@ -505,6 +505,7 @@ each group a run of its own, computed side by side, approved and paid on its own
 
 ## 7. Open questions
 
-1. Home office without a check-in: present or absent by default?
+1. ~~Home office without a check-in: present or absent by default?~~ Answered 2026-12-02: **present** — an
+   approved home-office day counts as worked whether or not the person checks in, as built.
 2. ~~Is a run per company enough, or are runs per unit / department / pay group needed?~~ Answered 2026-11-29:
    pay groups (see their implementation notes); nobody is paid twice for a period.
