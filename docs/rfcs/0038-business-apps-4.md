@@ -506,7 +506,80 @@ Taken 2026-12-01 ("continue with remaining", after the open question was put): t
   refused to people outside the Counter; E2E: a table picked and placed on the plan.
 - Step 9 (Restaurant) is complete. Left out: a tab split by guests (split by lines covers it), reservations.
 
+## 4c. Step 10 — Learning (`elearning`) (design, 2026-12-02 — wanted, answered that day; to approve)
+
+### What makes it better than Odoo's
+
+Odoo's eLearning is a course site: content, a quiz, a badge. A company needs **training it can prove**: who must
+take what, by when, who has, and what lapses.
+
+- **Mandatory training, with a date**: a course is assigned to people, a department or an employment type with a
+  due date; the assignment follows new joiners by itself; overdue is said to the person and their manager once.
+- **Certificates that expire and renew**: a course may be valid for so many months (fire safety, food hygiene,
+  a forklift licence); the certificate says until when, the person is enrolled again before it lapses, and a lapsed
+  one shows as such — never silently valid.
+- **A certificate one can check**: numbered, sealed and signed with the installation's `KOSH_SIGNING_KEY` like the
+  opening certificate (RFC 0036), verified at a public address without a sign-in.
+- **The training matrix**: people × mandatory courses — done, due, overdue, lapsed — per department, exported;
+  the figure an auditor asks for.
+- **Progress nobody types**: a lesson is done by reading it to its end on the page, a quiz is passed by its
+  **scored Survey response**; the server writes both, and completion follows from them.
+- **Skills follow**: a completed course gives the employee the skill level it teaches (`hr_appraisal`), through a
+  bridge.
+
+### Models
+
+- `learning.course` — a title, a summary and a description (rich text), a category, a cover, the level, who is
+  responsible, `state` (`draft` → `published` → `archived`), who may enrol (`open`: anyone inside; `assigned`:
+  only those it is assigned to), lessons in order or free (`sequential`), the pass mark of its quizzes, how many
+  months its certificate is valid (none: for good), the estimated time (the sum of its lessons').
+- `learning.lesson` — in a course, with a section title and a sequence: an **article** (rich text), a **video**
+  (an address, played on the page), a **document** (an attachment) or a **quiz** (a Survey with points); its
+  minutes; required or optional.
+- `learning.enrolment` — a person on a course: `state` (`enrolled` → `in_progress` → `completed`, or `lapsed` once
+  its certificate has run out), the progress in percent, who assigned it and the due date when it is mandatory,
+  when it was completed, the certificate's number and until when it is valid. One live enrolment a person and
+  course.
+- `learning.progress` — a lesson done by an enrolment: when, and for a quiz the Survey response, its score and
+  whether it passed, and the attempt's number.
+- `learning.assignment` — a course made mandatory: for named people, a department or an employment type (through
+  the bridge), due so many days after it applies to somebody.
+
+### Rules
+
+- Progress, scores, completion, the certificate and its validity are **written by the server only** (fields no
+  role may write); a person marks a lesson done through the route, which checks it is theirs, published, and — in
+  a sequential course — that the lessons before it are done.
+- A quiz lesson is passed when the person's **Survey response** to it reaches the course's pass mark: recorded
+  from Surveys' `survey.response.received` event, once per response; a failed attempt may be taken again, each
+  attempt kept.
+- A course is completed when every required lesson is done; then, once: the certificate's number, its seal, the
+  validity, the event `learning.course.completed`.
+- A learner reads the published courses and **their own** enrolments and progress (record rules); a course's
+  responsible person and Learning managers read everybody's on their courses; nobody edits a lesson of a published
+  course in a way that removes what people have done (lessons are archived, not deleted).
+- Money: none. Personal data: a person's results are theirs, their manager's (the matrix) and Learning managers'.
+
+### Parts
+
+1. **Courses and lessons** (articles, videos, documents), enrolment, the player page (the lessons at the side, the
+   lesson, *Next* marking it done), progress and completion by the server, the catalogue and *My learning*, the
+   overview, demo data, English and Bangla.
+2. **Quizzes through Surveys**: a quiz lesson, the pass mark, attempts, the score written from the response.
+3. **Certificates and mandatory training**: the certificate as a PDF with its number, seal and public
+   verification; validity, renewal and lapsing; assignments with due dates and their reminders; the training
+   matrix on screen and as XLSX.
+4. **Bridges**: `elearning_hr` (assignments by department and employment type, new joiners, the manager told,
+   skills given by a completed course), `elearning_portal` if customers or vendors are to be trained (later, on
+   request).
+
+### Out of scope
+
+A public course site with payments (the Shop sells products; a course as a product can come later), forums,
+gamification points and badges, SCORM packages.
+
 ## 5. Open questions
 
 1. The order of §2 — is Quality first right, or does Fleet or Campaigns matter more now?
-2. Restaurant (9) and Learning (10): wanted at all?
+2. ~~Restaurant (9) and Learning (10): wanted at all?~~ Answered: Restaurant built (2026-12-01); Learning wanted
+   (2026-12-02), designed in §4c.
