@@ -96,6 +96,13 @@ test('a course published by a manager is taken by a learner, in order, to its en
   await expect(
     nadia.getByRole('progressbar', { name: 'E2E Fire safety: 100 % done' }),
   ).toBeVisible();
+  // Completed: her certificate, with where anyone checks it (part 3).
+  const certificate = nadia.getByRole('note');
+  await expect(certificate).toContainText(/Certificate CERT\/\d{4}\/\d{5}/);
+  const checkAt = await certificate.getByRole('link', { name: 'Check it' }).getAttribute('href');
+  const checked = await nadia.request.get(new URL(String(checkAt), nadia.url()).toString());
+  expect(checked.status()).toBe(200);
+  expect(await checked.text()).toContain('This certificate is genuine and valid.');
 
   // Back in the list: among her courses, completed.
   await nadia.getByRole('button', { name: /All courses/ }).click();

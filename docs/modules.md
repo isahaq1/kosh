@@ -2485,6 +2485,18 @@ follow.
   new try. A quiz is never ticked by hand, a passed quiz takes no more tries, and each try is kept with its score
   (Learning › Quiz attempts). A course is not published over a quiz whose survey is not open.
 
+- **Certificates**: a completed course gives the person a certificate — numbered (`CERT/2026/00001`), with the
+  date until which it counts when the course says *Certificate valid for (months)* (fire safety for 12, a licence
+  for 36; empty: for good). It is **sealed** (what it says is fixed as text, with its hash) and **signed** with the
+  installation's `KOSH_SIGNING_KEY`, and printed from the enrolment's *Print* menu with a code to scan.
+  **Anyone holding it checks it** at its own address, without a sign-in
+  (`/api/v1/public/learning/certificates/<key>/page`, or the same without `/page` as data): genuine and valid,
+  genuine and lapsed, or changed after it was issued. It says what was sealed — renaming the course later does not
+  rewrite it. Set `KOSH_API_URL` so that the printed code holds a full address.
+- **Lapsing**: when its validity has run out, the certificate lapses by itself (checked every six hours; a check
+  at its address goes by the date at once): the enrolment becomes history, `elearning.certificate.lapsed` is
+  emitted, and the person takes the course again — a new enrolment, a new certificate.
+
 | Route | What it does |
 | --- | --- |
 | `GET /api/v1/learning/catalogue` | the courses one may take, with one's own progress |

@@ -13,6 +13,7 @@ import {
   type PageProps,
   RichTextView,
   Spinner,
+  useKosh,
 } from '@kosh/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactElement, useEffect, useState } from 'react';
@@ -51,7 +52,17 @@ interface CourseView {
     readonly enrol: 'open' | 'assigned';
     readonly sequential: boolean;
   };
-  readonly enrolment: { readonly state: string; readonly progress: number } | null;
+  readonly enrolment: {
+    readonly id: number;
+    readonly state: string;
+    readonly progress: number;
+    /** Given at completion (part 3): its number, until when it counts, where anyone checks it. */
+    readonly certificate: {
+      readonly number: string;
+      readonly validUntil: string | null;
+      readonly verifyUrl: string | null;
+    } | null;
+  } | null;
   readonly lessons: readonly CourseLesson[];
 }
 interface LessonView {
@@ -101,6 +112,7 @@ function Bar({ value, label }: { readonly value: number; readonly label: string 
 
 export function LearnPage({ api }: PageProps): ReactElement {
   const { t } = useTranslation('elearning');
+  const { format } = useKosh();
   const client = useQueryClient();
   const [courseId, setCourseId] = useState<number | null>(() => idIn('course'));
   const [lessonId, setLessonId] = useState<number | null>(() => idIn('lesson'));
@@ -339,6 +351,26 @@ export function LearnPage({ api }: PageProps): ReactElement {
                 ? t('completed')
                 : t('progress', { value: view.enrolment.progress })}
             </span>
+            {view.enrolment.certificate === null ? null : (
+              <p className="text-sm" role="note">
+                {view.enrolment.certificate.validUntil === null
+                  ? t('certificate', { number: view.enrolment.certificate.number })
+                  : t('certificateUntil', {
+                      number: view.enrolment.certificate.number,
+                      date: format.date(view.enrolment.certificate.validUntil),
+                    })}{' '}
+                {view.enrolment.certificate.verifyUrl === null ? null : (
+                  <a
+                    href={view.enrolment.certificate.verifyUrl}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-primary underline"
+                  >
+                    {t('certificateCheck')}
+                  </a>
+                )}
+              </p>
+            )}
           </div>
         )}
       </header>

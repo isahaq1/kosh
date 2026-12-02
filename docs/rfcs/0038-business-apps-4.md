@@ -637,6 +637,37 @@ gamification points and badges, SCORM packages.
   by Rahim at his second try.
 - **Next**: part 3, certificates and mandatory training.
 
+### Implementation notes — part 3a, certificates (2026-12-02)
+
+Part 3 is built in two halves: certificates first, then mandatory training with the matrix.
+
+- **Issued at completion** (`issueCertificate`, called by `recordLessonDone` after `complete`): a number from the
+  manual sequence `elearning.certificate` (`CERT/{year}/`, yearly), a random key of 48 hex digits, `validUntil`
+  from the course's `validMonths` (`addMonths`: the same day, or the month's last), and the seal: what it says
+  (number, person, course, company, completed on, valid until) as text, its SHA-256, and its HMAC with
+  `KOSH_SIGNING_KEY` — the pattern of the opening certificate (RFC 0036). All of it written by the system only.
+- **Checked by anyone** (`checkCertificate`, two public routes: data and a page with no script, English and
+  Bangla): by the key alone — the number is guessable, the key is not —, read as the system. What is shown comes
+  from the sealed text, so a renamed course or person does not rewrite it; `intact` says the text still has its
+  seal, `signed` that the signature is this installation's (null without a key). Lapsed by the date, whether or
+  not the job has run.
+- **Lapsing** (`lapseCertificates`, every six hours per company; `lapse` guarded to the system, emitting
+  `elearning.certificate.lapsed`): completed enrolments past their date become `lapsed` and stop being the
+  person's `current` one. The uniqueness of an enrolment is now *one current enrolment a person and course*
+  (a partial unique index), so the course is taken again while the lapsed one stays as history; the catalogue,
+  the course page and enrolling look at the current one.
+- **Shown and printed**: the player's header says the certificate's number, its validity and *Check it*; a
+  *Certificate* print template on the enrolment with a QR code of the address.
+- **Tests**: months added; a certificate issued at completion with its number, validity, address, seal and
+  signature, written by nobody; checked without a sign-in as data and as a page, in Bangla, an unknown or
+  malformed key told nothing; a renamed course not rewriting it, a changed seal said to be changed; lapsing once,
+  not by hand, said by its date before the job, the course taken again with the next number. E2E: the certificate
+  on the player after completion and its address answering that it is genuine.
+- **Not done**: the certificate's PDF is not rendered in a test (the template's bindings are checked by the
+  module standard); a reminder before a certificate lapses comes with mandatory training.
+- **Next**: part 3b, mandatory training (assignments with due dates, overdue told once, renewal before a
+  certificate lapses) and the training matrix.
+
 ## 5. Open questions
 
 1. The order of §2 — is Quality first right, or does Fleet or Campaigns matter more now?

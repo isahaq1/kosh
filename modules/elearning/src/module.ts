@@ -62,6 +62,10 @@ export const Course = defineModel('elearning.course', {
       check: orm.sql`pass_mark BETWEEN 0 AND 100`,
       message: 'A pass mark is from 0 to 100.',
     },
+    validMonths: {
+      check: orm.sql`valid_months IS NULL OR valid_months BETWEEN 1 AND 120`,
+      message: 'A certificate is valid for 1 to 120 months, or for good.',
+    },
   },
   fields: {
     name: f.char({ required: true, label: 'Title' }),
@@ -104,6 +108,10 @@ export const Course = defineModel('elearning.course', {
       default: 70,
       label: 'Pass mark %',
       help: 'A quiz of the course is passed at this share of its points or more.',
+    }),
+    validMonths: f.integer({
+      label: 'Certificate valid for (months)',
+      help: 'How long a completion counts: fire safety for 12 months, a licence for 36. Empty: for good. After that the certificate lapses and the course is taken again.',
     }),
     lessons: f.one2many('elearning.lesson', 'course', { label: 'Lessons' }),
     enrolments: f.one2many('elearning.enrolment', 'course', { label: 'Enrolments' }),
@@ -259,11 +267,46 @@ export const Enrolment = defineModel('elearning.enrolment', {
     }),
     startedAt: f.datetime({ label: 'Started', groups: { write: [...SYSTEM] } }),
     completedAt: f.datetime({ label: 'Completed', groups: { write: [...SYSTEM] } }),
+    /** The person's enrolment that counts now; a lapsed one is history, and the course can be taken again. */
+    current: f.boolean({ default: true, label: 'Current', groups: { write: [...SYSTEM] } }),
+    certificate: f.char({
+      readonly: true,
+      sequence: { code: 'elearning.certificate', on: 'manual' },
+      label: 'Certificate',
+      help: 'The certificate’s number, given when the course is completed.',
+    }),
+    certificateKey: f.char({
+      size: 64,
+      index: true,
+      label: 'Verification key',
+      help: 'In the address a certificate is checked at, by anyone who holds it.',
+      groups: { write: [...SYSTEM] },
+    }),
+    verifyUrl: f.char({
+      size: 300,
+      label: 'Checked at',
+      help: 'The address where anyone holding the certificate checks that it is genuine and still valid.',
+      groups: { write: [...SYSTEM] },
+    }),
+    validUntil: f.date({
+      label: 'Valid until',
+      help: 'From the course’s validity; empty: for good.',
+      groups: { write: [...SYSTEM] },
+    }),
+    /** What the certificate says, fixed as text when it was issued, its hash and the installation's signature. */
+    sealed: f.text({ label: 'Sealed content', groups: { write: [...SYSTEM] } }),
+    seal: f.char({ size: 64, label: 'Seal', groups: { write: [...SYSTEM] } }),
+    signature: f.char({ size: 64, label: 'Signature', groups: { write: [...SYSTEM] } }),
     done: f.one2many('elearning.progress', 'enrolment', { label: 'Lessons done' }),
     state: f.state({
-      states: { enrolled: 'Enrolled', in_progress: 'In progress', completed: 'Completed' },
+      states: {
+        enrolled: 'Enrolled',
+        in_progress: 'In progress',
+        completed: 'Completed',
+        lapsed: 'Lapsed',
+      },
       initial: 'enrolled',
-      help: 'Enrolled until the first lesson is done, in progress until the last required one is; then completed. The server moves it.',
+      help: 'Enrolled until the first lesson is done, in progress until the last required one is; then completed, with its certificate. Lapsed once the certificate’s validity has run out. The server moves it.',
       transitions: {
         start: {
           from: ['enrolled'],
@@ -277,12 +320,20 @@ export const Enrolment = defineModel('elearning.enrolment', {
           guard: systemOnly,
           message: 'An enrolment is completed by itself once every required lesson is done.',
         }),
+        lapse: emitting('elearning.certificate.lapsed', {
+          from: ['completed'],
+          to: 'lapsed',
+          guard: systemOnly,
+          message: 'A certificate lapses by itself when its validity has run out.',
+        }),
       },
     }),
   },
   sqlConstraints: {
+    // One enrolment that counts a person and course; lapsed ones stay as history.
     once: {
       unique: ['course', 'user'],
+      where: orm.sql`current`,
       message: 'This person is enrolled on this course already.',
     },
     progress: {
@@ -365,6 +416,14 @@ export const elearningShutro = defineModule({
   groups: [
     orm.defineGroup({ code: USER, label: 'Learning: take courses', implies: ['base.user'] }),
     orm.defineGroup({ code: MANAGER, label: 'Learning manager', implies: [USER] }),
+  ],
+  sequences: [
+    orm.defineSequence({
+      code: 'elearning.certificate',
+      prefix: 'CERT/{year}/',
+      padding: 5,
+      reset: 'yearly',
+    }),
   ],
   models: [Course, Lesson, Enrolment, Progress, Attempt],
 });

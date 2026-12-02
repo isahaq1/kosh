@@ -1,5 +1,9 @@
 /** Bangla for the module's labels, keyed by their English text (RFC 0023 §3.1; `pnpm i18n:extract`). */
 export const bn: Readonly<Record<string, string>> = {
+  'A certificate is valid for 1 to 120 months, or for good.':
+    'সনদ ১ থেকে ১২০ মাস বৈধ থাকে, অথবা মেয়াদহীন।',
+  'A certificate lapses by itself when its validity has run out.':
+    'মেয়াদ শেষ হলে সনদ নিজে থেকেই অকার্যকর হয়।',
   'A course is published once it has a lesson, and each of its quizzes is a survey that is open.':
     'কোর্সে অন্তত একটি পাঠ থাকলে এবং তার প্রতিটি কুইজ খোলা সার্ভে হলে তবেই তা প্রকাশ করা যায়।',
   'A draft is seen by Learning managers only; a published course can be taken; a retired one is taken by nobody new — those enrolled may finish it, and what they did stays.':
@@ -29,6 +33,11 @@ export const bn: Readonly<Record<string, string>> = {
   'Anyone may enrol': 'যে কেউ ভর্তি হতে পারেন',
   Article: 'নিবন্ধ',
   Beginner: 'প্রাথমিক',
+  Certificate: 'সনদ',
+  'Certificate lapsed': 'সনদের মেয়াদ শেষ',
+  'Certificate of completion': 'কোর্স সম্পন্নের সনদ',
+  'Certificate valid for (months)': 'সনদের মেয়াদ (মাস)',
+  'Checked at': 'যাচাইয়ের ঠিকানা',
   Company: 'প্রতিষ্ঠান',
   Completed: 'সম্পন্ন',
   Content: 'বিষয়বস্তু',
@@ -43,20 +52,27 @@ export const bn: Readonly<Record<string, string>> = {
     'পাঠ দিয়ে তৈরি কোর্স, নিজের গতিতে করা যায়; অগ্রগতি সার্ভার নথিভুক্ত করে',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',
+  Current: 'বর্তমান',
   'Did not pass': 'উত্তীর্ণ হননি',
   'Display Name': 'প্রদর্শিত নাম',
   Done: 'সম্পন্ন',
   Draft: 'খসড়া',
   Drafts: 'খসড়া',
   Enrolled: 'ভর্তি',
-  'Enrolled until the first lesson is done, in progress until the last required one is; then completed. The server moves it.':
-    'প্রথম পাঠ শেষ না হওয়া পর্যন্ত ভর্তি, শেষ আবশ্যিক পাঠ শেষ না হওয়া পর্যন্ত চলমান; তারপর সম্পন্ন। সার্ভার এটি এগিয়ে নেয়।',
+  'Enrolled until the first lesson is done, in progress until the last required one is; then completed, with its certificate. Lapsed once the certificate’s validity has run out. The server moves it.':
+    'প্রথম পাঠ শেষ না হওয়া পর্যন্ত ভর্তি, শেষ আবশ্যিক পাঠ শেষ না হওয়া পর্যন্ত চলমান; তারপর সনদসহ সম্পন্ন। সনদের মেয়াদ শেষ হলে অকার্যকর। সার্ভার এটি এগিয়ে নেয়।',
   Enrolment: 'ভর্তি',
   Enrolments: 'ভর্তি',
   'Enrolments by course': 'কোর্স অনুযায়ী ভর্তি',
   'Enrolments by status': 'অবস্থা অনুযায়ী ভর্তি',
   'For a quiz: the survey whose questions are asked. Give its choices points; the lesson is done when a try reaches the course’s pass mark.':
     'কুইজের জন্য: যে সার্ভের প্রশ্ন করা হয়। তার বিকল্পগুলোতে নম্বর দিন; কোনো চেষ্টা কোর্সের পাস নম্বরে পৌঁছালে পাঠ সম্পন্ন হয়।',
+  'From the course’s validity; empty: for good.': 'কোর্সের মেয়াদ থেকে; ফাঁকা: মেয়াদহীন।',
+  'Given when the course is completed: numbered, sealed and signed. Anyone holding it checks it at its address; it lapses when its validity has run out.':
+    'কোর্স সম্পন্ন হলে দেওয়া হয়: নম্বরযুক্ত, সিল করা ও স্বাক্ষরিত। যাঁর কাছে এটি আছে তিনি এর ঠিকানায় যাচাই করতে পারেন; মেয়াদ শেষ হলে এটি অকার্যকর হয়।',
+  'has completed the course': 'নিচের কোর্সটি সম্পন্ন করেছেন',
+  'How long a completion counts: fire safety for 12 months, a licence for 36. Empty: for good. After that the certificate lapses and the course is taken again.':
+    'সম্পন্ন করা কতদিন গণ্য হয়: অগ্নি নিরাপত্তা ১২ মাস, লাইসেন্স ৩৬ মাস। ফাঁকা: মেয়াদহীন। এরপর সনদ অকার্যকর হয় এবং কোর্সটি আবার করতে হয়।',
   'How many lessons the course has.': 'কোর্সে কয়টি পাঠ আছে।',
   'How much one should know already: shown in the catalogue.':
     'আগে থেকে কতটা জানা দরকার: তালিকায় দেখানো হয়।',
@@ -64,9 +80,12 @@ export const bn: Readonly<Record<string, string>> = {
   ID: 'আইডি',
   'In one line': 'এক লাইনে',
   'In progress': 'চলমান',
+  'In the address a certificate is checked at, by anyone who holds it.':
+    'যে ঠিকানায় সনদ যাচাই করা হয় তার অংশ, যাঁর কাছে সনদ আছে তাঁর জন্য।',
   Intermediate: 'মধ্যম',
   Invitation: 'আমন্ত্রণ',
   Kind: 'ধরন',
+  Lapsed: 'মেয়াদোত্তীর্ণ',
   'Learner (takes courses)': 'শিক্ষার্থী (কোর্স করেন)',
   Learning: 'লার্নিং',
   'Learning manager': 'লার্নিং ম্যানেজার',
@@ -113,16 +132,26 @@ export const bn: Readonly<Record<string, string>> = {
   Retired: 'অবসরপ্রাপ্ত',
   'Safety, Sales, Onboarding: courses are grouped by it.':
     'নিরাপত্তা, বিক্রয়, নতুনদের পরিচিতি: কোর্সগুলো এ অনুযায়ী সাজানো হয়।',
+  'Scan to check that this certificate is genuine and valid':
+    'সনদটি আসল ও বৈধ কি না যাচাই করতে স্ক্যান করুন',
   'Score %': 'নম্বর %',
   'Scored by the server from the answers, against the course’s pass mark.':
     'সার্ভার উত্তর থেকে নম্বর দেয়, কোর্সের পাস নম্বরের বিপরীতে।',
+  Seal: 'সিল',
+  'Seal {{seal}}': 'সিল {{seal}}',
+  'Sealed content': 'সিল করা বিষয়বস্তু',
   Section: 'অংশ',
+  Signature: 'স্বাক্ষর',
   Started: 'শুরু',
   State: 'অবস্থা',
   Status: 'অবস্থা',
   'Taking it': 'কোর্সটি করা',
   'The address of the video (https://…). A file (.mp4, .webm) plays on the page; another address opens beside it.':
     'ভিডিওর ঠিকানা (https://…)। ফাইল (.mp4, .webm) পৃষ্ঠাতেই চলে; অন্য ঠিকানা পাশে খোলে।',
+  'The address where anyone holding the certificate checks that it is genuine and still valid.':
+    'যে ঠিকানায় সনদধারী যে কেউ যাচাই করেন এটি আসল ও এখনো বৈধ কি না।',
+  'The certificate’s number, given when the course is completed.':
+    'সনদের নম্বর, কোর্স সম্পন্ন হলে দেওয়া হয়।',
   'The course is completed when its required lessons are done.':
     'আবশ্যিক পাঠগুলো শেষ হলে কোর্স সম্পন্ন হয়।',
   'The lesson': 'পাঠটি',
@@ -131,6 +160,7 @@ export const bn: Readonly<Record<string, string>> = {
     'কোর্সের আবশ্যিক পাঠগুলোর যতটা শেষ হয়েছে।',
   'The time the course takes: the sum of its lessons’ minutes.':
     'কোর্সে যত সময় লাগে: পাঠগুলোর মিনিটের যোগফল।',
+  'This certifies that': 'এই মর্মে প্রত্যয়ন করা যাচ্ছে যে',
   'This lesson is done already.': 'এই পাঠ আগেই সম্পন্ন হয়েছে।',
   'This person is enrolled on this course already.': 'এই ব্যক্তি আগেই এই কোর্সে ভর্তি আছেন।',
   'This try exists already.': 'এই চেষ্টা আগেই আছে।',
@@ -139,6 +169,8 @@ export const bn: Readonly<Record<string, string>> = {
   Try: 'চেষ্টা',
   'Updated At': 'হালনাগাদের সময়',
   'Updated By': 'হালনাগাদ করেছেন',
+  'Valid until': 'মেয়াদ',
+  'Verification key': 'যাচাইয়ের চাবি',
   Video: 'ভিডিও',
   'Video address': 'ভিডিওর ঠিকানা',
   'What one learns, shown in the catalogue.': 'কী শেখা যায়, তালিকায় দেখানো হয়।',

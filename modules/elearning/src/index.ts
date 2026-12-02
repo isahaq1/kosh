@@ -15,6 +15,14 @@ import { Attempt, Course, Enrolment, elearningShutro, Lesson, Progress } from '.
 import { elearningWorker, registerLearningRoutes } from './routes.js';
 
 export {
+  addMonths,
+  type CertificateCheck,
+  certificatePath,
+  checkCertificate,
+  issueCertificate,
+  lapseCertificates,
+} from './certificates.js';
+export {
   Attempt,
   Course,
   Enrolment,
@@ -71,6 +79,11 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
       topic: 'elearning.course.completed',
       model: 'elearning.enrolment',
       label: 'Course completed by a person',
+    },
+    {
+      topic: 'elearning.certificate.lapsed',
+      model: 'elearning.enrolment',
+      label: 'Certificate lapsed',
     },
   ],
   // Exceptions to the module standard (RFC 0023), each with its reason.
@@ -154,6 +167,40 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
               { label: 'Minutes', bind: 'minutes' },
             ],
           },
+        ],
+      },
+    },
+    {
+      key: 'elearning_certificate',
+      name: 'Certificate',
+      model: 'elearning.enrolment',
+      layout: {
+        paper: 'A4',
+        header: '{{course.company.name}}',
+        footer: '{{certificate}}',
+        blocks: [
+          { kind: 'heading', id: 'title', text: 'Certificate of completion', level: 1 },
+          { kind: 'text', id: 'awarded', text: 'This certifies that' },
+          { kind: 'heading', id: 'person', text: '{{user.name}}', level: 2 },
+          { kind: 'text', id: 'completed', text: 'has completed the course' },
+          { kind: 'heading', id: 'course', text: '{{course.name}}', level: 2 },
+          {
+            kind: 'fields',
+            id: 'facts',
+            items: [
+              { label: 'Certificate', bind: 'certificate' },
+              { label: 'Completed', bind: 'completedAt' },
+              { label: 'Valid until', bind: 'validUntil' },
+            ],
+          },
+          {
+            kind: 'qr',
+            id: 'qr',
+            bind: 'verifyUrl',
+            size: 40,
+            label: 'Scan to check that this certificate is genuine and valid',
+          },
+          { kind: 'text', id: 'seal', text: 'Seal {{seal}}' },
         ],
       },
     },
@@ -397,11 +444,15 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
           },
         ]),
         k.group('main', ['name', 'summary', 'topic', 'level', 'responsible']),
-        k.group('taking', ['enrol', 'sequential', 'passMark', 'lessonCount', 'minutes'], {
-          label: 'Taking it',
-          description:
-            'Who sees the course and enrols, and whether its lessons are taken in order. The time is the sum of its lessons’.',
-        }),
+        k.group(
+          'taking',
+          ['enrol', 'sequential', 'passMark', 'validMonths', 'lessonCount', 'minutes'],
+          {
+            label: 'Taking it',
+            description:
+              'Who sees the course and enrols, and whether its lessons are taken in order. The time is the sum of its lessons’.',
+          },
+        ),
         k.group('about', ['description'], { label: 'About the course', columns: 1 }),
         k.lines('lessons', [
           { field: 'sequence', id: 'lesson_sequence' },
@@ -432,11 +483,12 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
         'user',
         'course',
         { field: 'progress', widget: 'progress' },
-        'startedAt',
         'completedAt',
+        'certificate',
+        { field: 'validUntil', widget: 'daysLeft' },
         'state',
       ],
-      decorations: { success: { state: 'completed' } },
+      decorations: { success: { state: 'completed' }, warning: { state: 'lapsed' } },
     }),
     'elearning.enrolment.form': form(Enrolment, (k) => ({
       header: { statusbar: 'state', buttons: [] },
@@ -445,6 +497,11 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
         k.group('recorded', ['progress', 'startedAt', 'completedAt'], {
           label: 'Progress',
           description: 'Recorded by the server as the person finishes lessons: nobody types it.',
+        }),
+        k.group('issued', ['certificate', 'validUntil', 'verifyUrl', 'current'], {
+          label: 'Certificate',
+          description:
+            'Given when the course is completed: numbered, sealed and signed. Anyone holding it checks it at its address; it lapses when its validity has run out.',
         }),
         k.lines('done', [
           { field: 'lesson', id: 'done_lesson' },

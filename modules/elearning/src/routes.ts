@@ -20,6 +20,13 @@
 import { HttpProblem, type ModuleContext } from '@kosh/server';
 import { inviteAbout } from '@kosh/survey';
 import type { Env } from './.kosh/bindings.js';
+import {
+  type CertificateLanguage,
+  checkCertificate,
+  issueCertificate,
+  lapseCertificates,
+  renderCertificate,
+} from './certificates.js';
 
 /** What a quiz's invitation says it is about: the try it belongs to. */
 export const ATTEMPT_MODEL = 'elearning.attempt';
@@ -99,8 +106,12 @@ export async function recordLessonDone(
       ...(state === 'enrolled' ? { startedAt: su.now() } : {}),
       ...(finished ? { completedAt: su.now() } : {}),
     } as never);
-    if (finished) await records.complete();
-    else if (state === 'enrolled') await records.start();
+    if (finished) {
+      await records.complete();
+      await su.flush();
+      // Completed: its certificate, numbered, sealed and signed (part 3).
+      await issueCertificate(su, enrolment);
+    } else if (state === 'enrolled') await records.start();
   }
   await su.flush();
   const [after] = await records.load(['state', 'progress']);
@@ -248,11 +259,17 @@ export async function lessonRows(env: Env, course: number): Promise<LessonRow[]>
 async function myEnrolment(
   env: Env,
   course: number,
-): Promise<{ id: number; state: string; progress: number; done: Set<number> } | null> {
+): Promise<{
+  id: number;
+  state: string;
+  progress: number;
+  certificate: { number: string; validUntil: string | null; verifyUrl: string | null } | null;
+  done: Set<number>;
+} | null> {
   const [enrolment] = await env
     .model('elearning.enrolment')
-    .search({ where: { course, user: env.uid } as never, limit: 1 })
-    .then((r) => r.load(['state', 'progress']));
+    .search({ where: { course, user: env.uid, current: true } as never, limit: 1 })
+    .then((r) => r.load(['state', 'progress', 'certificate', 'validUntil', 'verifyUrl']));
   if (enrolment === undefined) return null;
   const done = await env
     .model('elearning.progress')
@@ -262,12 +279,92 @@ async function myEnrolment(
     id: enrolment.id as number,
     state: enrolment.state,
     progress: enrolment.progress ?? 0,
+    certificate:
+      (enrolment.certificate ?? '') === ''
+        ? null
+        : {
+            number: enrolment.certificate as string,
+            validUntil: enrolment.validUntil ?? null,
+            verifyUrl: enrolment.verifyUrl ?? null,
+          },
     done: new Set([...done].map((p) => p.lesson.id as number)),
   };
 }
 
 export function registerLearningRoutes(context: ModuleContext): void {
   const { app } = context;
+
+  // A certificate checked by whoever holds it (part 3): no sign-in, the key in the address is all it takes; read
+  // as the system, since a visitor has no rights. A page for people, the same as data for programs.
+  const pub = { config: { auth: false } };
+  const keyOf = (params: unknown): string => String((params as { key?: unknown }).key ?? '');
+  const checked = (key: string) =>
+    context.shutro.bootstrap({ reason: 'a certificate checked' }, (env) =>
+      checkCertificate(env as unknown as Env, key),
+    );
+  app.get('/api/v1/public/learning/certificates/:key', pub, async (request, reply) => {
+    const found = await checked(keyOf(request.params));
+    void reply.header('cache-control', 'no-store');
+    if (found === null)
+      throw new HttpProblem(
+        404,
+        'unknown-certificate',
+        'Not found',
+        'No certificate has this address.',
+      );
+    return found;
+  });
+  app.get('/api/v1/public/learning/certificates/:key/page', pub, async (request, reply) => {
+    const asked = String((request.query as { lang?: unknown }).lang ?? '');
+    const language: CertificateLanguage =
+      asked === 'bn' ||
+      (asked === '' && String(request.headers['accept-language'] ?? '').startsWith('bn'))
+        ? 'bn'
+        : 'en';
+    const found = await checked(keyOf(request.params));
+    void reply
+      .code(found === null ? 404 : 200)
+      .type('text/html; charset=utf-8')
+      .headers({
+        'content-security-policy':
+          "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
+        'cache-control': 'no-store',
+        'referrer-policy': 'no-referrer',
+        'x-content-type-options': 'nosniff',
+      });
+    return reply.send(renderCertificate(found, language));
+  });
+
+  // Every six hours, each company's certificates whose validity has run out lapse: done once, so a second server
+  // finds nothing left.
+  if (process.env['KOSH_SCHEDULES'] !== 'off') {
+    const due = async (): Promise<void> => {
+      try {
+        const companies = await context.shutro.bootstrap(
+          { reason: 'certificates lapsing' },
+          (env) =>
+            (env as unknown as Env)
+              .model('res.company')
+              .search({ where: {} })
+              .then((found) => found.ids.map(Number)),
+        );
+        for (const company of companies)
+          await context.shutro.bootstrap({ reason: 'certificates lapsing', company }, (env) =>
+            lapseCertificates(env as unknown as Env),
+          );
+      } catch (error) {
+        app.log.warn({ err: error }, 'certificates were not checked for their validity');
+      }
+    };
+    const timer = setInterval(() => void due(), 6 * 60 * 60 * 1000);
+    timer.unref();
+    const first = setTimeout(() => void due(), 3 * 60 * 1000);
+    first.unref();
+    app.addHook('onClose', async () => {
+      clearInterval(timer);
+      clearTimeout(first);
+    });
+  }
 
   app.get('/api/v1/learning/catalogue', async (request) =>
     request.env(async (raw) => {
@@ -284,7 +381,7 @@ export function registerLearningRoutes(context: ModuleContext): void {
         );
       const mine = await env
         .model('elearning.enrolment')
-        .search({ where: { user: env.uid } as never })
+        .search({ where: { user: env.uid, current: true } as never })
         .then((r) => r.load({ course: true }));
       const byCourse = new Map(
         [...mine].map((e) => [
@@ -352,7 +449,14 @@ export function registerLearningRoutes(context: ModuleContext): void {
           sequential: course.sequential === true,
         },
         enrolment:
-          enrolment === null ? null : { state: enrolment.state, progress: enrolment.progress },
+          enrolment === null
+            ? null
+            : {
+                id: enrolment.id,
+                state: enrolment.state,
+                progress: enrolment.progress,
+                certificate: enrolment.certificate,
+              },
         // Before enrolling one sees the plan, not what is open.
         lessons: lessons.map((l) => ({ ...l, locked: enrolment === null ? true : l.locked })),
       };
@@ -364,7 +468,7 @@ export function registerLearningRoutes(context: ModuleContext): void {
     env.asSuperuser({ reason: 'learning: enrol' }, async (su) => {
       const had = await su
         .model('elearning.enrolment')
-        .search({ where: { course, user: { in: [...users] } } as never })
+        .search({ where: { course, user: { in: [...users] }, current: true } as never })
         .then((r) => r.load({ user: true }));
       const enrolled = new Set([...had].map((e) => e.user.id as number));
       const fresh = [...new Set(users)].filter((u) => !enrolled.has(u));
