@@ -112,6 +112,7 @@ const PACKAGES = [
   'website_sale_stock',
   'documents',
   'knowledge',
+  'elearning',
   'sign',
   'approvals',
   'pos_stock',

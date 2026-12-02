@@ -2453,3 +2453,40 @@ makes no card yet.
 **Not yet**: points, credit and promotions on a quotation already sent,
 a discount that lowers the tax of the order — promotion lines, like the Shop's amount coupons, come off without
 tax.
+
+## Learning
+
+*Learning* (`@kosh/elearning`, RFC 0038 step 10) is where people take courses, and where the company knows who
+took what. Part 1 is the courses themselves; quizzes, certificates, mandatory training and the training matrix
+follow.
+
+- **A course** has a title, one line of what one learns, a topic, a level, and its **lessons**: articles in rich
+  text and videos (a `.mp4` / `.webm` address plays on the page, another opens beside it), in sections, each with
+  its minutes, required or optional. A Learning manager writes it as a **draft**, **publishes** it once it has a
+  lesson, and **retires** it later.
+- **Who may take it**: *Anyone may enrol* — everyone with Learning sees it in the catalogue — or *Only those it is
+  given to*: a manager enrols them (`POST /api/v1/learning/courses/:id/assign { users }`), and nobody else sees it.
+- **My learning** (the app's first page) shows one's courses with their progress and the catalogue. A course opens
+  as a player: the lessons at the side, the lesson in the middle, **Done, next** under it. The course and the
+  lesson are in the address, so a lesson can be linked.
+- **Lessons in order**: when the course says so, a lesson opens once the required lessons before it are done — the
+  server refuses a locked lesson, to read or to mark.
+- **Progress is the server's**: a lesson is done through its route, once; the enrolment's progress (the share of
+  the required lessons), its start and its completion follow, and `elearning.course.completed` is emitted once.
+  Nobody types progress — not the learner, not a manager: the fields are the system's and the enrolment's steps
+  are refused to everyone else.
+- **A person's learning is theirs** (record rules): a learner reads their own enrolments and lessons done; Learning
+  managers read everybody's.
+- **A retired course** is taken by nobody new; those enrolled still see it and may finish, and what was done stays.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/v1/learning/catalogue` | the courses one may take, with one's own progress |
+| `GET /api/v1/learning/courses/:id` | a course: its lessons, which are done, which are locked |
+| `POST /api/v1/learning/courses/:id/enrol` | enrols oneself on an open, published course |
+| `POST /api/v1/learning/courses/:id/assign` | `{ users }`: a Learning manager enrols people |
+| `GET /api/v1/learning/lessons/:id` | a lesson's content, for the enrolled, once it is open |
+| `POST /api/v1/learning/lessons/:id/done` | marks it done; progress and state follow |
+
+Roles: **Learner** (takes courses) and **Learning manager** (writes courses, enrols people, sees everybody's
+progress).

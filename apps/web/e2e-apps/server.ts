@@ -28,6 +28,7 @@ import { calendarSyncModule, fakeProvider } from '@kosh/calendar_sync';
 import { contacts } from '@kosh/contacts';
 import { crm } from '@kosh/crm';
 import { documents } from '@kosh/documents';
+import { elearning } from '@kosh/elearning';
 import { event } from '@kosh/event';
 import { eventAccount } from '@kosh/event_account';
 import { expense } from '@kosh/expense';
@@ -308,6 +309,7 @@ const CATALOGUE = [
   helpdesk,
   documents,
   knowledge,
+  elearning,
   sign,
   approvals,
   accountAsset,
@@ -372,6 +374,7 @@ await applyApps(
         'helpdesk',
         'documents',
         'knowledge',
+        'elearning',
         'sign',
         'approvals',
         'account_asset',
@@ -471,6 +474,7 @@ for (const [login, name, groups] of [
       'helpdesk.manager',
       'documents.manager',
       'knowledge.manager',
+      'elearning.manager',
       'sign.manager',
       'messaging.user',
       'reporting.user',
@@ -483,7 +487,14 @@ for (const [login, name, groups] of [
   [
     'nadia',
     'Nadia Islam',
-    ['expense.user', 'indent.user', 'attendance.user', 'payroll.user', 'messaging.user'],
+    [
+      'expense.user',
+      'indent.user',
+      'attendance.user',
+      'payroll.user',
+      'messaging.user',
+      'elearning.user',
+    ],
   ],
   ['gate', 'Main gate kiosk', ['attendance.kiosk']],
   // A cashier and nothing else: a manager's PIN allows what they may not (RFC 0040 §6).

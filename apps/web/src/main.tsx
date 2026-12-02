@@ -10,6 +10,7 @@ import { attendanceMessages, registerAttendanceWeb } from '@kosh/attendance/web'
 import { automationMessages, registerAutomationWeb } from '@kosh/automation/web';
 import { calendar_syncMessages, registerCalendarSyncWeb } from '@kosh/calendar_sync/web';
 import { documentsMessages, registerDocumentsWeb } from '@kosh/documents/web';
+import { elearningMessages, registerElearningWeb } from '@kosh/elearning/web';
 import { eventMessages, registerEventWeb } from '@kosh/event/web';
 import { importMessages, registerImportWeb } from '@kosh/import/web';
 import { integrationsMessages, registerIntegrationsWeb } from '@kosh/integrations/web';
@@ -72,6 +73,7 @@ registerAttendanceWeb(registry);
 registerPayrollWeb(registry);
 registerDocumentsWeb(registry);
 registerKnowledgeWeb(registry);
+registerElearningWeb(registry);
 const messages = {
   accounting: accountingMessages,
   assistant: assistantMessages,
@@ -99,6 +101,7 @@ const messages = {
   payroll: payrollMessages,
   documents: documentsMessages,
   knowledge: knowledgeMessages,
+  elearning: elearningMessages,
   approvalPanel: approvalPanelMessages,
   approvals: approvalsMessages,
   reporting: reportingMessages,

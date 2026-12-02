@@ -1,0 +1,394 @@
+/**
+ * Learning's routes (RFC 0038, step 10): the catalogue and a course as its learner sees them, enrolling, a lesson's
+ * content, and marking a lesson done — the one place progress is written.
+ *
+ * - `GET  /api/v1/learning/catalogue`              the courses one may take, with one's own progress on each
+ * - `GET  /api/v1/learning/courses/:id`            a course: its lessons, which are done, which are still locked
+ * - `POST /api/v1/learning/courses/:id/enrol`      enrols oneself on an open, published course
+ * - `POST /api/v1/learning/courses/:id/assign`     `{ users }`: a Learning manager enrols people
+ * - `GET  /api/v1/learning/lessons/:id`            a lesson's content, for the enrolled, once it is open to them
+ * - `POST /api/v1/learning/lessons/:id/done`       marks it done; the enrolment's progress and state follow
+ *
+ * Reads run as the person, so their record rules decide what exists for them. Progress is written as the system,
+ * after the route has checked that the lesson is the person's to do.
+ */
+import { HttpProblem, type ModuleContext } from '@kosh/server';
+import type { Env } from './.kosh/bindings.js';
+
+const idOf = (value: unknown, what: string): number => {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n <= 0)
+    throw new HttpProblem(400, 'invalid-id', 'Invalid request', `${what} is a record id.`);
+  return n;
+};
+const notFound = (what: string): never => {
+  throw new HttpProblem(404, 'not-found', 'Not found', `There is no such ${what} for you.`);
+};
+
+interface LessonRow {
+  readonly id: number;
+  readonly name: string;
+  readonly section: string | null;
+  readonly kind: string;
+  readonly minutes: number;
+  readonly required: boolean;
+}
+
+/** The lessons a learner sees of a course, in order, with what is done and what is still locked. */
+export function lessonsFor(
+  lessons: readonly LessonRow[],
+  done: ReadonlySet<number>,
+  sequential: boolean,
+): (LessonRow & { done: boolean; locked: boolean })[] {
+  let open = true; // every required lesson so far is done
+  return lessons.map((l) => {
+    const isDone = done.has(l.id);
+    const locked = sequential && !open && !isDone;
+    if (l.required && !isDone) open = false;
+    return { ...l, done: isDone, locked };
+  });
+}
+
+/** The share of the required lessons that are done (of all lessons when none is required), in percent. */
+export function progressOf(lessons: readonly LessonRow[], done: ReadonlySet<number>): number {
+  const counted = lessons.some((l) => l.required) ? lessons.filter((l) => l.required) : lessons;
+  if (counted.length === 0) return 0;
+  return Math.floor((counted.filter((l) => done.has(l.id)).length * 100) / counted.length);
+}
+
+/**
+ * Records a lesson as done on an enrolment, **as the system** (`su`): once per lesson, then the enrolment's
+ * progress, its start and — with the last required lesson — its completion. The caller has checked that the
+ * lesson is the person's to do.
+ */
+export async function recordLessonDone(
+  su: Env,
+  enrolment: number,
+  lesson: number,
+  rows: readonly LessonRow[],
+): Promise<{ done: true; progress: number; state: string; next: number | null }> {
+  // One at a time per enrolment: two lessons finished at once both count.
+  await su.sql`SELECT id FROM elearning_enrolment WHERE id = ${enrolment} FOR UPDATE`;
+  const already = await su
+    .model('elearning.progress')
+    .search({ where: { enrolment } as never })
+    .then((r) => r.load({ lesson: true }));
+  const done = new Set([...already].map((p) => p.lesson.id as number));
+  if (!done.has(lesson)) {
+    await su.model('elearning.progress').create([{ enrolment, lesson, doneAt: su.now() }] as never);
+    done.add(lesson);
+  }
+  const progress = progressOf(rows, done);
+  const records = su.model('elearning.enrolment').browse([enrolment] as never);
+  const [current] = await records.load(['state']);
+  const state = current?.state ?? 'enrolled';
+  if (state !== 'completed') {
+    const finished = progress === 100;
+    await records.write({
+      progress,
+      ...(state === 'enrolled' ? { startedAt: su.now() } : {}),
+      ...(finished ? { completedAt: su.now() } : {}),
+    } as never);
+    if (finished) await records.complete();
+    else if (state === 'enrolled') await records.start();
+  }
+  await su.flush();
+  const [after] = await records.load(['state', 'progress']);
+  return {
+    done: true,
+    progress: after?.progress ?? progress,
+    state: after?.state ?? state,
+    // The next lesson still to do, in order.
+    next: rows.find((l) => !done.has(l.id))?.id ?? null,
+  };
+}
+
+/** A course's lessons as the caller may read them (their rules), in order. */
+export async function lessonRows(env: Env, course: number): Promise<LessonRow[]> {
+  const found = await env
+    .model('elearning.lesson')
+    .search({ where: { course } as never, order: ['sequence asc', 'id asc'] as never })
+    .then((r) => r.load(['name', 'section', 'kind', 'minutes', 'required']));
+  return [...found].map((l) => ({
+    id: l.id as number,
+    name: l.name,
+    section: l.section ?? null,
+    kind: l.kind,
+    minutes: l.minutes ?? 0,
+    required: l.required === true,
+  }));
+}
+
+/** The caller's enrolment on a course with the lessons it has done, or null. */
+async function myEnrolment(
+  env: Env,
+  course: number,
+): Promise<{ id: number; state: string; progress: number; done: Set<number> } | null> {
+  const [enrolment] = await env
+    .model('elearning.enrolment')
+    .search({ where: { course, user: env.uid } as never, limit: 1 })
+    .then((r) => r.load(['state', 'progress']));
+  if (enrolment === undefined) return null;
+  const done = await env
+    .model('elearning.progress')
+    .search({ where: { enrolment: enrolment.id } as never })
+    .then((r) => r.load({ lesson: true }));
+  return {
+    id: enrolment.id as number,
+    state: enrolment.state,
+    progress: enrolment.progress ?? 0,
+    done: new Set([...done].map((p) => p.lesson.id as number)),
+  };
+}
+
+export function registerLearningRoutes(context: ModuleContext): void {
+  const { app } = context;
+
+  app.get('/api/v1/learning/catalogue', async (request) =>
+    request.env(async (raw) => {
+      const env = raw as unknown as Env;
+      const courses = await env
+        .model('elearning.course')
+        // Published, or retired: a retired course stays for those enrolled on it (kept below).
+        .search({
+          where: { state: { in: ['published', 'archived'] } } as never,
+          order: ['topic asc', 'name asc'] as never,
+        })
+        .then((r) =>
+          r.load(['name', 'summary', 'topic', 'level', 'minutes', 'lessonCount', 'enrol', 'state']),
+        );
+      const mine = await env
+        .model('elearning.enrolment')
+        .search({ where: { user: env.uid } as never })
+        .then((r) => r.load({ course: true }));
+      const byCourse = new Map(
+        [...mine].map((e) => [
+          e.course.id as number,
+          { state: e.state, progress: e.progress ?? 0 },
+        ]),
+      );
+      return {
+        courses: [...courses]
+          .filter((c) => c.state === 'published' || byCourse.has(c.id as number))
+          .map((c) => ({
+            id: c.id,
+            name: c.name,
+            summary: c.summary ?? '',
+            topic: c.topic ?? '',
+            level: c.level,
+            minutes: c.minutes ?? 0,
+            lessons: c.lessonCount ?? 0,
+            enrol: c.enrol,
+            enrolment: byCourse.get(c.id as number) ?? null,
+          })),
+      };
+    }),
+  );
+
+  app.get('/api/v1/learning/courses/:id', async (request) => {
+    const id = idOf((request.params as { id?: unknown }).id, 'id');
+    return request.env(async (raw) => {
+      const env = raw as unknown as Env;
+      const [course] = await env
+        .model('elearning.course')
+        .search({ where: { id, state: { in: ['published', 'archived'] } } as never, limit: 1 })
+        .then((r) =>
+          r.load([
+            'state',
+            'name',
+            'summary',
+            'description',
+            'topic',
+            'level',
+            'minutes',
+            'enrol',
+            'sequential',
+          ]),
+        );
+      if (course === undefined) return notFound('course');
+      const enrolment = await myEnrolment(env, id);
+      // A retired course is there only for those enrolled on it.
+      if (course.state !== 'published' && enrolment === null) return notFound('course');
+      const lessons = lessonsFor(
+        await lessonRows(env, id),
+        enrolment?.done ?? new Set(),
+        course.sequential === true,
+      );
+      return {
+        course: {
+          id: course.id,
+          name: course.name,
+          summary: course.summary ?? '',
+          description: course.description ?? '',
+          topic: course.topic ?? '',
+          level: course.level,
+          minutes: course.minutes ?? 0,
+          enrol: course.enrol,
+          sequential: course.sequential === true,
+        },
+        enrolment:
+          enrolment === null ? null : { state: enrolment.state, progress: enrolment.progress },
+        // Before enrolling one sees the plan, not what is open.
+        lessons: lessons.map((l) => ({ ...l, locked: enrolment === null ? true : l.locked })),
+      };
+    });
+  });
+
+  /** Enrols `users` on a published course, skipping those enrolled already; returns how many were. */
+  const enrolAll = async (env: Env, course: number, users: readonly number[]): Promise<number> =>
+    env.asSuperuser({ reason: 'learning: enrol' }, async (su) => {
+      const had = await su
+        .model('elearning.enrolment')
+        .search({ where: { course, user: { in: [...users] } } as never })
+        .then((r) => r.load({ user: true }));
+      const enrolled = new Set([...had].map((e) => e.user.id as number));
+      const fresh = [...new Set(users)].filter((u) => !enrolled.has(u));
+      if (fresh.length > 0)
+        await su
+          .model('elearning.enrolment')
+          .create(fresh.map((user) => ({ course, user })) as never);
+      await su.flush();
+      return fresh.length;
+    });
+
+  app.post('/api/v1/learning/courses/:id/enrol', async (request, reply) => {
+    const id = idOf((request.params as { id?: unknown }).id, 'id');
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        // As the person: a course that is not theirs to see does not exist.
+        const [course] = await env
+          .model('elearning.course')
+          .search({ where: { id, state: 'published' } as never, limit: 1 })
+          .then((r) => r.load(['enrol']));
+        if (course === undefined) return notFound('course');
+        if (course.enrol !== 'open')
+          throw new HttpProblem(
+            403,
+            'not-open',
+            'Not open',
+            'This course is given by a Learning manager: one does not enrol oneself.',
+          );
+        const made = await enrolAll(env, id, [env.uid as number]);
+        void reply.code(made > 0 ? 201 : 200);
+        return { enrolled: true, fresh: made > 0 };
+      },
+      { write: true },
+    );
+  });
+
+  app.post('/api/v1/learning/courses/:id/assign', async (request) => {
+    const id = idOf((request.params as { id?: unknown }).id, 'id');
+    const body = (request.body ?? {}) as { users?: unknown };
+    const users = Array.isArray(body.users) ? body.users.map((u) => idOf(u, 'users')) : [];
+    if (users.length === 0 || users.length > 500)
+      throw new HttpProblem(400, 'invalid-body', 'Invalid request', 'Give 1 to 500 people.');
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        if (!env.administrator && !env.groups.has('elearning.manager'))
+          throw new HttpProblem(
+            403,
+            'access',
+            'Forbidden',
+            'Only a Learning manager enrols other people.',
+          );
+        const [course] = await env
+          .model('elearning.course')
+          .search({ where: { id, state: 'published' } as never, limit: 1 });
+        if (course === undefined)
+          throw new HttpProblem(
+            409,
+            'not-published',
+            'Not published',
+            'People are enrolled on a published course.',
+          );
+        // People who exist and are active.
+        const people = await env.asSuperuser(
+          { reason: 'learning: people to enrol' },
+          (su) =>
+            su.sql<{ id: number }>`
+            SELECT id FROM res_users WHERE id = ANY(${users}::bigint[]) AND active`,
+        );
+        if (people.length !== new Set(users).size)
+          throw new HttpProblem(
+            422,
+            'unknown-user',
+            'Unknown person',
+            'One of the people is not an active user.',
+          );
+        return { enrolled: await enrolAll(env, id, users) };
+      },
+      { write: true },
+    );
+  });
+
+  /** A lesson the caller may take now: readable, of a course they are enrolled on, not locked. */
+  const myLesson = async (env: Env, id: number) => {
+    const [lesson] = await env
+      .model('elearning.lesson')
+      .search({ where: { id } as never, limit: 1 })
+      .then((r) => r.load({ course: true }));
+    if (lesson === undefined) return notFound('lesson');
+    const course = lesson.course.id as number;
+    const enrolment = await myEnrolment(env, course);
+    if (enrolment === null)
+      throw new HttpProblem(
+        403,
+        'not-enrolled',
+        'Not enrolled',
+        'Enrol on the course to take its lessons.',
+      );
+    const rows = lessonsFor(
+      await lessonRows(env, course),
+      enrolment.done,
+      lesson.course.sequential === true,
+    );
+    const row = rows.find((l) => l.id === id);
+    if (row === undefined) return notFound('lesson');
+    if (row.locked)
+      throw new HttpProblem(
+        409,
+        'lesson-locked',
+        'Not open yet',
+        'This course is taken in order: finish the required lessons before this one.',
+      );
+    return { lesson, course, enrolment, rows, row };
+  };
+
+  app.get('/api/v1/learning/lessons/:id', async (request) => {
+    const id = idOf((request.params as { id?: unknown }).id, 'id');
+    return request.env(async (raw) => {
+      const env = raw as unknown as Env;
+      const { lesson, course, rows, row } = await myLesson(env, id);
+      const at = rows.findIndex((l) => l.id === id);
+      return {
+        id: lesson.id,
+        course,
+        name: lesson.name,
+        kind: lesson.kind,
+        body: lesson.body ?? '',
+        videoUrl: lesson.videoUrl ?? '',
+        minutes: lesson.minutes ?? 0,
+        done: row.done,
+        previous: rows[at - 1]?.id ?? null,
+        next: rows[at + 1]?.id ?? null,
+      };
+    });
+  });
+
+  app.post('/api/v1/learning/lessons/:id/done', async (request) => {
+    const id = idOf((request.params as { id?: unknown }).id, 'id');
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        const { course, enrolment, rows } = await myLesson(env, id);
+        const result = await env.asSuperuser({ reason: 'learning: lesson done' }, (su) =>
+          recordLessonDone(su as unknown as Env, enrolment.id, id, rows),
+        );
+        return { course, ...result };
+      },
+      { write: true },
+    );
+  });
+}

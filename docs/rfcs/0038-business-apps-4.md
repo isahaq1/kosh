@@ -506,7 +506,7 @@ Taken 2026-12-01 ("continue with remaining", after the open question was put): t
   refused to people outside the Counter; E2E: a table picked and placed on the plan.
 - Step 9 (Restaurant) is complete. Left out: a tab split by guests (split by lines covers it), reservations.
 
-## 4c. Step 10 — Learning (`elearning`) (design, 2026-12-02 — wanted, answered that day; to approve)
+## 4c. Step 10 — Learning (`elearning`) (design, 2026-12-02 — wanted and approved that day)
 
 ### What makes it better than Odoo's
 
@@ -529,20 +529,20 @@ take what, by when, who has, and what lapses.
 
 ### Models
 
-- `learning.course` — a title, a summary and a description (rich text), a category, a cover, the level, who is
+- `elearning.course` — a title, a summary and a description (rich text), a category, a cover, the level, who is
   responsible, `state` (`draft` → `published` → `archived`), who may enrol (`open`: anyone inside; `assigned`:
   only those it is assigned to), lessons in order or free (`sequential`), the pass mark of its quizzes, how many
   months its certificate is valid (none: for good), the estimated time (the sum of its lessons').
-- `learning.lesson` — in a course, with a section title and a sequence: an **article** (rich text), a **video**
+- `elearning.lesson` — in a course, with a section title and a sequence: an **article** (rich text), a **video**
   (an address, played on the page), a **document** (an attachment) or a **quiz** (a Survey with points); its
   minutes; required or optional.
-- `learning.enrolment` — a person on a course: `state` (`enrolled` → `in_progress` → `completed`, or `lapsed` once
+- `elearning.enrolment` — a person on a course: `state` (`enrolled` → `in_progress` → `completed`, or `lapsed` once
   its certificate has run out), the progress in percent, who assigned it and the due date when it is mandatory,
   when it was completed, the certificate's number and until when it is valid. One live enrolment a person and
   course.
-- `learning.progress` — a lesson done by an enrolment: when, and for a quiz the Survey response, its score and
+- `elearning.progress` — a lesson done by an enrolment: when, and for a quiz the Survey response, its score and
   whether it passed, and the attempt's number.
-- `learning.assignment` — a course made mandatory: for named people, a department or an employment type (through
+- `elearning.assignment` — a course made mandatory: for named people, a department or an employment type (through
   the bridge), due so many days after it applies to somebody.
 
 ### Rules
@@ -554,7 +554,7 @@ take what, by when, who has, and what lapses.
   from Surveys' `survey.response.received` event, once per response; a failed attempt may be taken again, each
   attempt kept.
 - A course is completed when every required lesson is done; then, once: the certificate's number, its seal, the
-  validity, the event `learning.course.completed`.
+  validity, the event `elearning.course.completed`.
 - A learner reads the published courses and **their own** enrolments and progress (record rules); a course's
   responsible person and Learning managers read everybody's on their courses; nobody edits a lesson of a published
   course in a way that removes what people have done (lessons are archived, not deleted).
@@ -577,6 +577,40 @@ take what, by when, who has, and what lapses.
 
 A public course site with payments (the Shop sells products; a course as a product can come later), forums,
 gamification points and badges, SCORM packages.
+
+### Implementation notes — part 1 (2026-12-02)
+
+- **Module** `@kosh/elearning` (Shutro module `elearning`, models `elearning.*`): `elearning.course` (draft →
+  published → retired, `publish` refused without a lesson and emitting `elearning.course.published`),
+  `elearning.lesson` (article or video, archivable), `elearning.enrolment` (enrolled → in progress → completed, one
+  a person and course) and `elearning.progress` (a lesson done, once). Roles `elearning.user` and
+  `elearning.manager`.
+- **Record rules**: a learner reads a course that is published and open, or one they are enrolled on (published
+  or retired); lessons follow their course; enrolments and progress are one's own. A first version let a retired
+  course vanish for those enrolled — their own catalogue then failed on the enrolment's course —, found by the test
+  and changed: retired means nobody new.
+- **Progress by the server**: `progress`, `startedAt` and `completedAt` are written by the system only (the
+  interim of Shutro request #38), the enrolment's `start` and `complete` are guarded to the system, and learners
+  have no create or write right on enrolments or progress. `recordLessonDone` locks the enrolment's row, records the
+  lesson once, sets the progress — the share of the required lessons, of all when none is required — and takes the
+  step; `complete` emits `elearning.course.completed`. The routes check first, as the person, that the lesson is
+  theirs and open (`lessonsFor`: in a sequential course, locked after the first required lesson not done).
+- **The page** (`elearning.Learn`): my courses and the catalogue as cards with a progress bar; the player with the
+  lessons by section (done, open, locked — named so for screen readers), the lesson's video and text
+  (`RichTextView`), *Done, next*; the course and lesson in the address; English and Bangla.
+- **The standard**: lists, forms, search specs, the overview, print templates (course outline, learning record),
+  import templates for courses and lessons (enrolments and progress waived: the server makes them), two named
+  events, Bangla for its 103 labels, demo data (a safety course half done, a sales course given and completed, a
+  draft).
+- **Tests**: what is open, locked and the share done (pure); a course written and published, refused empty, a
+  video's address held to https; the catalogue and the plan before enrolling; enrolment once, a locked lesson
+  refused to read and to mark, progress 33 → 66 → 100 with the optional lesson not counted, completed once with its
+  event; nobody types progress or takes the steps, learner or manager; another learner sees neither the enrolment
+  nor what was done; a course given by the manager seen only by those it is given to; a retired course. E2E: a
+  course published by a manager taken by a learner to its end, in Bangla too.
+- **Left for the next parts**: documents as lessons (an attachment a learner may download needs the storage
+  rules looked at), a cover picture, a course's own responsible person editing it without the manager role.
+- **Next**: part 2, quizzes through Surveys.
 
 ## 5. Open questions
 

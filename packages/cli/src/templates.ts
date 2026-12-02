@@ -49,6 +49,7 @@ export type AppName =
   | 'website_sale'
   | 'documents'
   | 'knowledge'
+  | 'elearning'
   | 'sign'
   | 'approvals'
   | 'sale_project'
@@ -367,6 +368,12 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '📚',
     server: 'knowledge',
     web: 'registerKnowledgeWeb',
+  },
+  elearning: {
+    label: 'Learning: courses made of lessons, enrolment, progress recorded by the server',
+    icon: '🎓',
+    server: 'elearning',
+    web: 'registerElearningWeb',
   },
   sign: {
     label:

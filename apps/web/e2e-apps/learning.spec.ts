@@ -1,0 +1,111 @@
+/**
+ * Learning end to end (RFC 0038 step 10, part 1): Dina, a Learning manager, writes and publishes a course taken in
+ * order; Nadia finds it in the catalogue, enrols, takes its lessons — the second is closed until the first is done
+ * —, and it is completed: the server said so, the page shows it. In Bangla the page speaks Bangla.
+ */
+import { expect, type Page, test } from '@playwright/test';
+import { choose } from '../e2e/support.js';
+
+const PASSWORD = 'correct horse battery';
+const PAGE = '/elearning/a/elearning.action_learn';
+
+async function signIn(page: Page, login: string): Promise<void> {
+  await page.goto('/login');
+  await page.getByLabel('Login').fill(login);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Apps' })).toBeVisible();
+}
+
+test('a course published by a manager is taken by a learner, in order, to its end', async ({
+  page,
+  browser,
+}) => {
+  await signIn(page, 'dina');
+  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const headers = { 'x-csrf-token': csrf ?? '' };
+  const made = await page.request.post('/api/v1/models/elearning.course', {
+    headers,
+    data: {
+      name: 'E2E Fire safety',
+      summary: 'What to do when the alarm sounds.',
+      topic: 'Safety',
+      sequential: true,
+      lessons: {
+        create: [
+          {
+            name: 'Why fires start',
+            section: 'Before a fire',
+            sequence: 1,
+            body: '<p>Most fires start from <strong>electricity</strong>.</p>',
+          },
+          {
+            name: 'When the alarm sounds',
+            section: 'During a fire',
+            sequence: 2,
+            body: '<p>Leave by the nearest exit.</p>',
+          },
+        ],
+      },
+    },
+  });
+  expect(made.status(), await made.text()).toBeLessThan(300);
+  const course = (await made.json()) as { id: number };
+  expect(
+    (
+      await page.request.post(`/api/v1/models/elearning.course/${course.id}/transitions/publish`, {
+        headers,
+      })
+    ).status(),
+  ).toBe(200);
+
+  const context = await browser.newContext();
+  const nadia = await context.newPage();
+  await signIn(nadia, 'nadia');
+  await nadia.goto(PAGE);
+  await expect(nadia.getByRole('heading', { name: 'My learning' })).toBeVisible();
+  const catalogue = nadia.getByRole('region', { name: 'Catalogue' });
+  await expect(catalogue).toContainText('E2E Fire safety');
+  await expect(catalogue).toContainText('2 lessons');
+  await catalogue.getByRole('button', { name: 'Open E2E Fire safety' }).click();
+
+  // The plan before enrolling: nothing is open yet.
+  await expect(nadia.getByRole('heading', { level: 1 })).toHaveText('E2E Fire safety');
+  await expect(nadia.getByText('The lessons of this course are taken in order.')).toBeVisible();
+  const lessons = nadia.getByRole('navigation', { name: 'Lessons' });
+  await expect(
+    lessons.getByRole('button', { name: 'Why fires start, not open yet' }),
+  ).toBeDisabled();
+  await nadia.getByRole('button', { name: 'Enrol' }).click();
+
+  // Enrolled: the first lesson is shown, the second closed until it is done.
+  await expect(nadia.getByRole('heading', { name: 'Why fires start' })).toBeVisible();
+  await expect(nadia.getByRole('article')).toContainText('Most fires start from electricity.');
+  await expect(
+    lessons.getByRole('button', { name: 'When the alarm sounds, not open yet' }),
+  ).toBeDisabled();
+  await nadia.getByRole('button', { name: 'Done, next' }).click();
+  await expect(nadia.getByRole('heading', { name: 'When the alarm sounds' })).toBeVisible();
+  await expect(lessons.getByRole('button', { name: 'Why fires start, done' })).toBeEnabled();
+  await expect(nadia.getByText('50 % done')).toBeVisible();
+  // The lesson is in the address: a reload stays on it.
+  await nadia.reload();
+  await expect(nadia.getByRole('heading', { name: 'When the alarm sounds' })).toBeVisible();
+  await nadia.getByRole('button', { name: 'Done, next' }).click();
+  await expect(nadia.getByRole('heading', { name: 'Every lesson is done' })).toBeVisible();
+  await expect(
+    nadia.getByRole('progressbar', { name: 'E2E Fire safety: 100 % done' }),
+  ).toBeVisible();
+
+  // Back in the list: among her courses, completed.
+  await nadia.getByRole('button', { name: /All courses/ }).click();
+  const mine = nadia.getByRole('region', { name: 'My courses' });
+  await expect(mine).toContainText('E2E Fire safety');
+  await expect(mine).toContainText('Completed');
+
+  // In Bangla.
+  await choose(nadia, 'Language', 'বাংলা');
+  await expect(nadia.getByRole('heading', { name: 'আমার শেখা' })).toBeVisible();
+  await expect(nadia.getByRole('region', { name: 'আমার কোর্স' })).toContainText('সম্পন্ন');
+  await context.close();
+});

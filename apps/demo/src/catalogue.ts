@@ -11,6 +11,7 @@ import { calendarSync } from '@kosh/calendar_sync';
 import { contacts } from '@kosh/contacts';
 import { crm } from '@kosh/crm';
 import { documents } from '@kosh/documents';
+import { elearning } from '@kosh/elearning';
 import { event } from '@kosh/event';
 import { eventAccount } from '@kosh/event_account';
 import { expense } from '@kosh/expense';
@@ -141,6 +142,7 @@ export const DEMO_APPS: readonly string[] = [
   'helpdesk',
   'documents',
   'knowledge',
+  'elearning',
   'sign',
   'approvals',
   'account_asset',
@@ -197,6 +199,7 @@ export function demoCatalogue(): KoshModule[] {
     helpdesk,
     documents,
     knowledge,
+    elearning,
     sign,
     approvals,
     accountAsset,
