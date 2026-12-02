@@ -310,4 +310,6 @@ suites, and a commit.
   Not virtualized: every line stays in the page for screen readers, the keyboard and the browser's own search. The
   measurement is not kept as a test (it makes 200 products in the shared E2E data); the 50 ms scan budget stays.
   Found on the way: 25 products created at once through the REST API hung the E2E server (one at a time, 150 ms
-  each) — to look into. RFC 0040's leftovers are done.
+  each): Shutro took each number on a second connection of the pool while holding one — fixed in Shutro (request
+  #45), proved by `packages/cli/test/concurrency.integration.test.ts` (25 at once in under a second). RFC 0040's
+  leftovers are done.
