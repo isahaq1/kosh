@@ -12,6 +12,7 @@ import { contacts } from '@kosh/contacts';
 import { crm } from '@kosh/crm';
 import { documents } from '@kosh/documents';
 import { elearning } from '@kosh/elearning';
+import { elearningHr } from '@kosh/elearning_hr';
 import { event } from '@kosh/event';
 import { eventAccount } from '@kosh/event_account';
 import { expense } from '@kosh/expense';
@@ -232,6 +233,7 @@ export function demoCatalogue(): KoshModule[] {
     websiteHiring,
     saleCrm,
     marketingSale,
+    elearningHr,
     repairStock,
     repairAccount,
     rentalAccount,

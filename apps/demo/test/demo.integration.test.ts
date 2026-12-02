@@ -129,6 +129,7 @@ test('every app with demo data loaded it, once', async () => {
     'crm',
     'documents',
     'elearning',
+    'elearning_hr',
     'event',
     'expense',
     'field_service',
@@ -214,7 +215,7 @@ test('every app with demo data loaded it, once', async () => {
     text: 'SELECT count(*)::text AS n FROM kosh_module WHERE demo_at IS NOT NULL',
     params: [],
   });
-  expect(Number(marks[0]?.n)).toBe(68);
+  expect(Number(marks[0]?.n)).toBe(69);
 });
 
 test('the salesperson sees the orders and the invoices made from them; the buyer the approvals', async () => {

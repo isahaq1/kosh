@@ -82,6 +82,7 @@ export type AppName =
   | 'calendar_sync'
   | 'sale_crm'
   | 'marketing_sale'
+  | 'elearning_hr'
   | 'repair_stock'
   | 'repair_account'
   | 'rental_account'
@@ -578,6 +579,13 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'marketingSale',
     bridge: ['sales', 'marketing'],
+  },
+  elearning_hr: {
+    label:
+      'Bridge: training by department and employment type, managers told, skills from courses (Learning ↔ Workforce)',
+    icon: '🔗',
+    server: 'elearningHr',
+    bridge: ['elearning', 'hr', 'hr_appraisal'],
   },
   repair_stock: {
     label: 'Bridge: the parts of a repair taken from stock (Repairs ↔ Stockroom)',

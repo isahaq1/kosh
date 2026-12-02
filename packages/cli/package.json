@@ -57,6 +57,7 @@
     "@kosh/crm": "workspace:*",
     "@kosh/documents": "workspace:*",
     "@kosh/elearning": "workspace:*",
+    "@kosh/elearning_hr": "workspace:*",
     "@kosh/knowledge": "workspace:*",
     "@kosh/event": "workspace:*",
     "@kosh/event_account": "workspace:*",

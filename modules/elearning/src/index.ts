@@ -55,6 +55,7 @@ export {
   type Matrix,
   type MatrixCell,
   type MatrixStatus,
+  peopleOf,
   tellPeople,
   trainingMatrix,
   trainingNotice,

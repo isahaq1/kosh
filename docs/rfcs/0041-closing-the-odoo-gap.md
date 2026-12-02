@@ -18,7 +18,7 @@ The order puts first what a trading and manufacturing group uses every day, and 
 
 | # | Area | What is built | Better than Odoo's because | Module |
 | --- | --- | --- | --- | --- |
-| 1 | Learning | Parts 3–4: certificates, mandatory training, the matrix, the bridges | RFC 0038 §4c | `elearning`, `elearning_hr` |
+| 1 | Learning | Parts 3–4: certificates, mandatory training, the matrix, the bridges — **done 2026-12-02** | RFC 0038 §4c | `elearning`, `elearning_hr` |
 | 2 | Projects | The **timesheet grid** (a week of hours by task, typed like a spreadsheet) and a **timer** started on a task | The timer survives a closed tab and a second device (it is the server's); a week is submitted for approval in one step (RFC 0034's approval of hours) | `project` |
 | 3 | Sales and CRM | **Sales teams** with members, targets and assignment of deals in turn or by load; **commission plans** | Commissions are computed by the server from invoiced and *paid* amounts by rules in the formula language of Payroll, shown to each salesperson with the lines behind every figure, and paid through a payroll input — not a spreadsheet | `crm`, `sales`, new `sale_commission` |
 | 4 | Inventory | **Barcode operations on a phone**: receive, pick, pack, move and count by scanning, offline-tolerant; **batch and wave picking** | One scan screen for every operation, working without the network and replayed once (as the Counter does); a wave says the walk through the locations in order | `stock`, new `stock_barcode` |
@@ -52,6 +52,56 @@ Everything else needs nothing but this repository.
 - Money through Accounting by a bridge, people through Workforce, time through Working time: no item keeps a
   second copy of what another app owns.
 - An item that turns out to need a decision of the owner stops there and asks.
+
+## Item 2 — the timesheet grid and the timer (design, 2026-12-02)
+
+### What a person sees
+
+- **Projects › My week**: a week as a grid — a row per task, a column per day, the hours in each cell, typed like
+  a spreadsheet (arrows, Tab, Enter; `1.5` or `1:30`). Under each day its total beside **what the person's working
+  calendar expects** that day (Working time, RFC 0034 §2.4): a short day shows, a holiday shows. *Previous* /
+  *Next* / *This week*; *Add a task* brings a row for any task one may log on; last week's rows are proposed.
+- **The timer**: ▶ on a row starts it on that task; the page's header shows the running task and the time, with
+  **Stop**. Stopping writes the hours on today's cell of that task.
+- With **Projects billing** installed: cells of hours already submitted or approved are locked, and **Submit the
+  week** sends every hour of the week still to submit for approval in one step.
+
+### Better than Odoo's because
+
+- **The timer is the server's**: started on one device and stopped on another, it survives a closed tab, a reboot
+  and a lost phone — the server keeps when it started, the page only shows it. One timer a person: starting
+  another stops and logs the first.
+- **A forgotten timer does not log a night**: it is stopped at the end of the person's working day by their
+  calendar (or after 12 hours without one), and says so on the line.
+- **Expected against logged** on every day, from the same calendar leave and attendance use.
+- **A cell is the truth of its lines**: a cell edits the one line behind it; a day with several lines on a task
+  (each with its own description) shows their sum and opens them, never overwrites them.
+
+### Models and rules
+
+- `project.timer` — a person's running timer: the task, when it started, a note. One a person (a unique index);
+  private to them (record rules), written only by the routes.
+- No new model for the grid: it reads and writes `project.timesheet`, as the person, so every rule of timesheets
+  (own lines, the project's members, Projects billing's lock on submitted hours) applies unchanged.
+- A hook on `project.timesheet`, `lockedLines` (none by default): Projects billing answers with the lines that are
+  submitted or approved, so the grid shows them locked without knowing why.
+- Hours are a `Decimal`, a quarter of a minute is not logged: a stopped timer rounds **up** to the company's step
+  (a Projects setting: 1, 5, 6 or 15 minutes; 1 by default).
+
+### Routes
+
+- `GET /api/v1/timesheets/week?date=` — the week of that day: its days with what is expected, the rows with their
+  cells (hours, how many lines, locked), the totals, the running timer.
+- `PUT /api/v1/timesheets/cell` `{ task, date, hours }` — sets a cell: creates, changes or removes its one line;
+  refused when the cell has several lines or a locked one.
+- `GET | POST /api/v1/timesheets/timer`, `POST …/timer/stop`, `POST …/timer/discard`.
+- `POST /api/v1/timesheets/week/submit` `{ date }` (Projects billing) — submits the week's hours still to submit.
+
+### Parts
+
+1. The timer (model, routes, the forgotten-timer rule, the rounding setting) and the week's routes.
+2. The page *My week*: the grid with the keyboard, expected hours, the timer in its header; English and Bangla.
+3. Projects billing: locked cells and *Submit the week*.
 
 ## 5. Open questions
 

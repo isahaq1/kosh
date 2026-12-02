@@ -1,6 +1,6 @@
 # RFC 0038 — Business apps, part 4: the apps Odoo has and Shutro ERP does not
 
-Status: **proposed 2026-11-25** (the owner asked for "the necessary modules" to be more featureful than Odoo; step 1
+Status: **complete 2026-12-02** (ten apps built); proposed 2026-11-25 (the owner asked for "the necessary modules" to be more featureful than Odoo; step 1
 is being built, the order below is his to change)
 
 ## 1. Why
@@ -698,6 +698,28 @@ Part 3 is built in two halves: certificates first, then mandatory training with 
 - **Left**: the manager told of overdue training, and assignments by department and employment type — both need
   Workforce, so they come with the bridge (part 4).
 - **Next**: part 4, the bridge `elearning_hr`.
+
+### Implementation notes — part 4, the bridge to Workforce (2026-12-02)
+
+- **`@kosh/elearning_hr`** bridges Learning, Workforce and Appraisals (skills live in `hr_appraisal`), and is
+  proposed when the three are installed.
+- **A hook in Learning**: `elearning.assignment` got the method `extraPeople` (none by default), read by
+  `peopleOf` — which `applyAssignment`, the matrix and the activation guard use. The bridge extends the assignment
+  with `departments` and `employmentTypes` and overrides the method: the users of active employees in those
+  departments, or with a running contract of those types. So a new joiner is enrolled by the same six-hourly round
+  that keeps every assignment true, and an assignment may name nobody at all.
+- **Skills**: the bridge extends the course with `skill` and `skillLevel`; the subscriber `elearning_hr.skills` on
+  `elearning.course.completed` gives the person's employee record that level (`giveSkill`), unless they hold it or
+  a higher one (by the level's progress).
+- **The manager told**: the subscriber `elearning_hr.managers` on `elearning.training.overdue` — emitted once per
+  enrolment — notifies the user of the employee's manager (`tellManager`), in their language.
+- **Tests**: a department's people enrolled with nobody named, others not; an employment type; a new joiner
+  enrolled by the server's round, once; the skill given, a higher level kept, handled once; the person and then
+  their manager told, once each. Demo: the fire safety assignment for a department and a type, the course
+  teaching a skill.
+- **Step 10 (Learning) is complete, and with it RFC 0038.** Left out, as said in the notes above: documents as
+  lessons, a cover picture, authors without the manager role, retaking a course before its certificate lapses,
+  `elearning_portal` for customers and vendors (on request).
 
 ## 5. Open questions
 

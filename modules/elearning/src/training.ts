@@ -17,6 +17,33 @@ const addDays = (date: string, days: number): string => {
 };
 
 /**
+ * Who an assignment is for, **as the system**: the active people it names and those another app adds through
+ * `extraPeople` (a department's people, by the Workforce bridge), each once, with their names.
+ */
+export async function peopleOf(su: Env, assignment: number): Promise<Map<number, string>> {
+  const [a] = await su
+    .model('elearning.assignment')
+    .browse([assignment] as never)
+    .load({ users: true });
+  const people = new Map<number, string>();
+  if (a === undefined) return people;
+  for (const u of a.users) if (u.active !== false) people.set(u.id as number, u.name);
+  const others = (
+    await su
+      .model('elearning.assignment')
+      .browse([assignment] as never)
+      .extraPeople()
+  ).filter((id) => !people.has(id));
+  if (others.length > 0)
+    for (const u of await su
+      .model('res.users')
+      .search({ where: { id: { in: others } } as never })
+      .then((r) => r.load(['name'])))
+      people.set(u.id as number, u.name);
+  return people;
+}
+
+/**
  * Makes an active assignment true, **as the system**: each of its people without a current enrolment on the
  * course is enrolled, mandatory, due `dueDays` from today; one enrolled by themselves and not finished becomes
  * mandatory with that due date. Returns how many enrolments were made or made mandatory.
@@ -25,9 +52,9 @@ export async function applyAssignment(su: Env, assignment: number): Promise<numb
   const [a] = await su
     .model('elearning.assignment')
     .browse([assignment] as never)
-    .load({ course: true, users: true });
+    .load({ course: true });
   if (a === undefined || a.state !== 'active' || a.course.state !== 'published') return 0;
-  const people = [...a.users].filter((u) => u.active !== false).map((u) => u.id as number);
+  const people = [...(await peopleOf(su, assignment)).keys()];
   if (people.length === 0) return 0;
   const course = a.course.id as number;
   const due = addDays(su.today(), a.dueDays ?? 0);
@@ -176,16 +203,15 @@ export async function trainingMatrix(su: Env): Promise<Matrix> {
   const assignments = await su
     .model('elearning.assignment')
     .search({ where: { state: 'active' } as never, limit: 1000 })
-    .then((r) => r.load({ course: true, users: true }));
+    .then((r) => r.load({ course: true }));
   const courses = new Map<number, string>();
   const people = new Map<number, string>();
   const wanted = new Set<string>(); // `${user}:${course}`
   for (const a of assignments) {
     courses.set(a.course.id as number, a.course.name);
-    for (const u of a.users) {
-      if (u.active === false) continue;
-      people.set(u.id as number, u.name);
-      wanted.add(`${u.id}:${a.course.id}`);
+    for (const [id, name] of await peopleOf(su, a.id as number)) {
+      people.set(id, name);
+      wanted.add(`${id}:${a.course.id}`);
     }
   }
   const cells = new Map<string, MatrixCell>();

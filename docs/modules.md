@@ -2522,3 +2522,16 @@ follow.
 
 Roles: **Learner** (takes courses) and **Learning manager** (writes courses, enrols people, sees everybody's
 progress).
+
+### With Workforce
+
+`@kosh/elearning_hr` is installed by itself when Learning, Workforce and Appraisals are:
+
+- **Mandatory training by department and employment type**: an assignment also names *Departments* and
+  *Employment types*. Everyone employed in those departments, and everyone with a running contract of those types,
+  must complete the course — nobody needs to be named —, and **a new joiner** is enrolled within a few hours (or
+  at once with *apply*). They appear in the training matrix like named people.
+- **Skills**: a course may say *Teaches the skill … At the level …*. Completing it gives the employee that level;
+  someone who holds a higher one keeps it.
+- **The manager is told**: when a person's mandatory training is overdue, their manager (on the employee record)
+  gets a notification, once, in their own language.

@@ -71,6 +71,9 @@ importers:
       '@kosh/elearning':
         specifier: workspace:*
         version: link:../../modules/elearning
+      '@kosh/elearning_hr':
+        specifier: workspace:*
+        version: link:../../modules/elearning_hr
       '@kosh/event':
         specifier: workspace:*
         version: link:../../modules/event
@@ -451,6 +454,9 @@ importers:
       '@kosh/elearning':
         specifier: workspace:*
         version: link:../../modules/elearning
+      '@kosh/elearning_hr':
+        specifier: workspace:*
+        version: link:../../modules/elearning_hr
       '@kosh/expense':
         specifier: workspace:*
         version: link:../../modules/expense
@@ -1326,6 +1332,37 @@ importers:
       react-i18next:
         specifier: ^17.0.21
         version: 17.0.21(i18next@26.4.7(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
+
+  modules/elearning_hr:
+    dependencies:
+      '@kosh/elearning':
+        specifier: workspace:*
+        version: link:../elearning
+      '@kosh/hr':
+        specifier: workspace:*
+        version: link:../hr
+      '@kosh/hr_appraisal':
+        specifier: workspace:*
+        version: link:../hr_appraisal
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+    devDependencies:
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@kosh/survey':
+        specifier: workspace:*
+        version: link:../survey
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
 
   modules/event:
     dependencies:
@@ -4544,6 +4581,9 @@ importers:
       '@kosh/elearning':
         specifier: workspace:*
         version: link:../../modules/elearning
+      '@kosh/elearning_hr':
+        specifier: workspace:*
+        version: link:../../modules/elearning_hr
       '@kosh/event':
         specifier: workspace:*
         version: link:../../modules/event

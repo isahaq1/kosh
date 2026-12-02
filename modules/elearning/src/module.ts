@@ -13,7 +13,15 @@ import { messagingShutro } from '@kosh/messaging';
 import { baseShutro, emitting } from '@kosh/server';
 import { orm } from '@kosh/server/orm';
 import { surveyShutro } from '@kosh/survey';
-import { compute, defineModel, defineModule, type Env, f, records } from './.kosh/bindings.js';
+import {
+  compute,
+  defineModel,
+  defineModule,
+  type Env,
+  f,
+  method,
+  records,
+} from './.kosh/bindings.js';
 import { applyAssignment } from './training.js';
 
 const ALL = ['read', 'write', 'create', 'unlink'] as const;
@@ -428,11 +436,23 @@ export const Assignment = defineModel('elearning.assignment', {
         activate: emitting('elearning.assignment.activated', {
           from: ['draft', 'closed'],
           to: 'active',
-          guard: records('elearning.assignment', async (assignments) =>
-            [...(await assignments.load({ course: true, users: true }))]
-              .filter((a) => a.course.state !== 'published' || [...a.users].length === 0)
-              .map((a) => a.id),
-          ),
+          guard: records('elearning.assignment', async (assignments) => {
+            const failing: unknown[] = [];
+            for (const a of await assignments.load({ course: true, users: true })) {
+              // Named people, or those another app adds (a department's, through the Workforce bridge).
+              const others = await (assignments.env as unknown as Env).asSuperuser(
+                { reason: 'learning: who an assignment is for' },
+                (su) =>
+                  su
+                    .model('elearning.assignment')
+                    .browse([a.id] as never)
+                    .extraPeople(),
+              );
+              if (a.course.state !== 'published' || [...a.users].length + others.length === 0)
+                failing.push(a.id);
+            }
+            return failing as never;
+          }),
           message: 'An assignment is activated for a published course and at least one person.',
           after: records('elearning.assignment', async (assignments): Promise<void> => {
             const env = assignments.env as unknown as Env;
@@ -444,6 +464,13 @@ export const Assignment = defineModel('elearning.assignment', {
         close: { from: ['active'], to: 'closed' },
       },
     }),
+  },
+  methods: {
+    /**
+     * The users an assignment is for beyond the people it names: none here. The Workforce bridge adds the people
+     * of its departments and employment types. Called as the system, on one assignment.
+     */
+    extraPeople: method('elearning.assignment', async (): Promise<number[]> => []),
   },
   sqlConstraints: {
     dueDays: {
