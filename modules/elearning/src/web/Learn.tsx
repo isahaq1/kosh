@@ -28,7 +28,13 @@ interface CatalogueCourse {
   readonly minutes: number;
   readonly lessons: number;
   readonly enrol: 'open' | 'assigned';
-  readonly enrolment: { readonly state: string; readonly progress: number } | null;
+  readonly enrolment: {
+    readonly state: string;
+    readonly progress: number;
+    /** Mandatory training (part 3b), and by when. */
+    readonly mandatory: boolean;
+    readonly dueDate: string | null;
+  } | null;
 }
 interface CourseLesson {
   readonly id: number;
@@ -231,6 +237,9 @@ export function LearnPage({ api }: PageProps): ReactElement {
           <div className="grid gap-1">
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               {c.topic === '' ? null : <Badge tone="neutral">{c.topic}</Badge>}
+              {c.enrolment?.mandatory === true ? (
+                <Badge tone="warning">{t('mandatory')}</Badge>
+              ) : null}
               <span>{t(`level_${c.level}`)}</span>
               <span>{t('lessonsAndMinutes', { count: c.lessons, minutes: c.minutes })}</span>
             </div>
@@ -258,6 +267,22 @@ export function LearnPage({ api }: PageProps): ReactElement {
                   {c.enrolment.state === 'completed'
                     ? t('completed')
                     : t('progress', { value: c.enrolment.progress })}
+                  {c.enrolment.state === 'completed' || c.enrolment.dueDate === null ? null : (
+                    <span
+                      className={
+                        c.enrolment.dueDate < new Date().toISOString().slice(0, 10)
+                          ? 'ms-2 font-medium text-danger'
+                          : 'ms-2'
+                      }
+                    >
+                      {t(
+                        c.enrolment.dueDate < new Date().toISOString().slice(0, 10)
+                          ? 'overdueSince'
+                          : 'dueBy',
+                        { date: format.date(c.enrolment.dueDate) },
+                      )}
+                    </span>
+                  )}
                 </span>
                 <Button
                   variant={c.enrolment.state === 'completed' ? 'secondary' : 'primary'}

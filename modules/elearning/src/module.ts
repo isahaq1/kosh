@@ -14,6 +14,7 @@ import { baseShutro, emitting } from '@kosh/server';
 import { orm } from '@kosh/server/orm';
 import { surveyShutro } from '@kosh/survey';
 import { compute, defineModel, defineModule, type Env, f, records } from './.kosh/bindings.js';
+import { applyAssignment } from './training.js';
 
 const ALL = ['read', 'write', 'create', 'unlink'] as const;
 const READ = ['read'] as const;
@@ -297,6 +298,28 @@ export const Enrolment = defineModel('elearning.enrolment', {
     sealed: f.text({ label: 'Sealed content', groups: { write: [...SYSTEM] } }),
     seal: f.char({ size: 64, label: 'Seal', groups: { write: [...SYSTEM] } }),
     signature: f.char({ size: 64, label: 'Signature', groups: { write: [...SYSTEM] } }),
+    /** Mandatory training (part 3b): set by an assignment, with the date it is due. */
+    mandatory: f.boolean({
+      default: false,
+      label: 'Mandatory',
+      help: 'Given by an assignment: the person must complete it by its due date.',
+      groups: { write: [...SYSTEM] },
+    }),
+    assignment: f.many2one('elearning.assignment', {
+      ondelete: 'set null',
+      label: 'Assignment',
+      groups: { write: [...SYSTEM] },
+    }),
+    dueDate: f.date({
+      label: 'Due',
+      help: 'By when mandatory training is to be completed.',
+      groups: { write: [...SYSTEM] },
+    }),
+    overdueTold: f.datetime({ label: 'Told it is overdue', groups: { write: [...SYSTEM] } }),
+    expiringTold: f.datetime({
+      label: 'Told the certificate lapses',
+      groups: { write: [...SYSTEM] },
+    }),
     done: f.one2many('elearning.progress', 'enrolment', { label: 'Lessons done' }),
     state: f.state({
       states: {
@@ -366,6 +389,71 @@ export const Progress = defineModel('elearning.progress', {
 });
 
 /**
+ * A course made mandatory (part 3b) for named people, due so many days after it applies to each. Activating it
+ * enrols them at once; the server then keeps it true for people added later and for certificates that lapse.
+ */
+export const Assignment = defineModel('elearning.assignment', {
+  label: 'Training assignment',
+  recName: 'name',
+  order: ['id desc'],
+  companyScoped: { required: true },
+  tracking: ['state', 'course', 'dueDays', 'users'],
+  access: { [USER]: [], [MANAGER]: [...ALL, 'export'] },
+  rules: { all: { groups: [MANAGER], perms: [...ALL], domain: {} } },
+  fields: {
+    name: f.char({ required: true, label: 'Title', help: 'Fire safety for everyone, 2027.' }),
+    course: f.many2one('elearning.course', {
+      required: true,
+      checkCompany: true,
+      ondelete: 'restrict',
+      label: 'Course',
+    }),
+    users: f.many2many('res.users', {
+      relation: 'elearning_assignment_user',
+      label: 'People',
+      help: 'Who must complete the course.',
+    }),
+    dueDays: f.integer({
+      required: true,
+      default: 30,
+      label: 'Due within (days)',
+      help: 'Counted from the day the assignment applies to a person: when it is activated, when they are added, or when their certificate lapses.',
+    }),
+    enrolments: f.one2many('elearning.enrolment', 'assignment', { label: 'Enrolments' }),
+    state: f.state({
+      states: { draft: 'Draft', active: 'Active', closed: 'Closed' },
+      initial: 'draft',
+      help: 'Activating it enrols its people on the course, mandatory, with a due date; while active, people added later and certificates that lapse are enrolled again. Closed: it asks for nothing more.',
+      transitions: {
+        activate: emitting('elearning.assignment.activated', {
+          from: ['draft', 'closed'],
+          to: 'active',
+          guard: records('elearning.assignment', async (assignments) =>
+            [...(await assignments.load({ course: true, users: true }))]
+              .filter((a) => a.course.state !== 'published' || [...a.users].length === 0)
+              .map((a) => a.id),
+          ),
+          message: 'An assignment is activated for a published course and at least one person.',
+          after: records('elearning.assignment', async (assignments): Promise<void> => {
+            const env = assignments.env as unknown as Env;
+            await env.asSuperuser({ reason: 'learning: an assignment activated' }, async (su) => {
+              for (const id of assignments.ids) await applyAssignment(su, id as number);
+            });
+          }),
+        }),
+        close: { from: ['active'], to: 'closed' },
+      },
+    }),
+  },
+  sqlConstraints: {
+    dueDays: {
+      check: orm.sql`due_days BETWEEN 0 AND 730`,
+      message: 'Training is due within 0 to 730 days.',
+    },
+  },
+});
+
+/**
  * A try at a quiz (part 2): made when the person starts it, with a one-time invitation to the quiz's survey;
  * scored when Surveys says the response is in. Written by the server alone.
  */
@@ -425,5 +513,5 @@ export const elearningShutro = defineModule({
       reset: 'yearly',
     }),
   ],
-  models: [Course, Lesson, Enrolment, Progress, Attempt],
+  models: [Course, Lesson, Enrolment, Progress, Attempt, Assignment],
 });

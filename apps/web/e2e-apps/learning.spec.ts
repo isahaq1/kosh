@@ -212,3 +212,81 @@ test('a quiz is answered on its own page: a failed try, then a passed one does t
   await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   await context.close();
 });
+
+test('training made mandatory shows on the person’s course and in the manager’s matrix (part 3)', async ({
+  page,
+  browser,
+}) => {
+  await signIn(page, 'dina');
+  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const headers = { 'x-csrf-token': csrf ?? '' };
+  const made = await page.request.post('/api/v1/models/elearning.course', {
+    headers,
+    data: {
+      name: 'E2E Manual handling',
+      summary: 'Lifting without injury.',
+      validMonths: 12,
+      lessons: { create: [{ name: 'Lift with your legs', sequence: 1 }] },
+    },
+  });
+  expect(made.status(), await made.text()).toBeLessThan(300);
+  const course = ((await made.json()) as { id: number }).id;
+  expect(
+    (
+      await page.request.post(`/api/v1/models/elearning.course/${course}/transitions/publish`, {
+        headers,
+      })
+    ).status(),
+  ).toBe(200);
+  const people = await page.request.get('/api/v1/models/res.users/names?q=Nadia');
+  const nadiaId = ((await people.json()) as { items: { id: number }[] }).items[0]?.id;
+  expect(nadiaId).toBeGreaterThan(0);
+  const assigned = await page.request.post('/api/v1/models/elearning.assignment', {
+    headers,
+    data: {
+      name: 'E2E manual handling for all',
+      course,
+      dueDays: 10,
+      users: { set: [nadiaId] },
+    },
+  });
+  expect(assigned.status(), await assigned.text()).toBeLessThan(300);
+  const assignment = ((await assigned.json()) as { id: number }).id;
+  expect(
+    (
+      await page.request.post(
+        `/api/v1/models/elearning.assignment/${assignment}/transitions/activate`,
+        { headers },
+      )
+    ).status(),
+  ).toBe(200);
+
+  // The manager's matrix: Nadia is due on it.
+  await page.goto('/elearning/a/elearning.action_matrix');
+  await expect(page.getByRole('heading', { name: 'Training matrix' })).toBeVisible();
+  const row = page.getByRole('row', { name: /Nadia Islam/ });
+  await expect(row).toContainText('Due');
+  await expect(page.getByRole('columnheader', { name: 'E2E Manual handling' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download as Excel' })).toHaveAttribute(
+    'href',
+    '/api/v1/learning/matrix?format=xlsx',
+  );
+
+  // Nadia sees it among her courses, mandatory, with its date; she completes it.
+  const context = await browser.newContext();
+  const nadia = await context.newPage();
+  await signIn(nadia, 'nadia');
+  await nadia.goto(PAGE);
+  const mine = nadia.getByRole('region', { name: 'My courses' });
+  const card = mine.getByRole('listitem').filter({ hasText: 'E2E Manual handling' });
+  await expect(card).toContainText('Mandatory');
+  await expect(card).toContainText(/Due /);
+  await card.getByRole('button', { name: 'Open E2E Manual handling' }).click();
+  await nadia.getByRole('button', { name: 'Done, next' }).click();
+  await expect(nadia.getByRole('heading', { name: 'Every lesson is done' })).toBeVisible();
+  await context.close();
+
+  // The matrix follows: valid.
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(row).toContainText('Valid');
+});

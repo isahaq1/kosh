@@ -17,6 +17,8 @@
  * Reads run as the person, so their record rules decide what exists for them. Progress is written as the system,
  * after the route has checked that the lesson is the person's to do.
  */
+
+import { type Cell, workbook } from '@kosh/reporting';
 import { HttpProblem, type ModuleContext } from '@kosh/server';
 import { inviteAbout } from '@kosh/survey';
 import type { Env } from './.kosh/bindings.js';
@@ -27,6 +29,13 @@ import {
   lapseCertificates,
   renderCertificate,
 } from './certificates.js';
+import {
+  applyAssignment,
+  applyAssignments,
+  type MatrixStatus,
+  tellPeople,
+  trainingMatrix,
+} from './training.js';
 
 /** What a quiz's invitation says it is about: the try it belongs to. */
 export const ATTEMPT_MODEL = 'elearning.attempt';
@@ -263,13 +272,25 @@ async function myEnrolment(
   id: number;
   state: string;
   progress: number;
+  mandatory: boolean;
+  dueDate: string | null;
   certificate: { number: string; validUntil: string | null; verifyUrl: string | null } | null;
   done: Set<number>;
 } | null> {
   const [enrolment] = await env
     .model('elearning.enrolment')
     .search({ where: { course, user: env.uid, current: true } as never, limit: 1 })
-    .then((r) => r.load(['state', 'progress', 'certificate', 'validUntil', 'verifyUrl']));
+    .then((r) =>
+      r.load([
+        'state',
+        'progress',
+        'certificate',
+        'validUntil',
+        'verifyUrl',
+        'mandatory',
+        'dueDate',
+      ]),
+    );
   if (enrolment === undefined) return null;
   const done = await env
     .model('elearning.progress')
@@ -279,6 +300,8 @@ async function myEnrolment(
     id: enrolment.id as number,
     state: enrolment.state,
     progress: enrolment.progress ?? 0,
+    mandatory: enrolment.mandatory === true,
+    dueDate: enrolment.dueDate ?? null,
     certificate:
       (enrolment.certificate ?? '') === ''
         ? null
@@ -349,8 +372,15 @@ export function registerLearningRoutes(context: ModuleContext): void {
               .then((found) => found.ids.map(Number)),
         );
         for (const company of companies)
-          await context.shutro.bootstrap({ reason: 'certificates lapsing', company }, (env) =>
-            lapseCertificates(env as unknown as Env),
+          await context.shutro.bootstrap(
+            { reason: 'certificates lapsing', company },
+            async (env) => {
+              const su = env as unknown as Env;
+              await lapseCertificates(su);
+              // Mandatory training kept true (a lapsed certificate is enrolled again), then people told.
+              await applyAssignments(su);
+              await tellPeople(su);
+            },
           );
       } catch (error) {
         app.log.warn({ err: error }, 'certificates were not checked for their validity');
@@ -386,7 +416,12 @@ export function registerLearningRoutes(context: ModuleContext): void {
       const byCourse = new Map(
         [...mine].map((e) => [
           e.course.id as number,
-          { state: e.state, progress: e.progress ?? 0 },
+          {
+            state: e.state,
+            progress: e.progress ?? 0,
+            mandatory: e.mandatory === true,
+            dueDate: e.dueDate ?? null,
+          },
         ]),
       );
       return {
@@ -455,6 +490,8 @@ export function registerLearningRoutes(context: ModuleContext): void {
                 id: enrolment.id,
                 state: enrolment.state,
                 progress: enrolment.progress,
+                mandatory: enrolment.mandatory,
+                dueDate: enrolment.dueDate,
                 certificate: enrolment.certificate,
               },
         // Before enrolling one sees the plan, not what is open.
@@ -550,6 +587,75 @@ export function registerLearningRoutes(context: ModuleContext): void {
       },
       { write: true },
     );
+  });
+
+  const managerOnly = (env: Env): void => {
+    if (!env.administrator && !env.groups.has('elearning.manager'))
+      throw new HttpProblem(
+        403,
+        'access',
+        'Forbidden',
+        'Mandatory training is managed by Learning managers.',
+      );
+  };
+
+  // An active assignment made true now (a person was added): the server does it by itself within hours.
+  app.post('/api/v1/learning/assignments/:id/apply', async (request) => {
+    const id = idOf((request.params as { id?: unknown }).id, 'id');
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        managerOnly(env);
+        const [mine] = await env
+          .model('elearning.assignment')
+          .search({ where: { id } as never, limit: 1 });
+        if (mine === undefined) return notFound('assignment');
+        return {
+          enrolled: await env.asSuperuser({ reason: 'learning: an assignment applied' }, (su) =>
+            applyAssignment(su as unknown as Env, id),
+          ),
+        };
+      },
+      { write: true },
+    );
+  });
+
+  // The training matrix: people × mandatory courses, on screen or as a workbook (`?format=xlsx`).
+  app.get('/api/v1/learning/matrix', async (request, reply) => {
+    const format = String((request.query as { format?: unknown }).format ?? '');
+    const matrix = await request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        managerOnly(env);
+        return env.asSuperuser({ reason: 'learning: the training matrix' }, (su) =>
+          trainingMatrix(su as unknown as Env),
+        );
+      },
+      { write: true },
+    );
+    if (format !== 'xlsx') return matrix;
+    const said: Readonly<Record<MatrixStatus, string>> = {
+      valid: 'Valid',
+      due: 'Due',
+      overdue: 'Overdue',
+      lapsed: 'Lapsed',
+      missing: 'Not enrolled',
+    };
+    const rows: Cell[][] = [
+      ['Person', ...matrix.courses.map((c) => c.name)],
+      ...matrix.people.map((person) => [
+        person.name,
+        ...matrix.courses.map((c): Cell => {
+          const cell = person.cells[c.id];
+          if (cell === undefined) return null;
+          return cell.date === null ? said[cell.status] : `${said[cell.status]} ${cell.date}`;
+        }),
+      ]),
+    ];
+    void reply
+      .header('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .header('content-disposition', 'attachment; filename="training-matrix.xlsx"');
+    return reply.send(workbook([{ name: 'Training matrix', rows }]));
   });
 
   /** A lesson the caller may take now: readable, of a course they are enrolled on, not locked. */

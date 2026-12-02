@@ -11,7 +11,15 @@ import { base, type ModuleContext } from '@kosh/server';
 import { survey } from '@kosh/survey';
 import { action, form, list, search } from '@kosh/views';
 import { elearningDemo } from './demo.js';
-import { Attempt, Course, Enrolment, elearningShutro, Lesson, Progress } from './module.js';
+import {
+  Assignment,
+  Attempt,
+  Course,
+  Enrolment,
+  elearningShutro,
+  Lesson,
+  Progress,
+} from './module.js';
 import { elearningWorker, registerLearningRoutes } from './routes.js';
 
 export {
@@ -23,6 +31,7 @@ export {
   lapseCertificates,
 } from './certificates.js';
 export {
+  Assignment,
   Attempt,
   Course,
   Enrolment,
@@ -39,6 +48,17 @@ export {
   progressOf,
   recordQuizResponse,
 } from './routes.js';
+export {
+  applyAssignment,
+  applyAssignments,
+  EXPIRY_NOTICE_DAYS,
+  type Matrix,
+  type MatrixCell,
+  type MatrixStatus,
+  tellPeople,
+  trainingMatrix,
+  trainingNotice,
+} from './training.js';
 
 export const elearning: ReturnType<typeof defineModule> = defineModule({
   shutro: elearningShutro,
@@ -81,6 +101,16 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
       label: 'Course completed by a person',
     },
     {
+      topic: 'elearning.assignment.activated',
+      model: 'elearning.assignment',
+      label: 'Training made mandatory',
+    },
+    {
+      topic: 'elearning.training.overdue',
+      model: 'elearning.enrolment',
+      label: 'Mandatory training overdue',
+    },
+    {
       topic: 'elearning.certificate.lapsed',
       model: 'elearning.enrolment',
       label: 'Certificate lapsed',
@@ -99,6 +129,12 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
         rule: 'I1',
         model: 'elearning.progress',
         reason: 'A lesson done is recorded by the server when the person finishes it.',
+      },
+      {
+        rule: 'I1',
+        model: 'elearning.assignment',
+        reason:
+          'An assignment names a course and the people it is mandatory for, chosen on screen; a few a year.',
       },
       {
         rule: 'I1',
@@ -165,6 +201,40 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
               { label: 'Lesson', bind: 'name' },
               { label: 'Kind', bind: 'kind' },
               { label: 'Minutes', bind: 'minutes' },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      key: 'elearning_assignment',
+      name: 'Training assignment',
+      model: 'elearning.assignment',
+      layout: {
+        paper: 'A4',
+        header: '{{company.name}}',
+        footer: 'Page {{page}} of {{pages}}',
+        blocks: [
+          { kind: 'heading', id: 'title', text: '{{name}}', level: 1 },
+          {
+            kind: 'fields',
+            id: 'facts',
+            items: [
+              { label: 'Course', bind: 'course.name' },
+              { label: 'Due within (days)', bind: 'dueDays' },
+              { label: 'Status', bind: 'state' },
+            ],
+          },
+          {
+            kind: 'table',
+            id: 'enrolments',
+            bind: 'enrolments',
+            columns: [
+              { label: 'Person', bind: 'user.name' },
+              { label: 'Status', bind: 'state' },
+              { label: 'Progress %', bind: 'progress' },
+              { label: 'Due', bind: 'dueDate' },
+              { label: 'Valid until', bind: 'validUntil' },
             ],
           },
         ],
@@ -325,6 +395,15 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
       label: 'Enrolments',
       views: ['list', 'form'],
     }),
+    'elearning.action_matrix': {
+      type: 'client',
+      page: 'elearning.Matrix',
+      label: 'Training matrix',
+    },
+    'elearning.action_assignments': action(Assignment, {
+      label: 'Mandatory training',
+      views: ['list', 'form'],
+    }),
     'elearning.action_attempts': action(Attempt, {
       label: 'Quiz attempts',
       views: ['list', 'form'],
@@ -375,6 +454,22 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
       visibleTo: ['elearning.manager'],
     },
     {
+      id: 'elearning.assignments',
+      parent: 'elearning.root',
+      label: 'Mandatory training',
+      action: 'elearning.action_assignments',
+      sequence: 7,
+      visibleTo: ['elearning.manager'],
+    },
+    {
+      id: 'elearning.matrix',
+      parent: 'elearning.root',
+      label: 'Training matrix',
+      action: 'elearning.action_matrix',
+      sequence: 8,
+      visibleTo: ['elearning.manager'],
+    },
+    {
       id: 'elearning.attempts',
       parent: 'elearning.root',
       label: 'Quiz attempts',
@@ -383,6 +478,45 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
     },
   ],
   views: {
+    'elearning.assignment.list': list(Assignment, {
+      columns: ['name', 'course', 'dueDays', 'state'],
+      decorations: { neutral: { state: 'draft' }, success: { state: 'active' } },
+    }),
+    'elearning.assignment.form': form(Assignment, (k) => ({
+      header: {
+        statusbar: 'state',
+        buttons: [
+          k.button('activate', { primary: true, label: 'Activate' }),
+          k.button('close', { label: 'Close' }),
+        ],
+      },
+      sheet: [
+        k.stats('related', [
+          {
+            id: 'assignment_enrolments',
+            label: 'Enrolled',
+            model: Enrolment,
+            where: { assignment: { $record: 'id' } },
+            action: 'elearning.action_enrolments',
+          },
+          {
+            id: 'assignment_completed',
+            label: 'Completed',
+            model: Enrolment,
+            where: { assignment: { $record: 'id' }, state: 'completed' },
+            action: 'elearning.action_enrolments',
+          },
+        ]),
+        k.group('main', ['name', 'course', 'dueDays']),
+        k.group('who', ['users'], {
+          label: 'Who must complete it',
+          description:
+            'Activating enrols these people at once. A person added later, or whose certificate lapses, is enrolled again within a few hours, with a new due date.',
+          columns: 1,
+        }),
+      ],
+      chatter: true,
+    })),
     'elearning.attempt.list': list(Attempt, {
       columns: [
         'enrolment',
@@ -483,6 +617,7 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
         'user',
         'course',
         { field: 'progress', widget: 'progress' },
+        { field: 'dueDate', widget: 'daysLeft' },
         'completedAt',
         'certificate',
         { field: 'validUntil', widget: 'daysLeft' },
@@ -497,6 +632,10 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
         k.group('recorded', ['progress', 'startedAt', 'completedAt'], {
           label: 'Progress',
           description: 'Recorded by the server as the person finishes lessons: nobody types it.',
+        }),
+        k.group('must', ['mandatory', 'assignment', 'dueDate'], {
+          label: 'Mandatory training',
+          description: 'Set by an assignment: by when the course is to be completed.',
         }),
         k.group('issued', ['certificate', 'validUntil', 'verifyUrl', 'current'], {
           label: 'Certificate',
@@ -517,6 +656,11 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
     })),
   },
   search: {
+    'elearning.assignment': search(Assignment, {
+      fields: ['name', 'course.name'],
+      filters: { active: { label: 'Active', domain: { state: 'active' }, group: 'state' } },
+      groupBy: ['course', 'state'],
+    }),
     'elearning.attempt': search(Attempt, {
       fields: ['lesson.name', 'enrolment.name'],
       filters: {
@@ -542,6 +686,7 @@ export const elearning: ReturnType<typeof defineModule> = defineModule({
       fields: ['user.name', 'course.name'],
       filters: {
         mine: { label: 'Mine', domain: { user: { $env: 'uid' } }, group: 'who' },
+        mandatory: { label: 'Mandatory', domain: { mandatory: true }, group: 'kind' },
         in_progress: { label: 'In progress', domain: { state: 'in_progress' }, group: 'state' },
         completed: { label: 'Completed', domain: { state: 'completed' }, group: 'state' },
       },

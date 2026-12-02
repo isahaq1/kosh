@@ -17,6 +17,11 @@ export const bn: Readonly<Record<string, string>> = {
     'কোর্সের কুইজে মোট নম্বরের এই অংশ বা তার বেশি পেলে উত্তীর্ণ।',
   'A video’s address starts with https://.': 'ভিডিওর ঠিকানা https:// দিয়ে শুরু হয়।',
   'About the course': 'কোর্স সম্পর্কে',
+  Activate: 'চালু করুন',
+  'Activating enrols these people at once. A person added later, or whose certificate lapses, is enrolled again within a few hours, with a new due date.':
+    'চালু করলে এঁরা সঙ্গে সঙ্গে ভর্তি হন। পরে যোগ করা ব্যক্তি, বা যাঁর সনদের মেয়াদ শেষ হয়, কয়েক ঘণ্টার মধ্যে নতুন শেষ তারিখসহ আবার ভর্তি হন।',
+  'Activating it enrols its people on the course, mandatory, with a due date; while active, people added later and certificates that lapse are enrolled again. Closed: it asks for nothing more.':
+    'চালু করলে এর ব্যক্তিরা কোর্সে বাধ্যতামূলকভাবে, শেষ তারিখসহ ভর্তি হন; চালু থাকাকালে পরে যোগ করা ব্যক্তি ও মেয়াদোত্তীর্ণ সনদধারীরা আবার ভর্তি হন। বন্ধ: আর কিছু চায় না।',
   Active: 'সক্রিয়',
   Advanced: 'উচ্চতর',
   'Against the course’s pass mark, once the answers are in.':
@@ -25,6 +30,8 @@ export const bn: Readonly<Record<string, string>> = {
     'নিবন্ধ পৃষ্ঠাতেই পড়া হয়; ভিডিও দেখা হয়, তার লেখা নিচে থাকে; কুইজ হলো উত্তর দেওয়া ও নম্বর পাওয়া একটি সার্ভে।',
   'An article’s text; for a video, what is said under it.':
     'নিবন্ধের লেখা; ভিডিওর ক্ষেত্রে তার নিচে যা লেখা থাকে।',
+  'An assignment is activated for a published course and at least one person.':
+    'প্রকাশিত কোর্স এবং অন্তত একজন ব্যক্তি থাকলে তবেই নির্ধারণ চালু করা যায়।',
   'An enrolment is completed by itself once every required lesson is done.':
     'সব আবশ্যিক পাঠ শেষ হলে ভর্তি নিজে থেকেই সম্পন্ন হয়।',
   'An enrolment starts by itself with its first lesson done.':
@@ -32,15 +39,21 @@ export const bn: Readonly<Record<string, string>> = {
   Answered: 'উত্তর দেওয়া হয়েছে',
   'Anyone may enrol': 'যে কেউ ভর্তি হতে পারেন',
   Article: 'নিবন্ধ',
+  Assignment: 'নির্ধারণ',
   Beginner: 'প্রাথমিক',
+  'By when mandatory training is to be completed.': 'বাধ্যতামূলক প্রশিক্ষণ যে তারিখের মধ্যে শেষ করতে হবে।',
   Certificate: 'সনদ',
   'Certificate lapsed': 'সনদের মেয়াদ শেষ',
   'Certificate of completion': 'কোর্স সম্পন্নের সনদ',
   'Certificate valid for (months)': 'সনদের মেয়াদ (মাস)',
   'Checked at': 'যাচাইয়ের ঠিকানা',
+  Close: 'বন্ধ করুন',
+  Closed: 'বন্ধ',
   Company: 'প্রতিষ্ঠান',
   Completed: 'সম্পন্ন',
   Content: 'বিষয়বস্তু',
+  'Counted from the day the assignment applies to a person: when it is activated, when they are added, or when their certificate lapses.':
+    'যেদিন থেকে নির্ধারণটি ব্যক্তির জন্য প্রযোজ্য হয় সেদিন থেকে গোনা হয়: চালু করার দিন, তাঁকে যোগ করার দিন, বা তাঁর সনদের মেয়াদ শেষের দিন।',
   Course: 'কোর্স',
   'Course completed by a person': 'একজন কোর্স সম্পন্ন করেছেন',
   'Course outline': 'কোর্সের রূপরেখা',
@@ -58,6 +71,8 @@ export const bn: Readonly<Record<string, string>> = {
   Done: 'সম্পন্ন',
   Draft: 'খসড়া',
   Drafts: 'খসড়া',
+  Due: 'শেষ তারিখ',
+  'Due within (days)': 'যত দিনের মধ্যে',
   Enrolled: 'ভর্তি',
   'Enrolled until the first lesson is done, in progress until the last required one is; then completed, with its certificate. Lapsed once the certificate’s validity has run out. The server moves it.':
     'প্রথম পাঠ শেষ না হওয়া পর্যন্ত ভর্তি, শেষ আবশ্যিক পাঠ শেষ না হওয়া পর্যন্ত চলমান; তারপর সনদসহ সম্পন্ন। সনদের মেয়াদ শেষ হলে অকার্যকর। সার্ভার এটি এগিয়ে নেয়।',
@@ -65,9 +80,12 @@ export const bn: Readonly<Record<string, string>> = {
   Enrolments: 'ভর্তি',
   'Enrolments by course': 'কোর্স অনুযায়ী ভর্তি',
   'Enrolments by status': 'অবস্থা অনুযায়ী ভর্তি',
+  'Fire safety for everyone, 2027.': 'সবার জন্য অগ্নি নিরাপত্তা, ২০২৭।',
   'For a quiz: the survey whose questions are asked. Give its choices points; the lesson is done when a try reaches the course’s pass mark.':
     'কুইজের জন্য: যে সার্ভের প্রশ্ন করা হয়। তার বিকল্পগুলোতে নম্বর দিন; কোনো চেষ্টা কোর্সের পাস নম্বরে পৌঁছালে পাঠ সম্পন্ন হয়।',
   'From the course’s validity; empty: for good.': 'কোর্সের মেয়াদ থেকে; ফাঁকা: মেয়াদহীন।',
+  'Given by an assignment: the person must complete it by its due date.':
+    'নির্ধারণের মাধ্যমে দেওয়া: ব্যক্তিকে শেষ তারিখের মধ্যে এটি সম্পন্ন করতে হবে।',
   'Given when the course is completed: numbered, sealed and signed. Anyone holding it checks it at its address; it lapses when its validity has run out.':
     'কোর্স সম্পন্ন হলে দেওয়া হয়: নম্বরযুক্ত, সিল করা ও স্বাক্ষরিত। যাঁর কাছে এটি আছে তিনি এর ঠিকানায় যাচাই করতে পারেন; মেয়াদ শেষ হলে এটি অকার্যকর হয়।',
   'has completed the course': 'নিচের কোর্সটি সম্পন্ন করেছেন',
@@ -100,6 +118,9 @@ export const bn: Readonly<Record<string, string>> = {
   'Lessons with the same section are shown together.': 'একই অংশের পাঠগুলো একসঙ্গে দেখানো হয়।',
   Level: 'স্তর',
   Link: 'লিংক',
+  Mandatory: 'বাধ্যতামূলক',
+  'Mandatory training': 'বাধ্যতামূলক প্রশিক্ষণ',
+  'Mandatory training overdue': 'বাধ্যতামূলক প্রশিক্ষণ বকেয়া',
   Mine: 'আমার',
   Minutes: 'মিনিট',
   'My learning': 'আমার শেখা',
@@ -112,6 +133,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Page {{page}} of {{pages}}': 'পৃষ্ঠা {{page}} / {{pages}}',
   'Pass mark %': 'পাস নম্বর %',
   Passed: 'উত্তীর্ণ',
+  People: 'ব্যক্তিবর্গ',
   Person: 'ব্যক্তি',
   Progress: 'অগ্রগতি',
   'Progress %': 'অগ্রগতি %',
@@ -124,6 +146,8 @@ export const bn: Readonly<Record<string, string>> = {
   'Quiz attempts': 'কুইজের চেষ্টা',
   'Recorded by the server as the person finishes lessons: nobody types it.':
     'ব্যক্তি পাঠ শেষ করলে সার্ভার নথিভুক্ত করে: কেউ এটি হাতে লেখেন না।',
+  'Records must reference shared records or records of their own company.':
+    'রেকর্ডে শুধু অভিন্ন রেকর্ড বা নিজ প্রতিষ্ঠানের রেকর্ড উল্লেখ করা যায়।',
   Required: 'আবশ্যিক',
   Response: 'উত্তর',
   Responsible: 'দায়িত্বপ্রাপ্ত',
@@ -141,6 +165,8 @@ export const bn: Readonly<Record<string, string>> = {
   'Seal {{seal}}': 'সিল {{seal}}',
   'Sealed content': 'সিল করা বিষয়বস্তু',
   Section: 'অংশ',
+  'Set by an assignment: by when the course is to be completed.':
+    'নির্ধারণের মাধ্যমে ঠিক হয়: কোর্সটি কবে নাগাদ সম্পন্ন করতে হবে।',
   Signature: 'স্বাক্ষর',
   Started: 'শুরু',
   State: 'অবস্থা',
@@ -165,7 +191,13 @@ export const bn: Readonly<Record<string, string>> = {
   'This person is enrolled on this course already.': 'এই ব্যক্তি আগেই এই কোর্সে ভর্তি আছেন।',
   'This try exists already.': 'এই চেষ্টা আগেই আছে।',
   Title: 'শিরোনাম',
+  'Told it is overdue': 'বকেয়ার কথা জানানো হয়েছে',
+  'Told the certificate lapses': 'সনদের মেয়াদ শেষের কথা জানানো হয়েছে',
   Topic: 'বিষয়',
+  'Training assignment': 'প্রশিক্ষণ নির্ধারণ',
+  'Training is due within 0 to 730 days.': 'প্রশিক্ষণ ০ থেকে ৭৩০ দিনের মধ্যে শেষ করতে হয়।',
+  'Training made mandatory': 'প্রশিক্ষণ বাধ্যতামূলক করা হয়েছে',
+  'Training matrix': 'প্রশিক্ষণ ম্যাট্রিক্স',
   Try: 'চেষ্টা',
   'Updated At': 'হালনাগাদের সময়',
   'Updated By': 'হালনাগাদ করেছেন',
@@ -178,6 +210,8 @@ export const bn: Readonly<Record<string, string>> = {
     'এই চেষ্টার উত্তর যেখানে দেওয়া হয়, একবার। শিক্ষার্থী সার্ভের নিজস্ব রেকর্ড পড়তে পারেন না, তাই ঠিকানাটি এখানে রাখা হয়।',
   'Who answers for the course’s content.': 'কোর্সের বিষয়বস্তুর দায়িত্ব যাঁর।',
   'Who may take it': 'কে করতে পারেন',
+  'Who must complete it': 'কাদের সম্পন্ন করতে হবে',
+  'Who must complete the course.': 'যাঁদের কোর্সটি সম্পন্ন করতে হবে।',
   'Who sees the course and enrols, and whether its lessons are taken in order. The time is the sum of its lessons’.':
     'কে কোর্সটি দেখেন ও ভর্তি হন, আর পাঠগুলো ক্রমানুসারে করতে হয় কি না। সময় হলো পাঠগুলোর যোগফল।',
 };

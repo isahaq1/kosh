@@ -2497,6 +2497,19 @@ follow.
   at its address goes by the date at once): the enrolment becomes history, `elearning.certificate.lapsed` is
   emitted, and the person takes the course again — a new enrolment, a new certificate.
 
+- **Mandatory training** (Learning › Mandatory training, for Learning managers): an assignment names a course,
+  the people who must complete it and *Due within (days)*. **Activate** enrols them at once, mandatory, each with
+  a due date; someone enrolled already keeps their progress and gets the date. While it is active the server keeps
+  it true every few hours — a person added later (or at once with `POST /api/v1/learning/assignments/:id/apply`),
+  and a person whose certificate lapsed, are enrolled again with a new due date. A person sees *Mandatory* and the
+  date on their course; nobody moves their own date.
+- **Told once**: overdue training (the event `elearning.training.overdue`, and a notification to the person), and
+  a certificate that lapses within 30 days — each in the person's language, English or Bangla.
+- **The training matrix** (Learning › Training matrix): every person an active assignment names against every
+  mandatory course — *Valid* (until when), *Due* (by when, with the progress), *Overdue*, *Lapsed*, or *Not
+  enrolled* — with the totals, and **Download as Excel** (`GET /api/v1/learning/matrix?format=xlsx`). For Learning
+  managers only.
+
 | Route | What it does |
 | --- | --- |
 | `GET /api/v1/learning/catalogue` | the courses one may take, with one's own progress |

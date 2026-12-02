@@ -668,6 +668,37 @@ Part 3 is built in two halves: certificates first, then mandatory training with 
 - **Next**: part 3b, mandatory training (assignments with due dates, overdue told once, renewal before a
   certificate lapses) and the training matrix.
 
+### Implementation notes — part 3b, mandatory training and the matrix (2026-12-02)
+
+- **An assignment** (`elearning.assignment`: a course, people, `dueDays`; draft → active → closed, for Learning
+  managers only) is a small document, so that *Activate* is a step with its guard — a published course and at
+  least one person — and its `after`, which applies it at once as the system. There is no hook after a save, so a
+  person added to an active assignment is enrolled by the six-hourly job or by `POST …/assignments/:id/apply`.
+- **Applying** (`applyAssignment`): each named, active person without a current enrolment on the course gets one —
+  mandatory, due today plus `dueDays`; one enrolled by themselves and not finished becomes mandatory with that
+  date; one who completed it by themselves counts, and is mandatory to keep. Since a lapsed enrolment is no longer
+  current, **a lapsed certificate is enrolled again by the same rule** — the renewal. Different from §4c: the
+  person is reminded 30 days before the certificate lapses and enrolled again when it does, not before — one
+  current enrolment a person and course stays true.
+- **Told once** (`tellPeople`, flags on the enrolment): overdue mandatory training emits
+  `elearning.training.overdue` and notifies the person (`automation.notify`); a certificate within
+  `EXPIRY_NOTICE_DAYS` of its end notifies its holder; texts in English and Bangla by the person's language.
+- **The job**: every six hours per company — certificates lapse, assignments are applied, people are told.
+- **The matrix** (`trainingMatrix`, `GET /api/v1/learning/matrix`, `?format=xlsx`; the page `elearning.Matrix`):
+  the people and courses of the active assignments; a cell from the person's current enrolment (valid with its
+  date, due or overdue with its date and progress), from a lapsed one when there is no other, *missing* when none
+  exists yet; lapsed by the date whether or not the job has run; the totals.
+- **Tests**: the notices in both languages; an assignment refused to learners, to a draft course and with nobody
+  named; activation enrolling at once with the due date and not twice, the date written by nobody; a person added
+  later enrolled when applied, by managers only; the matrix refused to learners, its cells and totals, its
+  workbook; overdue told once with its event and notification, an expiring certificate told once; a lapsed
+  certificate shown as lapsed, then enrolled again with a new date; a closed assignment asking for nothing. E2E:
+  an assignment activated, the matrix showing the person due then valid, the person's card saying *Mandatory*
+  with its date.
+- **Left**: the manager told of overdue training, and assignments by department and employment type — both need
+  Workforce, so they come with the bridge (part 4).
+- **Next**: part 4, the bridge `elearning_hr`.
+
 ## 5. Open questions
 
 1. The order of §2 — is Quality first right, or does Fleet or Campaigns matter more now?

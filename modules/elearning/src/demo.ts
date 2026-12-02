@@ -193,6 +193,7 @@ export async function elearningDemo(ctx: DemoContext): Promise<string> {
     return { fire, selling, quizId, questions };
   });
   if (made === null) return 'Learning: nothing made';
+  const courses = made;
   // What Rahim did, recorded the way the routes record it: as the system.
   await ctx.system('learning demo: enrolments and lessons done', async (raw) => {
     const su = raw as Env;
@@ -235,5 +236,23 @@ export async function elearningDemo(ctx: DemoContext): Promise<string> {
       if (sent.ok) await recordQuizResponse(su, sent.response);
     }
   });
-  return 'Learning: a fire safety course open to everyone that Rahim is half way through, a sales course given to him and completed with its quiz passed at the second try, and a draft';
+  // Fire safety is mandatory for Rahim: his enrolment, half done, gets its due date.
+  await ctx.as(NAFISA, async (raw) => {
+    const env = raw as Env;
+    const made = await env.model('elearning.assignment').create([
+      {
+        name: 'Fire safety for everyone',
+        course: courses.fire,
+        dueDays: 30,
+        users: { set: [rahim] },
+      },
+    ] as never);
+    await env.flush();
+    await env
+      .model('elearning.assignment')
+      .browse(made.ids as never)
+      .activate();
+    await env.flush();
+  });
+  return 'Learning: a fire safety course open to everyone that Rahim is half way through, a sales course given to him and completed with its quiz passed at the second try, a fire safety assignment that makes it mandatory for him, and a draft';
 }

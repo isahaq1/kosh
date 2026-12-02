@@ -198,7 +198,7 @@ test('enrolled once; lessons in order; the server records progress, the start an
   });
   expect(events).toHaveLength(1);
   const catalogue = await call('GET', `${L}/catalogue`, 'rahim');
-  expect(catalogue.json.courses[0].enrolment).toEqual({ state: 'completed', progress: 100 });
+  expect(catalogue.json.courses[0].enrolment).toMatchObject({ state: 'completed', progress: 100 });
 });
 
 test('nobody types progress: not the learner, not a manager, and the steps are the server’s', async () => {
