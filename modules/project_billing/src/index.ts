@@ -16,6 +16,7 @@ import { defineModule } from '@kosh/modules-sdk';
 import { product } from '@kosh/product';
 import { project } from '@kosh/project';
 import { projectAccount } from '@kosh/project_account';
+import type { ModuleContext } from '@kosh/server';
 import { action, field, form, list, pivot, search, stat } from '@kosh/views';
 import type { Env } from './.kosh/bindings.js';
 import { projectBillingDemo } from './demo.js';
@@ -30,6 +31,7 @@ import {
   removeBillingGuards,
   Statement,
 } from './module.js';
+import { registerBillingRoutes } from './routes.js';
 
 export {
   BillingMilestone,
@@ -61,6 +63,8 @@ export const projectBilling: ReturnType<typeof defineModule> = defineModule({
   kosh: '^0.1.0',
   depends: [project, projectAccount, accounting, product, messaging],
   bridge: [project, accounting],
+  // The week's timesheet submitted in one step (RFC 0041 item 2).
+  routes: (context: ModuleContext) => registerBillingRoutes(context),
   standard: {
     waive: [
       {

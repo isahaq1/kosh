@@ -537,3 +537,46 @@ test('revenue recognition books the work in progress on the day and reverses it 
   for (const who of ['pia', 'rafi', 'bob'])
     expect((await call('GET', R, who)).status, who).toBe(403);
 });
+
+test('the week’s grid: a week is submitted in one step, and its hours are then locked (RFC 0041 item 2)', async () => {
+  const W = '/api/v1/timesheets';
+  const monday = '2028-03-06';
+  const cell = async (date: string, hours: string) => {
+    const res = await erp.call('PUT' as 'POST', `${W}/cell`, 'sumi', {
+      task: ids['analysis'],
+      date,
+      hours,
+    });
+    return { status: res.status, json: res.json as Json };
+  };
+  expect((await cell('2028-03-06', '4')).status).toBe(200);
+  expect((await cell('2028-03-07', '3.5')).status).toBe(200);
+  // What is still to submit, then all of it in one step.
+  expect((await call('GET', `${W}/week/submit?date=2028-03-08`, 'sumi')).json).toEqual({
+    count: 2,
+    hours: '7.50',
+  });
+  // Another person's week has nothing of hers.
+  expect((await call('GET', `${W}/week/submit?date=${monday}`, 'rafi')).json.count).toBe(0);
+  const submitted = await call('POST', `${W}/week/submit`, 'sumi', { date: '2028-03-09' });
+  expect(submitted.status, JSON.stringify(submitted.json)).toBe(200);
+  expect(submitted.json).toEqual({ submitted: 2 });
+  expect((await call('POST', `${W}/week/submit`, 'sumi', { date: monday })).status).toBe(409);
+
+  // The grid shows them locked, and a locked cell is not changed.
+  const week = await call('GET', `${W}/week?date=${monday}`, 'sumi');
+  expect(week.status, JSON.stringify(week.json)).toBe(200);
+  expect(week.json.rows[0].cells).toEqual({
+    '2028-03-06': { hours: '4.00', lines: 1, locked: true },
+    '2028-03-07': { hours: '3.50', lines: 1, locked: true },
+  });
+  const refused = await cell('2028-03-06', '8');
+  expect(refused.status).toBe(409);
+  expect(refused.json.type).toContain('locked');
+  // A day not submitted is still hers to fill.
+  expect((await cell('2028-03-08', '2')).status).toBe(200);
+  expect((await call('GET', `${W}/week/submit?date=${monday}`, 'sumi')).json).toEqual({
+    count: 1,
+    hours: '2.00',
+  });
+});

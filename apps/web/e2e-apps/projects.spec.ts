@@ -5,6 +5,7 @@
  */
 import { totp } from '@kosh/server';
 import { expect, type Page, test } from '@playwright/test';
+import { choose } from '../e2e/support.js';
 
 const PASSWORD = 'correct horse battery';
 const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
@@ -282,4 +283,84 @@ test('duplicate from the form (RFC 0023 R1): the copy opens, with a new number',
   await expect(page).not.toHaveURL(original);
   await expect(page).toHaveURL(/projects\.action_projects\/\d+$/);
   await expect(page.getByRole('heading', { name: 'Copy me' })).toBeVisible();
+});
+
+test('my week: hours typed into the grid with the keyboard, and a timer the server keeps (RFC 0041)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const headers = { 'x-csrf-token': csrf ?? '' };
+  const project = await page.request.post('/api/v1/models/project.project', {
+    headers,
+    data: { name: 'E2E Week project' },
+  });
+  expect(project.status(), await project.text()).toBeLessThan(300);
+  const projectId = ((await project.json()) as { id: number }).id;
+  for (const name of ['E2E grid design', 'E2E grid build']) {
+    const task = await page.request.post('/api/v1/models/project.task', {
+      headers,
+      data: { name, project: projectId },
+    });
+    expect(task.status(), await task.text()).toBeLessThan(300);
+  }
+
+  await page.goto('/projects/a/projects.action_week');
+  await expect(page.getByRole('heading', { name: 'My week' })).toBeVisible();
+  // Two tasks added to the grid.
+  const add = page.getByRole('textbox', { name: 'Add a task' });
+  for (const name of ['E2E grid design', 'E2E grid build']) {
+    await add.fill(name);
+    await page.getByRole('region', { name: 'Add a task' }).getByRole('button', { name }).click();
+  }
+  const grid = page.getByRole('table', { name: 'My week' });
+  const design = grid.getByRole('row', { name: /E2E grid design/ });
+  const build = grid.getByRole('row', { name: /E2E grid build/ });
+  // Typed like a spreadsheet: Enter sends the cell and goes down, the arrow goes right.
+  const first = design.getByRole('textbox').first();
+  await first.click();
+  await page.keyboard.type('2');
+  await page.keyboard.press('Enter');
+  await expect(build.getByRole('textbox').first()).toBeFocused();
+  await page.keyboard.type('1:30');
+  await page.keyboard.press('ArrowRight');
+  await expect(build.getByRole('textbox').nth(1)).toBeFocused();
+  // Kept by the server: the totals, and still there after a reload.
+  await expect(design.getByRole('cell').last()).toHaveText('2');
+  await expect(build.getByRole('cell').last()).toHaveText('1.5');
+  await page.reload();
+  await expect(
+    grid
+      .getByRole('row', { name: /E2E grid design/ })
+      .getByRole('textbox')
+      .first(),
+  ).toHaveValue('2');
+  await expect(
+    grid
+      .getByRole('row', { name: /E2E grid build/ })
+      .getByRole('textbox')
+      .first(),
+  ).toHaveValue('1.5');
+
+  // The timer: started on a task, still running after a reload, stopped into the grid.
+  const timer = page.getByRole('region', { name: 'Timer' });
+  await expect(timer).toContainText('No timer is running');
+  await page.getByRole('button', { name: 'Start the timer on E2E grid design' }).click();
+  await expect(timer.getByRole('timer')).toBeVisible();
+  await expect(timer).toContainText('E2E grid design');
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Timer' }).getByRole('timer')).toBeVisible();
+  await page.getByRole('region', { name: 'Timer' }).getByRole('button', { name: 'Stop' }).click();
+  await expect(page.getByRole('region', { name: 'Timer' })).toContainText('No timer is running');
+  // A few seconds are logged, rounded up: the design task has more than its 2 hours now.
+  const total = await grid
+    .getByRole('row', { name: /E2E grid design/ })
+    .getByRole('cell')
+    .last()
+    .textContent();
+  expect(Number(total)).toBeGreaterThan(2);
+
+  // In Bangla.
+  await choose(page, 'Language', 'বাংলা');
+  await expect(page.getByRole('heading', { name: 'আমার সপ্তাহ' })).toBeVisible();
 });

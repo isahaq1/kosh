@@ -366,6 +366,7 @@ const EMPTY_BY_NATURE: Readonly<Record<string, string>> = {
   payment_transaction: 'made when a customer pays online',
   portal_signature: 'a customer signs in the quotation portal, which the demo does not install',
   pos_display: 'written by a register while it sells with a customer display open',
+  project_timer: 'a timer exists only while a person has one running',
   report_output: 'made when a scheduled report runs',
   report_output_res_users_rel: 'made when a scheduled report runs',
   shutro_dead_event: 'events the running server could not handle',

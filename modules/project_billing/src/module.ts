@@ -321,7 +321,41 @@ export const TimesheetBilling = extendModel('project.timesheet', {
       message: 'Submitted and approved hours do not change: reopen them first.',
     },
   },
+  overrides: {
+    // The week's grid (RFC 0041 item 2) shows these locked: hours that are submitted or approved.
+    lockedLines: async function (this: unknown, next: () => Promise<number[]>): Promise<number[]> {
+      const before = await next();
+      const lines = this as Records<'project.timesheet'>;
+      return [
+        ...new Set([
+          ...before,
+          ...(await submittedHours(lines.env as unknown as Env, lines.ids as readonly number[])),
+        ]),
+      ];
+    },
+  },
 });
+
+/**
+ * The hours of a person's week that are still to submit (never submitted, or refused): what *Submit the week*
+ * sends for approval. As the person: their own lines.
+ */
+export async function weekToSubmit(
+  env: Env,
+  monday: string,
+): Promise<Records<'project.timesheet'>> {
+  const to = new Date(Date.parse(`${monday}T00:00:00Z`) + 6 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  return env.model('project.timesheet').search({
+    where: {
+      user: env.uid,
+      date: { gte: monday, lte: to },
+      approval: { in: ['draft', 'refused'] },
+    } as never,
+    limit: 1000,
+  }) as unknown as Promise<Records<'project.timesheet'>>;
+}
 
 /** The milestones among `ids` that are on a billing statement. */
 async function onStatement(env: Env, ids: readonly number[]): Promise<number[]> {

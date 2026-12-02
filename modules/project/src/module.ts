@@ -11,6 +11,7 @@ import { contactsShutro } from '@kosh/contacts';
 import { type ChatterContext, messagingShutro, postMessage, setFollower } from '@kosh/messaging';
 import { approvalGuard, permissionsShutro, requestApprovals } from '@kosh/permissions';
 import { orm } from '@kosh/server/orm';
+import { worktimeShutro } from '@kosh/worktime';
 import {
   check,
   compute,
@@ -1957,12 +1958,41 @@ export const ProjectTimesheet = defineModel('project.timesheet', {
       message: 'Timesheet hours are entered in the company’s steps (App settings › Projects).',
     },
   },
+  methods: {
+    /**
+     * The lines among these that may no longer be changed, for the week's grid (RFC 0041 item 2): none here.
+     * Projects billing answers with the hours that are submitted or approved.
+     */
+    lockedLines: method('project.timesheet', async (): Promise<number[]> => []),
+  },
+});
+
+/**
+ * A person's running timer (RFC 0041 item 2): the task and when it started. The server keeps it, so it survives a
+ * closed tab and is stopped from any device; one a person. Written by the timesheet routes only.
+ */
+export const ProjectTimer = defineModel('project.timer', {
+  label: 'Timer',
+  order: ['id desc'],
+  access: { 'project.user': ['read'], 'project.manager': ['read'] },
+  rules: {
+    own: { groups: ['project.user'], perms: ['read'], domain: { user: { $env: 'uid' } } },
+  },
+  fields: {
+    user: f.many2one('res.users', { required: true, ondelete: 'cascade', label: 'Person' }),
+    task: f.many2one('project.task', { required: true, ondelete: 'cascade', label: 'Task' }),
+    startedAt: f.datetime({ required: true, label: 'Started' }),
+    note: f.char({ size: 200, label: 'Note' }),
+  },
+  sqlConstraints: {
+    onePerPerson: { unique: ['user'], message: 'You have a timer running already.' },
+  },
 });
 
 export const projectShutro = defineModule({
   name: 'project',
   version: '0.4.0',
-  depends: [contactsShutro, messagingShutro, permissionsShutro],
+  depends: [contactsShutro, messagingShutro, permissionsShutro, worktimeShutro],
   groups: [
     orm.defineGroup({
       code: 'project.user',
@@ -2006,6 +2036,7 @@ export const projectShutro = defineModule({
     ProjectTask,
     ProjectTaskLink,
     ProjectTimesheet,
+    ProjectTimer,
   ],
   extensions: [CompanyProject],
   // The kanban every installation starts with (theirs to change afterwards).

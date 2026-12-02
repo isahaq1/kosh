@@ -2913,6 +2913,9 @@ importers:
       '@kosh/views':
         specifier: workspace:*
         version: link:../../packages/views
+      '@kosh/worktime':
+        specifier: workspace:*
+        version: link:../worktime
     devDependencies:
       '@tanstack/react-query':
         specifier: ^5.104.3

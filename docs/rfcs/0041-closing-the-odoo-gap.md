@@ -19,7 +19,7 @@ The order puts first what a trading and manufacturing group uses every day, and 
 | # | Area | What is built | Better than Odoo's because | Module |
 | --- | --- | --- | --- | --- |
 | 1 | Learning | Parts 3–4: certificates, mandatory training, the matrix, the bridges — **done 2026-12-02** | RFC 0038 §4c | `elearning`, `elearning_hr` |
-| 2 | Projects | The **timesheet grid** (a week of hours by task, typed like a spreadsheet) and a **timer** started on a task | The timer survives a closed tab and a second device (it is the server's); a week is submitted for approval in one step (RFC 0034's approval of hours) | `project` |
+| 2 | Projects | The **timesheet grid** (a week of hours by task, typed like a spreadsheet) and a **timer** started on a task — **done 2026-12-02** | The timer survives a closed tab and a second device (it is the server's); a week is submitted for approval in one step (RFC 0034's approval of hours) | `project` |
 | 3 | Sales and CRM | **Sales teams** with members, targets and assignment of deals in turn or by load; **commission plans** | Commissions are computed by the server from invoiced and *paid* amounts by rules in the formula language of Payroll, shown to each salesperson with the lines behind every figure, and paid through a payroll input — not a spreadsheet | `crm`, `sales`, new `sale_commission` |
 | 4 | Inventory | **Barcode operations on a phone**: receive, pick, pack, move and count by scanning, offline-tolerant; **batch and wave picking** | One scan screen for every operation, working without the network and replayed once (as the Counter does); a wave says the walk through the locations in order | `stock`, new `stock_barcode` |
 | 5 | Manufacturing | **Subcontracting**: a bill made by a vendor from components we send; **engineering change orders** on bills | The components at the subcontractor are stock we still own, valued and counted; an ECO is approved through the Approvals engine and applies a bill's new revision on a date, with what changes shown as a difference | `production`, new `production_subcontract` |
@@ -102,6 +102,82 @@ Everything else needs nothing but this repository.
 1. The timer (model, routes, the forgotten-timer rule, the rounding setting) and the week's routes.
 2. The page *My week*: the grid with the keyboard, expected hours, the timer in its header; English and Bangla.
 3. Projects billing: locked cells and *Submit the week*.
+
+### Implementation notes — item 2 (2026-12-02)
+
+- **The rules, as pure functions** (`modules/project/src/timesheets.ts`): `parseHours` (`1.5`, `1,5`, `1:30`),
+  `roundUpHours` (seconds up to the company's timesheet step — the existing *Timesheets in steps of* setting, a
+  hundredth of an hour without one — so no new setting was needed), `timerEnd` (stopped the same day within 12
+  hours: when stopped; otherwise forgotten: the end of that day's working hours, or midnight or the 12-hour cap
+  for one started after hours).
+- **`project.timer`**: the task, when it started, a note; one a person (a unique index), read by its person only,
+  private to the routes (`privateModels`). Starting one stops and logs the running one. Stopping logs **as the
+  person** — so what they may not log is refused — on the day the timer started in the working calendar's time
+  zone: added to that day's one line of the task, else a new line (with the note, and *timer stopped by itself*
+  when it was forgotten).
+- **The week** (`GET /api/v1/timesheets/week`): the person's lines grouped by task into cells (hours, how many
+  lines, locked), last week's tasks proposed empty, each day's logged against expected from `scheduleOf` (Projects
+  now depends on Working time), the running timer. It opens a system scope for the calendar and the step, so the
+  route is declared writing — a first version did not, and failed on its first call, found by the test.
+- **A cell** (`PUT …/cell`): creates, changes or removes its one line as the person; a cell with several lines is
+  refused (409 `several-lines`), a locked one too (409 `locked`); hours off the company's step are refused by the
+  timesheet's own check.
+- **Locks and submitting** (Projects billing): `project.timesheet` got the hook `lockedLines` (none by default);
+  Projects billing overrides it with the hours that are submitted or approved. `GET | POST
+  /api/v1/timesheets/week/submit` says what of a week is still to submit and submits it in one step, each line
+  taking its own `submit` step.
+- **The page** *Projects › My week*: the grid with arrows / Enter between cells, the footer of logged against
+  expected, the timer with its clock counted on from the server's seconds, ▶ on each row, *Add a task*, *Submit
+  the week* when Projects billing answers; English and Bangla.
+- **Tests**: the three rules; the week empty then filled, a cell created, changed and removed, refused when not
+  hours; several lines summed and not overwritten; a week private to its person, last week's tasks proposed; the
+  timer one a person, private, logged at 0.84 h for fifty minutes, replaced, discarded; a forgotten timer logged
+  on its day and capped; the step kept by the timer and by a cell; with Projects billing a week submitted in one
+  step and its cells locked. E2E: two tasks added, hours typed with Enter and the arrow, kept after a reload, the
+  timer started, still running after a reload, stopped into the grid; Bangla.
+- **Left out**: a timer started from a task's own form or the palette (it is started from the grid); splitting a
+  timer across midnight (it is logged on the day it started).
+
+## Item 3 — sales teams and commission plans (design, 2026-12-02)
+
+### Sales teams (in Pipeline, `crm`)
+
+- `crm.team` — a name, its **leader**, its **members**, how new deals are given out (`manual`, **in turn**, or
+  **to whoever has the fewest open deals**), and a monthly target.
+- A deal has a team. A new deal without a salesperson — typed in, or made by a website form — is **assigned by
+  the server** by the team's rule, among the members who are active; who got it and why is on the deal's history.
+- A team's **leader reads and reassigns** its deals (a record rule); members keep seeing their own and the
+  unassigned, as today. The team is carried from the deal to the quotation made from it.
+- Better than Odoo's because the rule is the server's and explained — *in turn: after Rahim* — and a member who
+  is away (Approvals' *Away*, Workforce's leave) is skipped when those apps are installed, through a hook.
+
+### Commission plans (a new app, `sale_commission`, on Sales and Accounting)
+
+- `commission.plan` — what is paid for: the **untaxed amount** or the **margin** of invoices, counted when they
+  are **invoiced** or — the default — when they are **paid**, per month or quarter; and its **tiers**: from this
+  much of the period's total (an amount, or a share of the person's target), this rate.
+- `commission.assignment` — a plan given to a salesperson from a date, with their target.
+- `commission.statement` — a salesperson's period: **made by the server** from the posted invoices of their
+  orders, one line per invoice with the amount that counts, the tier it fell in and the commission; credit notes
+  count against it (a clawback, also in a later period). Draft → approved by a Sales manager (never their own) →
+  paid. A salesperson reads **their own** statements, with every line; nobody types a figure.
+- Different from the list in §2: rates are **tiers kept as data**, not formulas in Payroll's language — a tier
+  table is what a salesperson can check by hand, and it keeps the app free of Payroll.
+- Better than Odoo's because commission follows **money received**, not orders hoped for; every figure has its
+  lines; a credit note takes commission back by itself.
+
+### Bridge to Payroll (`sale_commission_payroll`)
+
+An approved statement becomes a **payroll input** of the person, once; the statement is paid when the payroll
+run that carries it is approved.
+
+### Parts
+
+1. Sales teams: the model, assignment in turn and by load with its reason, the leader's rule, the team on
+   quotations; English and Bangla.
+2. `sale_commission`: plans with tiers, assignments, statements computed from paid invoices with their lines,
+   approval; the salesperson's own view.
+3. Credit notes clawed back, the statement printed, the Payroll bridge.
 
 ## 5. Open questions
 

@@ -562,6 +562,25 @@ project on that day, else their role's default; the project adds them up as its 
 timesheet's cost and a project's labour cost are Projects managers' to see and set — the server leaves them out for
 everyone else.
 
+**My week and the timer** (RFC 0041). Projects › **My week** is the week's timesheet as a grid: a row per task, a
+column per day, the hours typed like a spreadsheet (`1.5` or `1:30`; the arrows and Enter move between cells). Under
+each day, the hours logged beside what the person's **working calendar expects**; last week's tasks are proposed,
+and *Add a task* brings any other. A cell edits the one entry behind it; a day with several entries on a task shows
+their sum and is opened in Timesheets, never overwritten. **▶** on a row starts the **timer**, which the server
+keeps: it survives a closed tab, is stopped from any device, and one person has one — starting another stops and
+logs the first. *Stop* writes the hours on the day it started, rounded up to the company's timesheet step. A
+**forgotten** timer does not log a night: it counts until the end of that day's working hours (or midnight, or 12
+hours, for one started after hours) and says so on the entry. With **Projects billing**, hours already submitted or
+approved are locked in the grid, and **Submit the week** sends the rest for approval in one step.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/v1/timesheets/week?date=` | the week: days with expected hours, rows with their cells, totals, the timer |
+| `PUT /api/v1/timesheets/cell` | `{ task, date, hours }`: creates, changes or removes the cell's one entry |
+| `GET` / `POST /api/v1/timesheets/timer` | the running timer / starts one on `{ task, note? }` |
+| `POST /api/v1/timesheets/timer/stop` · `/discard` | stops and logs it / drops it |
+| `GET` / `POST /api/v1/timesheets/week/submit` | Projects billing: what is still to submit / submits the week |
+
 **Money and health.** A project's **budget** is its lines (what for, a category, a phase or work package, planned).
 Its **actual cost** is labour plus the costs **booked** on its cost centre; **committed** costs are purchase orders on
 it not billed yet; what is **left in the budget** is the budget less both. With Accounting, the bridge

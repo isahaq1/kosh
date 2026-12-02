@@ -134,6 +134,7 @@ test('installing Projects brings its dependencies and the stages', async () => {
     'project',
     'reporting',
     'storage',
+    'worktime',
   ]);
   expect(Object.keys(stages)).toEqual(['New', 'In progress', 'Done']);
   expectStatus(await call('GET', '/api/v1/models/project.project', 'bob'), 403);

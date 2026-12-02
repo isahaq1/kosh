@@ -53,7 +53,8 @@
     "@kosh/reporting": "workspace:*",
     "@kosh/server": "workspace:*",
     "@kosh/ui": "workspace:*",
-    "@kosh/views": "workspace:*"
+    "@kosh/views": "workspace:*",
+    "@kosh/worktime": "workspace:*"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.1",

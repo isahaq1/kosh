@@ -11,6 +11,7 @@ import { permissions } from '@kosh/permissions';
 import { reporting } from '@kosh/reporting';
 import type { ModuleContext } from '@kosh/server';
 import { action, calendar, form, gantt, hierarchy, kanban, list, pivot, search } from '@kosh/views';
+import { worktime } from '@kosh/worktime';
 import type { Env } from './.kosh/bindings.js';
 import { projectDemo, SUPPORT_PROJECT } from './demo.js';
 import {
@@ -35,6 +36,7 @@ import {
   projectShutro,
 } from './module.js';
 import { registerProjectRoutes } from './routes.js';
+import { registerTimesheetRoutes } from './timesheets.js';
 
 export { SUPPORT_PROJECT } from './demo.js';
 export {
@@ -65,9 +67,20 @@ export {
 } from './module.js';
 export { mondayOf, refreshProjects, shiftDate, workload } from './routes.js';
 export { criticalPath, type PlanTask, type Scheduled, scheduleOf, slipMoves } from './schedule.js';
+export {
+  parseHours,
+  roundUpHours,
+  stopTimer,
+  TIMER_CAP_HOURS,
+  type TimesheetStep,
+  timerEnd,
+  type WeekRow,
+} from './timesheets.js';
 
 export const project: ReturnType<typeof defineModule> = defineModule({
   shutro: projectShutro,
+  // A running timer is the timesheet routes' own (RFC 0041 item 2): not served as a model.
+  privateModels: ['project.timer'],
   kosh: '^0.1.0',
   hooks: { demo: projectDemo },
   // Defaults for tasks and timesheets (RFC 0020), per company.
@@ -141,8 +154,11 @@ export const project: ReturnType<typeof defineModule> = defineModule({
       },
     },
   ],
-  depends: [contacts, messaging, permissions, reporting],
-  routes: (context: ModuleContext) => registerProjectRoutes(context),
+  depends: [contacts, messaging, permissions, reporting, worktime],
+  routes: (context: ModuleContext) => {
+    registerProjectRoutes(context);
+    registerTimesheetRoutes(context);
+  },
   // A plan is decided by its sponsor (a Projects manager when there is none), and a large one by a manager too.
   approvals: [
     {
@@ -468,6 +484,7 @@ export const project: ReturnType<typeof defineModule> = defineModule({
       views: ['list', 'form'],
     }),
     'projects.action_workload': { type: 'client', page: 'projects.Workload', label: 'Workload' },
+    'projects.action_week': { type: 'client', page: 'projects.Week', label: 'My week' },
     'projects.action_risks': action(ProjectRisk, {
       label: 'Risks',
       views: ['list', 'kanban', 'form'],
@@ -582,6 +599,13 @@ export const project: ReturnType<typeof defineModule> = defineModule({
       label: 'Stages',
       action: 'projects.action_stages',
       sequence: 1,
+    },
+    {
+      id: 'projects.week',
+      parent: 'projects.root',
+      label: 'My week',
+      action: 'projects.action_week',
+      sequence: 2.4,
     },
     {
       id: 'projects.workload',

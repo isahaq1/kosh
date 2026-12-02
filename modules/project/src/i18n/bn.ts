@@ -190,6 +190,7 @@ export const bn: Readonly<Record<string, string>> = {
   Mitigation: 'প্রশমন',
   Money: 'অর্থ',
   Months: 'মাস',
+  'My week': 'আমার সপ্তাহ',
   Name: 'নাম',
   'New baseline budget': 'নতুন বেসলাইন বাজেট',
   'New deadline': 'নতুন শেষ সময়',
@@ -197,6 +198,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Next week': 'আগামী সপ্তাহ',
   Normal: 'সাধারণ',
   'Not sub-tasks': 'উপ-কাজ নয়',
+  Note: 'নোট',
   Notes: 'নোট',
   Number: 'নম্বর',
   Objectives: 'উদ্দেশ্য',
@@ -329,6 +331,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Start the project': 'প্রকল্প শুরু করুন',
   'Start the project? It is made from the plan, with its dates as the baseline.':
     'প্রকল্প শুরু করবেন? এটি পরিকল্পনা থেকে তৈরি হবে, এর তারিখগুলো বেসলাইন হিসেবে থাকবে।',
+  Started: 'শুরু',
   State: 'অবস্থা',
   Status: 'অবস্থা',
   'Status report': 'অবস্থা প্রতিবেদন',
@@ -386,6 +389,7 @@ export const bn: Readonly<Record<string, string>> = {
     'এই প্রকল্পে তাদের টাইমশিটের ঘণ্টাপ্রতি খরচ; খালি থাকলে: তাদের ভূমিকার ডিফল্ট খরচ।',
   'These dependencies would go round in a circle.': 'এই নির্ভরতাগুলো একটি চক্র তৈরি করবে।',
   'These tasks are linked already.': 'এই কাজগুলো আগেই যুক্ত আছে।',
+  Timer: 'টাইমার',
   Timesheet: 'টাইমশিট',
   'Timesheet hours are entered in the company’s steps (App settings › Projects).':
     'টাইমশিটের ঘণ্টা প্রতিষ্ঠানের নির্ধারিত ধাপে দিতে হয় (অ্যাপ সেটিংস › প্রকল্প)।',
@@ -433,4 +437,5 @@ export const bn: Readonly<Record<string, string>> = {
   'Work packages': 'কাজের প্যাকেজ',
   Workload: 'কাজের চাপ',
   'Written by': 'লিখেছেন',
+  'You have a timer running already.': 'আপনার একটি টাইমার আগে থেকেই চলছে।',
 };
