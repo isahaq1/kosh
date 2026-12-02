@@ -266,6 +266,9 @@ importers:
       '@kosh/sale_account':
         specifier: workspace:*
         version: link:../../modules/sale_account
+      '@kosh/sale_commission':
+        specifier: workspace:*
+        version: link:../../modules/sale_commission
       '@kosh/sale_crm':
         specifier: workspace:*
         version: link:../../modules/sale_crm
@@ -728,6 +731,9 @@ importers:
       '@kosh/sale_account':
         specifier: workspace:*
         version: link:../../modules/sale_account
+      '@kosh/sale_commission':
+        specifier: workspace:*
+        version: link:../../modules/sale_commission
       '@kosh/sale_portal':
         specifier: workspace:*
         version: link:../../modules/sale_portal
@@ -3655,6 +3661,46 @@ importers:
         specifier: ^12.2.1
         version: 12.2.1
 
+  modules/sale_commission:
+    dependencies:
+      '@kosh/accounting':
+        specifier: workspace:*
+        version: link:../accounting
+      '@kosh/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/reporting':
+        specifier: workspace:*
+        version: link:../../packages/reporting
+      '@kosh/sale_account':
+        specifier: workspace:*
+        version: link:../sale_account
+      '@kosh/sales':
+        specifier: workspace:*
+        version: link:../sales
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+    devDependencies:
+      '@kosh/contacts':
+        specifier: workspace:*
+        version: link:../contacts
+      '@kosh/product':
+        specifier: workspace:*
+        version: link:../product
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+
   modules/sale_crm:
     dependencies:
       '@kosh/crm':
@@ -4785,6 +4831,9 @@ importers:
       '@kosh/sale_account':
         specifier: workspace:*
         version: link:../../modules/sale_account
+      '@kosh/sale_commission':
+        specifier: workspace:*
+        version: link:../../modules/sale_commission
       '@kosh/sale_crm':
         specifier: workspace:*
         version: link:../../modules/sale_crm

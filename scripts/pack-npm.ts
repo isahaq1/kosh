@@ -114,6 +114,7 @@ const PACKAGES = [
   'documents',
   'knowledge',
   'elearning',
+  'sale_commission',
   'sign',
   'approvals',
   'pos_stock',

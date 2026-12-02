@@ -2561,3 +2561,31 @@ progress).
   someone who holds a higher one keeps it.
 - **The manager is told**: when a person's mandatory training is overdue, their manager (on the employee record)
   gets a notification, once, in their own language.
+
+## Commissions
+
+*Commissions* (`@kosh/sale_commission`, RFC 0041) pays salespeople on what their orders brought in, with every
+figure traceable to its invoices. It needs Sales and Accounting.
+
+- **A plan** says what is paid for — the **untaxed amount** of invoices, or that amount at the **margin** of their
+  order —, when it counts — when the invoice is **paid** in full (the default: commission follows money received),
+  or when it is **invoiced** —, per **month** or **quarter**, and its **tiers**: from this much of the period's
+  total (an amount, or a share of the salesperson's target), this rate. The rate of the tier reached applies to the
+  whole period.
+- **An assignment** gives a plan to a salesperson from a date, with their target.
+- **A statement** is a salesperson's period, **made by the server** (`POST
+  /api/v1/commissions/statements/compute { date? }`, for Commissions managers): one line per posted invoice of
+  their orders that counts, with the day it counted, what it counts for and its commission; the period's total,
+  the tier reached in words, the rate and the commission. A draft is made again each time, so an invoice paid
+  since comes in; what was not counted in its own period is **caught up** by the next statement; an invoice is on
+  one statement, ever.
+- **Credit notes take commission back.** Of an invoice counted in the same statement, the credit note simply
+  counts against it. Of an invoice an **earlier** statement paid, it takes back at the rate that statement paid —
+  whatever the new period reaches — and does not lower the new period's tier (*Taken back*). Of an invoice not
+  counted yet, it waits for it.
+- **Nobody types a figure**: the lines, the totals and the rate are the system's. A statement is **approved**,
+  then **marked paid**, by a Commissions manager who is **not its salesperson**; an approved statement no longer
+  changes. A salesperson reads **their own** statements and lines.
+
+Roles: **Salesperson** (own statements) and **Commissions manager** (plans, assignments, every statement).
+

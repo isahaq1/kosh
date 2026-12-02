@@ -50,6 +50,7 @@ export type AppName =
   | 'documents'
   | 'knowledge'
   | 'elearning'
+  | 'sale_commission'
   | 'sign'
   | 'approvals'
   | 'sale_project'
@@ -375,6 +376,12 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🎓',
     server: 'elearning',
     web: 'registerElearningWeb',
+  },
+  sale_commission: {
+    label:
+      'Commissions: tiers on invoices that are paid, a statement per salesperson with its lines',
+    icon: '💰',
+    server: 'saleCommission',
   },
   sign: {
     label:

@@ -96,6 +96,7 @@ import { repairAccount } from '@kosh/repair_account';
 import { repairStock } from '@kosh/repair_stock';
 import { installTemplates, reporting } from '@kosh/reporting';
 import { saleAccount } from '@kosh/sale_account';
+import { saleCommission } from '@kosh/sale_commission';
 import { saleCrm } from '@kosh/sale_crm';
 import { salePortal } from '@kosh/sale_portal';
 import { saleProject } from '@kosh/sale_project';
@@ -312,6 +313,7 @@ const CATALOGUE = [
   documents,
   knowledge,
   elearning,
+  saleCommission,
   sign,
   approvals,
   accountAsset,
@@ -377,6 +379,7 @@ await applyApps(
         'documents',
         'knowledge',
         'elearning',
+        'sale_commission',
         'sign',
         'approvals',
         'account_asset',
@@ -481,6 +484,7 @@ for (const [login, name, groups] of [
       'documents.manager',
       'knowledge.manager',
       'elearning.manager',
+      'sale_commission.manager',
       'sign.manager',
       'messaging.user',
       'reporting.user',

@@ -172,6 +172,7 @@ test('every app with demo data loaded it, once', async () => {
     'repair',
     'reporting',
     'sale_account',
+    'sale_commission',
     'sale_project',
     'sale_stock',
     'sales',
@@ -215,7 +216,7 @@ test('every app with demo data loaded it, once', async () => {
     text: 'SELECT count(*)::text AS n FROM kosh_module WHERE demo_at IS NOT NULL',
     params: [],
   });
-  expect(Number(marks[0]?.n)).toBe(69);
+  expect(Number(marks[0]?.n)).toBe(70);
 });
 
 test('the salesperson sees the orders and the invoices made from them; the buyer the approvals', async () => {
@@ -228,13 +229,15 @@ test('the salesperson sees the orders and the invoices made from them; the buyer
     'draft',
     // Filled from the quotation template.
     'draft',
+    // Commissions' own sale, invoiced and posted.
+    'sale',
   ]);
   const invoices = await get(
     `/api/v1/models/account.move?fields=state,paymentState&${filter({ kind: 'out_invoice' })}&order=id+asc`,
     'rahim',
   );
   // Three posted by the accounting demo (one paid, one in part), three drafts from the confirmed orders, a project's
-  // billing statement posted, and three for the paid places at Event Hub's supplier day.
+  // billing statement posted, three for the paid places at Event Hub's supplier day, and Commissions' own.
   expect(invoices.items.map((i: Json) => i.state)).toEqual([
     'posted',
     'posted',
@@ -246,6 +249,8 @@ test('the salesperson sees the orders and the invoices made from them; the buyer
     'draft',
     'draft',
     'draft',
+    // Commissions' own sale.
+    'posted',
   ]);
   expect(invoices.items.map((i: Json) => i.paymentState).slice(0, 3)).toEqual([
     'partial',

@@ -203,6 +203,36 @@ run that carries it is approved.
   enquiries. E2E: a deal of a team given within seconds, its form saying who and why.
 - **Next**: part 2, commission plans.
 
+### Implementation notes — item 3, part 2: commission plans (2026-12-02)
+
+- **`@kosh/sale_commission`** (the app *Commissions*): `commission.plan` with `commission.plan.tier`,
+  `commission.assignment`, `commission.statement` with `commission.line`. Roles `sale_commission.user` (own
+  statements, by record rules) and `sale_commission.manager`.
+- **`computeStatements(su, date)`**: for each assignment running in the period of `date` (the plan's month or
+  quarter), a draft statement is made, or made again; an approved or paid one is left. Candidates are the posted
+  customer invoices and credit notes whose order's salesperson is the person, since the assignment began and up to
+  the period's end, on no statement yet (`commission.line` is unique by document). An invoice counts on the day
+  of its last payment once paid in full, or on its own date, by the plan; its base is what its product lines
+  booked, in the company's currency — at the order's margin percent for a margin plan.
+- **The rate** is the tier reached by the period's total (`tierFor`, pure): the highest tier whose start is met,
+  by the amount or by its share of the target; it applies to the whole period.
+- **Clawback, changed while testing.** The first rule counted every credit note against the period it fell in —
+  so a credit note in a weak month, where no tier was reached, took nothing back. Now: a credit note of an invoice
+  counted in the same statement counts against it; of an invoice on an earlier statement it is a line at that
+  statement's rate (`rateThen`), summed in `takenBack` and kept out of the new period's tier; of an invoice not
+  counted yet it waits.
+- **Steps**: `approve` (emitting `commission.statement.approved`), `pay`, `reopen` — each refused to the
+  statement's own salesperson, so a manager who sells does not approve their own. Managers have the write right the
+  steps need; every figure is a field only the system writes.
+- **Tests**: periods and tiers as pure rules; a paid invoice counting and an unpaid one not, the higher tier
+  applying to all once the second is paid; the statement read by its salesperson only, typed and made by nobody,
+  not approved by its own salesperson, approved by another manager with its event; an approved statement
+  unchanged and a later payment caught up by the next period, once; a credit note of an invoice an earlier
+  statement paid taking back at 5 % in a 2 % month; a credit note within the same statement.
+- **Different from the design**: tiers are data, not formulas (as said in the design); the statement's print
+  template is there, its PDF not rendered in a test.
+- **Next**: part 3, the Payroll bridge.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

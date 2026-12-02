@@ -77,6 +77,7 @@ import { repairAccount } from '@kosh/repair_account';
 import { repairStock } from '@kosh/repair_stock';
 import { reporting } from '@kosh/reporting';
 import { saleAccount } from '@kosh/sale_account';
+import { saleCommission } from '@kosh/sale_commission';
 import { saleCrm } from '@kosh/sale_crm';
 import { saleProject } from '@kosh/sale_project';
 import { saleStock } from '@kosh/sale_stock';
@@ -144,6 +145,7 @@ export const DEMO_APPS: readonly string[] = [
   'documents',
   'knowledge',
   'elearning',
+  'sale_commission',
   'sign',
   'approvals',
   'account_asset',
@@ -201,6 +203,7 @@ export function demoCatalogue(): KoshModule[] {
     documents,
     knowledge,
     elearning,
+    saleCommission,
     sign,
     approvals,
     accountAsset,
