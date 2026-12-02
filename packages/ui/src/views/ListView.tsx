@@ -37,6 +37,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { ApiError, type Row, type ServedView, type ViewField } from '../api.js';
 import { Explain } from '../components/Explain.js';
+import { PresenceDots } from '../components/Presence.js';
 import {
   Alert,
   Button,
@@ -55,7 +56,7 @@ import {
 import { useKosh } from '../context.js';
 import { useDesign } from '../design.js';
 import { cn } from '../lib/cn.js';
-import { useLiveModel } from '../live.js';
+import { useLiveModel, useRowPresence } from '../live.js';
 import { CountUp, Flash } from '../motion.js';
 import type { ViewProps } from '../registry.js';
 import { useToast } from '../shell/toast.js';
@@ -596,6 +597,9 @@ function Rows({
     [columns, fields],
   );
   const table = useTable({ features, columns: tableColumns, data: items });
+  // Who else has each of these records open (RFC 0033 §3.5): their initials in the row's first cell.
+  const rowIds = useMemo(() => items.map((r) => r.id), [items]);
+  const present = useRowPresence(model, rowIds);
   const scroller = useRef<HTMLDivElement>(null);
   const rows = table.getRowModel().rows;
   const virtualizer = useVirtualizer({
@@ -1116,6 +1120,9 @@ function Rows({
                           }
                         }}
                       >
+                        {colIndex === 0 && present.has(id) ? (
+                          <PresenceDots users={present.get(id) ?? []} className="me-1.5" />
+                        ) : null}
                         {field === undefined ? null : (
                           <Cell
                             node={node}

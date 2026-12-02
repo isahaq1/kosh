@@ -77,3 +77,33 @@ test('a form shows who else is here and follows their save; unsaved changes are 
   await expect(page.getByRole('list', { name: 'Also here: Rahim Uddin' })).toHaveCount(0);
   await other.close();
 });
+
+test('a list shows on its rows who has a record open, and stops when they leave (RFC 0033 §3.5)', async ({
+  page,
+  browser,
+}) => {
+  await signIn(page, 'dina');
+  await page.goto(CONTACTS);
+  const row = page.getByRole('row', { name: /Sumaiya Khan/ });
+  await expect(row).toBeVisible();
+  const id = Number(
+    (await page.evaluate(async () => {
+      const res = await fetch('/api/v1/models/res.partner/names?q=Sumaiya');
+      return ((await res.json()) as { items: { id: number }[] }).items[0]?.id;
+    })) ?? 0,
+  );
+  const other = await browser.newContext();
+  const rahim = await other.newPage();
+  await signIn(rahim, 'rahim');
+  await rahim.goto(`${CONTACTS}/${id}`);
+  await expect(rahim.getByRole('heading', { level: 1 })).toContainText('Sumaiya Khan');
+  // On her row only, by name.
+  await expect(row.getByRole('list', { name: 'Also here: Rahim Uddin' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Also here: Rahim Uddin' })).toHaveCount(1);
+  // A list opened while he is there is told at once.
+  await page.reload();
+  await expect(row.getByRole('list', { name: 'Also here: Rahim Uddin' })).toBeVisible();
+  await rahim.goto(CONTACTS);
+  await expect(page.getByRole('list', { name: 'Also here: Rahim Uddin' })).toHaveCount(0);
+  await other.close();
+});

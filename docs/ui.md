@@ -415,6 +415,10 @@ With the `realtime` module installed (every installation has it), the app keeps 
 - **Forms** refetch their record when someone else saves it. With unsaved changes, the form says so and offers a
   reload instead of overwriting the user's work (`useLiveRecord`). The header shows who else has the record open
   (initials, names on hover).
+- **Rows and cards** show who has each record open (`useRowPresence`, `PresenceDots`): a list or a board tells
+  the gateway which records it shows (`watch`, at most 500 of a model) and is told who is on each, now and as
+  people come and go. The gateway checks those ids against the person's record rules first, and refuses the whole
+  list otherwise: who has a record open says that it exists.
 - The server announces changes after each commit (`announceChange` in the generated API: create, update,
   delete, transitions, import). A module's own routes call it too for records they write. An announcement
   carries the model, the ids, the operation and the user, never the data: clients always refetch through the API,

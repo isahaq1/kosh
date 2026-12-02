@@ -59,6 +59,34 @@ export function useLiveFigures(models: readonly string[]): void {
   }, [realtime, key, queryClient]);
 }
 
+/**
+ * Who else has each of the shown records open (RFC 0033 §3.5), by record id: for the avatars on list rows and
+ * board cards. Empty without a gateway.
+ */
+export function useRowPresence(
+  model: string,
+  ids: readonly number[],
+): ReadonlyMap<number, readonly PresenceUser[]> {
+  const { realtime, uid } = useKosh();
+  const [present, setPresent] = useState<ReadonlyMap<number, readonly PresenceUser[]>>(new Map());
+  const key = ids.join(',');
+  useEffect(() => {
+    if (realtime === undefined || realtime === null || key === '') return;
+    setPresent(new Map());
+    return realtime.watchPresence(model, key.split(',').map(Number), (id, users) => {
+      const others = users.filter((u) => u.uid !== uid);
+      setPresent((before) => {
+        if (others.length === 0 && !before.has(id)) return before;
+        const next = new Map(before);
+        if (others.length === 0) next.delete(id);
+        else next.set(id, others);
+        return next;
+      });
+    });
+  }, [realtime, model, key, uid]);
+  return present;
+}
+
 /** What a live record knows. */
 export interface LiveRecord {
   /** Someone else changed the record while this screen had unsaved changes (cleared by `dismiss`). */

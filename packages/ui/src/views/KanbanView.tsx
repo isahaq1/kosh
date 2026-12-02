@@ -19,14 +19,16 @@ import {
 } from '@dnd-kit/core';
 import type { Condition, FieldNode } from '@kosh/views';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type Row, type ServedView, type ViewField } from '../api.js';
 import { Avatar } from '../components/Avatar.js';
+import { PresenceDots } from '../components/Presence.js';
 import { Alert, Input, Skeleton } from '../components/primitives.js';
 import { useKosh } from '../context.js';
 import { cn } from '../lib/cn.js';
-import { useLiveModel } from '../live.js';
+import { useLiveModel, useRowPresence } from '../live.js';
+import type { PresenceUser } from '../realtime.js';
 import type { ViewProps } from '../registry.js';
 import { useToast } from '../shell/toast.js';
 import { PrefetchedNames, useRowNames } from './widgets.js';
@@ -70,14 +72,19 @@ export const tintOf = (v: unknown): string => {
   return `oklch(0.7 0.14 ${h})`;
 };
 
+const NOBODY: readonly PresenceUser[] = [];
+
 function Card({
   row,
   served,
   onOpen,
+  others,
 }: {
   readonly row: Row;
   readonly served: ServedView;
   readonly onOpen: (id: number) => void;
+  /** Who else has the record open. */
+  readonly others: readonly PresenceUser[];
 }): ReactElement {
   const { registry } = useKosh();
   const view = served.view;
@@ -141,6 +148,7 @@ function Card({
           className="mb-2 aspect-[4/3] w-full rounded object-cover"
         />
       )}
+      <PresenceDots users={others} className="float-end ms-2" />
       <div className="flex items-start justify-between gap-2">
         {view.card.avatar === undefined ? null : (
           <Avatar
@@ -233,6 +241,8 @@ function ColumnView({
   });
   const items = rows.data?.items ?? [];
   const names = useRowNames(items, Object.values(props.served.fields[view.model] ?? {}));
+  const cardIds = useMemo(() => items.map((r) => r.id), [items]);
+  const present = useRowPresence(view.model, cardIds);
   const create = useMutation({
     mutationFn: (name: string) =>
       api.create(view.model, {
@@ -319,7 +329,13 @@ function ColumnView({
         <PrefetchedNames.Provider value={names}>
           <ul className="grid gap-2">
             {items.map((row) => (
-              <Card key={row.id} row={row} served={props.served} onOpen={props.onOpen} />
+              <Card
+                key={row.id}
+                row={row}
+                served={props.served}
+                onOpen={props.onOpen}
+                others={present.get(row.id) ?? NOBODY}
+              />
             ))}
           </ul>
         </PrefetchedNames.Provider>

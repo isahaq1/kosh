@@ -8,13 +8,16 @@
  *   the user, never the data: clients refetch through the API.
  * - **presence**: who else has a record open. Each browser says what it is viewing; the gateway shares that with the
  *   other nodes through `NOTIFY kosh_presence` and tells the subscribers of the record. Entries not refreshed within
- *   90 s are dropped, so a node that dies leaves no ghosts.
+ *   90 s are dropped, so a node that dies leaves no ghosts. A list or a board says which records it shows
+ *   (`watch`) and is told who has each of them open (RFC 0033 §3.5): the ids are checked against the record rules
+ *   first, so nobody learns of a record they may not read.
  *
  * PostgreSQL notifications reach every node connected to the database, so a cluster needs no other bus.
  *
  * Client → gateway messages (JSON): `{ type: 'subscribe', channels }`, `{ type: 'unsubscribe', channels }`,
- * `{ type: 'presence', model, id }` (or `model: null` to leave), `{ type: 'typing', model, id }` (a chat channel
- * the client is subscribed to), `{ type: 'ping' }`.
+ * `{ type: 'presence', model, id }` (or `model: null` to leave), `{ type: 'watch', model, ids }` (the records a
+ * list shows; an empty list stops), `{ type: 'typing', model, id }` (a chat channel the client is subscribed to),
+ * `{ type: 'ping' }`.
  * Gateway → client: `{ type: 'change', model, ids, op, by, at }`, `{ type: 'presence', model, id, users }`,
  * `{ type: 'typing', model, id, uid, name }`, `{ type: 'error', channel, reason }`, `{ type: 'pong' }`.
  */
@@ -35,6 +38,9 @@ import type { FastifyRequest } from 'fastify';
 export const PRESENCE_CHANNEL = 'kosh_presence';
 /** Subscriptions one connection may hold. */
 export const MAX_SUBSCRIPTIONS = 100;
+/** Records of one model a client's lists may watch for presence, and how many models. */
+export const MAX_WATCHED = 500;
+export const MAX_WATCHED_MODELS = 8;
 /** A presence entry not refreshed within this time is dropped. */
 export const PRESENCE_TTL_MS = 90_000;
 
@@ -66,11 +72,14 @@ interface Client {
   named: Promise<string>;
   readonly channels: Set<string>;
   presence: { model: string; id: number } | null;
+  /** The records its lists and boards show, by model: it is told who has each open. */
+  readonly watching: Map<string, Set<number>>;
 }
 
 type ClientMessage =
   | { readonly type: 'subscribe' | 'unsubscribe'; readonly channels: readonly string[] }
   | { readonly type: 'presence'; readonly model: string | null; readonly id?: number }
+  | { readonly type: 'watch'; readonly model: string; readonly ids: readonly number[] }
   | { readonly type: 'typing'; readonly model: string; readonly id: number }
   | { readonly type: 'ping' };
 
@@ -89,6 +98,17 @@ function parseMessage(raw: string): ClientMessage | null {
       if (typeof value['model'] !== 'string' || !Number.isSafeInteger(id) || (id as number) <= 0)
         return null;
       return { type: 'typing', model: value['model'], id: id as number };
+    }
+    if (value['type'] === 'watch') {
+      const ids = value['ids'];
+      if (
+        typeof value['model'] !== 'string' ||
+        !Array.isArray(ids) ||
+        ids.length > MAX_WATCHED ||
+        !ids.every((id) => Number.isSafeInteger(id) && (id as number) > 0)
+      )
+        return null;
+      return { type: 'watch', model: value['model'], ids: ids as number[] };
     }
     if (value['type'] === 'presence') {
       if (value['model'] === null) return { type: 'presence', model: null };
@@ -164,6 +184,7 @@ export class Gateway {
       named: Promise.resolve(''),
       channels: new Set(),
       presence: null,
+      watching: new Map(),
     };
     this.#clients.add(client);
     // Listeners first: what the browser sends right after opening must not be lost while the name loads.
@@ -232,6 +253,34 @@ export class Gateway {
         };
         for (const other of this.#clients)
           if (other !== client && other.channels.has(channel)) send(other, typing);
+        return;
+      }
+      case 'watch': {
+        if (message.ids.length === 0) {
+          client.watching.delete(message.model);
+          return;
+        }
+        const channel = `watch:${message.model}`;
+        if (!client.watching.has(message.model) && client.watching.size >= MAX_WATCHED_MODELS) {
+          send(client, { type: 'error', channel, reason: 'too many subscriptions' });
+          return;
+        }
+        // Every id must be one the person may read: who has a record open says that it exists.
+        const allowed = await this.#as(client, async (env) => {
+          if (!env.access.can(message.model as never, 'read')) return false;
+          await env.access.checkRecords(message.model as never, [...message.ids], 'read');
+          return true;
+        }).catch(() => false);
+        if (!allowed) {
+          client.watching.delete(message.model);
+          send(client, { type: 'error', channel, reason: 'not allowed' });
+          return;
+        }
+        client.watching.set(message.model, new Set(message.ids));
+        // What is known now of the records it shows.
+        for (const id of message.ids)
+          if (this.#presence.has(`${message.model}:${id}`))
+            send(client, this.#presenceMessage(message.model, id));
         return;
       }
       case 'presence': {
@@ -372,7 +421,9 @@ export class Gateway {
   #broadcastPresence(model: string, id: number): void {
     const channel = `record:${model}:${id}`;
     const message = this.#presenceMessage(model, id);
-    for (const client of this.#clients) if (client.channels.has(channel)) send(client, message);
+    for (const client of this.#clients)
+      if (client.channels.has(channel) || client.watching.get(model)?.has(id) === true)
+        send(client, message);
   }
 }
 

@@ -27,6 +27,15 @@ export interface RealtimeClient {
     id: number,
     handler: (users: readonly PresenceUser[]) => void,
   ): () => void;
+  /**
+   * The records a list or a board shows (RFC 0033 §3.5): told who has each of them open, now and as it changes.
+   * The gateway checks the ids against what the user may read. Returns the way to stop.
+   */
+  watchPresence(
+    model: string,
+    ids: readonly number[],
+    handler: (id: number, users: readonly PresenceUser[]) => void,
+  ): () => void;
   /** Says this tab has the record open; returns the way to leave. One record per tab. */
   setPresence(model: string, id: number): () => void;
   /** Told that someone is typing on a record (a chat channel) this tab is subscribed to. */
@@ -44,6 +53,8 @@ export interface RealtimeOptions {
 }
 
 const HEARTBEAT_MS = 25_000;
+/** The gateway's limit of watched records per model. */
+const MAX_WATCHED = 500;
 const MAX_BACKOFF_MS = 30_000;
 
 /** Creates the client and connects. */
@@ -56,6 +67,13 @@ export function createRealtimeClient(options: RealtimeOptions = {}): RealtimeCli
   const presenceHandlers = new Map<string, Set<(users: readonly PresenceUser[]) => void>>();
   const typingHandlers = new Map<string, Set<(user: PresenceUser) => void>>();
   let presence: { model: string; id: number } | null = null;
+  /** What this tab's lists and boards show, by model: several (a board's columns) watch together. */
+  const watches = new Map<
+    string,
+    Set<{ ids: ReadonlySet<number>; handler: (id: number, users: readonly PresenceUser[]) => void }>
+  >();
+  const watchedIds = (model: string): number[] =>
+    [...new Set([...(watches.get(model) ?? [])].flatMap((w) => [...w.ids]))].slice(0, MAX_WATCHED);
   let socket: WebSocket | null = null;
   let closed = false;
   let attempts = 0;
@@ -71,6 +89,7 @@ export function createRealtimeClient(options: RealtimeOptions = {}): RealtimeCli
       attempts = 0;
       if (channels.size > 0) send({ type: 'subscribe', channels: [...channels.keys()] });
       if (presence !== null) send({ type: 'presence', ...presence });
+      for (const model of watches.keys()) send({ type: 'watch', model, ids: watchedIds(model) });
       heartbeat = setInterval(() => {
         send({ type: 'ping' });
         if (presence !== null) send({ type: 'presence', ...presence });
@@ -93,8 +112,11 @@ export function createRealtimeClient(options: RealtimeOptions = {}): RealtimeCli
         }
       } else if (message['type'] === 'presence') {
         const key = `${String(message['model'])}:${String(message['id'])}`;
-        for (const handler of presenceHandlers.get(key) ?? [])
-          handler((message['users'] as PresenceUser[] | undefined) ?? []);
+        const users = (message['users'] as PresenceUser[] | undefined) ?? [];
+        for (const handler of presenceHandlers.get(key) ?? []) handler(users);
+        const id = Number(message['id']);
+        for (const watch of watches.get(String(message['model'])) ?? [])
+          if (watch.ids.has(id)) watch.handler(id, users);
       } else if (message['type'] === 'typing') {
         const key = `${String(message['model'])}:${String(message['id'])}`;
         const user = { uid: Number(message['uid']), name: String(message['name'] ?? '') };
@@ -155,6 +177,19 @@ export function createRealtimeClient(options: RealtimeOptions = {}): RealtimeCli
     },
     sendTyping(model, id) {
       send({ type: 'typing', model, id });
+    },
+    watchPresence(model, ids, handler) {
+      if (ids.length === 0) return () => undefined;
+      const watch = { ids: new Set(ids), handler };
+      const all = watches.get(model) ?? new Set();
+      all.add(watch);
+      watches.set(model, all);
+      send({ type: 'watch', model, ids: watchedIds(model) });
+      return () => {
+        all.delete(watch);
+        if (all.size === 0) watches.delete(model);
+        send({ type: 'watch', model, ids: watchedIds(model) });
+      };
     },
     setPresence(model, id) {
       presence = { model, id };

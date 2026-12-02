@@ -6,7 +6,7 @@
 import { once } from 'node:events';
 import { defineModule as defineKoshModule } from '@kosh/modules-sdk';
 import { base, baseShutro, createServer, installBase, type KoshServer } from '@kosh/server';
-import { orm } from '@kosh/server/orm';
+import { type Env, orm } from '@kosh/server/orm';
 import { type TestDatabase, testDatabase } from '@kosh/server/testing';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
@@ -19,13 +19,31 @@ const Book = defineModel('library.book', {
   access: { 'library.user': ['read', 'write', 'create'] },
   fields: { title: f.char({ required: true }) },
 });
+/** A reader's own notes: record rules hide everybody else's. */
+const Note = defineModel('library.note', {
+  access: { 'library.user': ['read', 'write', 'create'] },
+  rules: {
+    own: {
+      groups: ['library.user'],
+      perms: ['read', 'write', 'create'],
+      domain: { owner: { $env: 'uid' } },
+    },
+  },
+  fields: {
+    text: f.char({ required: true }),
+    owner: f.many2one('res.users', {
+      required: true,
+      default: (env: Env) => env.userId,
+    }),
+  },
+});
 const library = defineKoshModule({
   shutro: defineModule({
     name: 'library',
     version: '1.0.0',
     depends: [baseShutro],
     groups: [defineGroup({ code: 'library.user', label: 'Library', implies: ['base.user'] })],
-    models: [Book],
+    models: [Book, Note],
   }),
   kosh: '^0.1.0',
   depends: [base],
@@ -159,6 +177,55 @@ test('presence: subscribers of a record see who has it open, and when they leave
   rahim.socket.close();
   expect(await dina.next('presence')).toMatchObject({ users: [] });
   dina.socket.close();
+});
+
+test('a list watches the records it shows: told who opens one, who was there already, never of a record it may not read', async () => {
+  const [book] = await server.driver.query<{ id: number }>({
+    text: 'SELECT id FROM library_book ORDER BY id LIMIT 1',
+    params: [],
+  });
+  const id = book?.id as number;
+  const dina = await connect('dina');
+  dina.send({ type: 'watch', model: 'library.book', ids: [id] });
+  await new Promise((r) => setTimeout(r, 300)); // the ids are checked against her rights first
+  const rahim = await connect('rahim');
+  rahim.send({ type: 'presence', model: 'library.book', id });
+  expect(await dina.next('presence')).toMatchObject({
+    model: 'library.book',
+    id,
+    users: [{ name: 'Rahim Uddin' }],
+  });
+  // Another list, opened while Rahim is there: told at once.
+  const late = await connect('dina');
+  late.send({ type: 'watch', model: 'library.book', ids: [id] });
+  expect(await late.next('presence')).toMatchObject({ id, users: [{ name: 'Rahim Uddin' }] });
+  // A model one may not read, and a record that is not there: refused, and told nothing.
+  const bob = await connect('bob');
+  bob.send({ type: 'watch', model: 'library.book', ids: [id] });
+  expect(await bob.next('error')).toMatchObject({
+    channel: 'watch:library.book',
+    reason: 'not allowed',
+  });
+  // A record the rules hide (Rahim's own note): Dina's list is refused, so she never learns who has it open.
+  const note = await server.app.inject({
+    method: 'POST',
+    url: '/api/v1/models/library.note',
+    headers: { authorization: `Bearer ${await tokenOf('rahim')}` },
+    payload: { text: 'Mine' },
+  });
+  expect(note.statusCode, note.body).toBe(201);
+  late.send({ type: 'watch', model: 'library.note', ids: [(note.json() as { id: number }).id] });
+  expect(await late.next('error')).toMatchObject({
+    channel: 'watch:library.note',
+    reason: 'not allowed',
+  });
+  // The list stops watching: Rahim leaving is not told to it any more.
+  dina.send({ type: 'watch', model: 'library.book', ids: [] });
+  dina.send({ type: 'ping' });
+  await dina.next('pong');
+  rahim.socket.close();
+  await expect(dina.next('presence', 600)).rejects.toThrow();
+  for (const c of [dina, late, bob]) c.socket.close();
 });
 
 test('typing: relayed to the other subscribers of a record the sender is subscribed to, never stored', async () => {

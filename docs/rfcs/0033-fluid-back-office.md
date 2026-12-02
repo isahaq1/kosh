@@ -176,4 +176,15 @@ performance budget unchanged (a 10k-row list still under 300 ms API time; no lay
   go*, per browser (the `kosh.peek` and `kosh.autosave` flags the list and the form already read); a change is
   announced (`kosh-preferences`) so an open list stops or starts peeking at once. E2E: peeking turned off opens the
   full page.
-- Still left from this RFC: presence on rows, swipe actions.
+- **Presence on rows and cards (2026-12-02).** Not per list in the gateway, as first thought, but per shown
+  record: a list or a board sends `{ type: 'watch', model, ids }` (its page of rows, a column's cards; at most 500
+  ids of a model and 8 models a connection; an empty list stops), the gateway checks the model's read right and the
+  record rules of every id as the person — refusing the whole watch otherwise, since who has a record open says that
+  it exists —, answers with what it knows of those records and tells the watcher of every later change. The client
+  merges the watchers of a model (a board's columns), watches again after a reconnect and gives each watcher its
+  own ids (`watchPresence`, `useRowPresence`); `PresenceDots` shows up to three initials and a count, named for
+  screen readers, in a row's first cell and on a card. Tests: the gateway (told of someone who opens a record, of
+  someone already there, refused for a model without the read right and for a record the rules hide, silent after
+  the watch stops), the client with a fake socket, and in the browser Dina's contact list showing Rahim on the row
+  he opened, after a reload too, until he leaves.
+- Still left from this RFC: swipe actions.
