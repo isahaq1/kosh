@@ -55,14 +55,17 @@ test('a checklist written and started; its step done on the employee’s record,
   await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: 'Mark done' })).toHaveCount(0);
 
+  // The checklist it made — by its own id — is done.
+  const id = Number(checklist.split('/').pop());
+  await expect
+    .poll(async () => {
+      const read = await page.request.get(
+        `/api/v1/models/hr.onboarding/${String(id)}?fields=progress,status`,
+      );
+      const json = (await read.json()) as { progress: number; status: string };
+      return [json.progress, json.status];
+    })
+    .toEqual([100, 'done']);
   await page.goto(checklist);
-  await expect(page.getByText('Done', { exact: true }).first()).toBeVisible();
-  const [list] = (
-    (await (
-      await page.request.get(
-        `/api/v1/models/hr.onboarding?fields=progress,status&filter=${encodeURIComponent(JSON.stringify({ employee: nadia?.id }))}`,
-      )
-    ).json()) as { items: { progress: number; status: string }[] }
-  ).items;
-  expect(list).toMatchObject({ progress: 100, status: 'done' });
+  await expect(page.getByRole('button', { name: /^State: Started/ })).toBeVisible();
 });
