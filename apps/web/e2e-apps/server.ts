@@ -659,12 +659,12 @@ const beam = (await as('dina', 'POST', '/api/v1/models/product.product', {
   taxes: { set: vat[0] === undefined ? [] : [vat[0].id] },
 })) as { id: number };
 // The Scanner (RFC 0041 item 4): a product of its own with a barcode, so that scanning moves nobody else's stock.
-await as('dina', 'POST', '/api/v1/models/product.product', {
+const crate = (await as('dina', 'POST', '/api/v1/models/product.product', {
   name: 'Scanner crate',
   barcode: '8901234000011',
   listPrice: '250',
   standardPrice: '180',
-});
+})) as { id: number };
 // Approvals (RFC 0025): Rahim's order of 140 000 waits for a Purchase manager (Dina) in the Approvals app.
 const toApprove = (await as('rahim', 'POST', '/api/v1/models/purchase.order', {
   partner: partners.id,
@@ -717,6 +717,50 @@ const boltsIn = (await as('dina', 'POST', '/api/v1/models/stock.picking', {
 })) as { id: number };
 for (const t of ['confirm', 'validate'])
   await as('dina', 'POST', `/api/v1/models/stock.picking/${boltsIn.id}/transitions/${t}`, {});
+// Batches (RFC 0041 item 4, part 2): the Pick hall holds ten crates on a shelf; two deliveries of them — two and
+// three — wait in a batch that has not started.
+const hall = (await as('dina', 'POST', '/api/v1/models/stock.warehouse', {
+  name: 'Pick hall',
+  code: 'PH',
+})) as { id: number };
+const shelf = (await as('dina', 'POST', '/api/v1/models/stock.location', {
+  name: 'Shelf C-07',
+  usage: 'internal',
+  warehouse: hall.id,
+  barcode: 'LOC-C-07',
+  walkOrder: 10,
+})) as { id: number };
+const [customersAt] = (
+  await as(
+    'dina',
+    'GET',
+    `/api/v1/models/stock.location?fields=id&filter=${encodeURIComponent(JSON.stringify({ usage: 'customer' }))}`,
+  )
+)['items'] as { id: number }[];
+const cratesIn = (await as('dina', 'POST', '/api/v1/models/stock.picking', {
+  kind: 'receipt',
+  warehouse: hall.id,
+  source: vendorsAt?.id,
+  destination: shelf.id,
+  moves: { create: [{ product: crate.id, quantity: '10' }] },
+})) as { id: number };
+for (const t of ['confirm', 'validate'])
+  await as('dina', 'POST', `/api/v1/models/stock.picking/${cratesIn.id}/transitions/${t}`, {});
+const hallBatch = (await as('dina', 'POST', '/api/v1/models/stock.batch', {
+  warehouse: hall.id,
+  kind: 'delivery',
+})) as { id: number };
+for (const quantity of ['2', '3']) {
+  const out = (await as('dina', 'POST', '/api/v1/models/stock.picking', {
+    kind: 'delivery',
+    warehouse: hall.id,
+    source: shelf.id,
+    destination: customersAt?.id,
+    batch: hallBatch.id,
+    moves: { create: [{ product: crate.id, quantity }] },
+  })) as { id: number };
+  await as('dina', 'POST', `/api/v1/models/stock.picking/${out.id}/transitions/confirm`, {});
+}
 const order = (await as('rahim', 'POST', '/api/v1/models/sale.order', {
   partner: partners.id,
   currency: bdt?.id,

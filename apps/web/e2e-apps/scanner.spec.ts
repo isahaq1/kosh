@@ -103,6 +103,56 @@ test('a receipt scanned on the Scanner: counted once, refused in words, what is 
   await expect(page.getByRole('button', { name: new RegExp(`^${name} `) })).toHaveCount(0);
 });
 
+test('a batch on the Scanner: started with totes, walked by location, scanned into its totes, finished', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  await page.goto('/stockroom/a/stockroom.action_scanner');
+  await page.getByLabel('Warehouse').selectOption({ label: 'Pick hall' });
+  const batches = page.getByRole('region', { name: 'Batches and waves' });
+  await expect(batches).toContainText('Not started');
+  await expect(batches).toContainText('2 transfers · Delivery');
+  await batches.getByRole('button', { name: /^BATCH\// }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('BATCH/');
+
+  // Starting gives each transfer its tote.
+  await page.getByRole('button', { name: 'Start the walk' }).click();
+  const box = page.getByLabel('Scan a product, a lot or a serial number');
+  await expect(box).toBeFocused();
+  // One stop: five crates on the shelf, two for tote 1 and three for tote 2.
+  const walk = page.getByRole('region', { name: 'The walk' });
+  await expect(walk).toContainText('Shelf C-07');
+  await expect(walk).toContainText('Scanner crate');
+  await expect(walk).toContainText('Tote 1: 2');
+  await expect(walk).toContainText('Tote 2: 3');
+
+  // Two crates fill tote 1; the next goes to tote 2.
+  await box.fill(`2*${CRATE}`);
+  await box.press('Enter');
+  await expect(page.getByText('Scanner crate → tote 1 (2 of 2)')).toBeVisible();
+  await box.fill(CRATE);
+  await box.press('Enter');
+  await expect(page.getByText('Scanner crate → tote 2 (1 of 3)')).toBeVisible();
+  const totes = page.getByRole('region', { name: 'Totes' });
+  await expect(totes.getByRole('listitem').filter({ hasText: 'Tote 1' }).first()).toContainText(
+    '2 / 2',
+  );
+  await expect(totes.getByRole('listitem').filter({ hasText: 'Tote 2' }).first()).toContainText(
+    '1 / 3',
+  );
+
+  // Finishing says first what is validated and what goes to a backorder.
+  await page.getByRole('button', { name: 'Finish the batch' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('complete');
+  await expect(dialog).toContainText('1 line short, to a backorder');
+  await dialog.getByRole('button', { name: 'Finish the batch' }).click();
+  await expect(page.getByText(/BATCH\/\d{4}\/\d+ is done; the rest is on TR\//)).toBeVisible();
+  // Back on the list: the batch is gone, the backorder of two crates waits as a transfer.
+  await expect(page.getByRole('heading', { name: 'Scanner' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Batches and waves' })).toHaveCount(0);
+});
+
 test('the Scanner in Bangla, and on a phone without sideways scroll', async ({ page }) => {
   await signIn(page, 'dina');
   await page.goto('/stockroom/a/stockroom.action_scanner');

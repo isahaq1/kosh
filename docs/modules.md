@@ -2596,8 +2596,43 @@ POST /api/v1/scanner/pickings/42/validate   { "preview": true }   → what is mi
 POST /api/v1/scanner/pickings/42/validate   {}                    → done, with its backorder
 ```
 
-Everything is done as the person scanning: Stockroom's access and record rules apply. Batches and waves, the
-three-scan move, counts and the camera follow (RFC 0041 item 4, parts 2–3).
+Everything is done as the person scanning: Stockroom's access and record rules apply.
+
+### Batches and waves
+
+A **batch** (*Stockroom › Batches and waves*) is several confirmed transfers of one warehouse and kind picked in
+one walk. Transfers are put in a batch from their form (*Batch*) or by setting the field for a selection of the
+list.
+
+- **Start** gives each transfer a **tote**, in the order they are scheduled. A batch does not start empty, nor
+  over a transfer that is not confirmed or is of another warehouse or kind.
+- **The walk** on the Scanner is one stop per place and product (and lot), by the locations' *Walk order* then
+  their name: `Shelf C-07 — Scanner crate — 5`, with `Tote 1: 2` and `Tote 2: 3`. Picked once from the shelf,
+  sorted as it is picked.
+- **A scan in a batch** counts on the first transfer, by tote, that still misses that product, and the answer
+  says the tote (`Scanner crate → tote 2`). Once by its device reference, kept on the device without the
+  network, like any scan.
+- **Finish** shows first what will happen: each transfer with something picked is validated — what is short goes
+  to **its own backorder** —; a transfer nobody picked **leaves the batch** and waits for another. Then the batch
+  is done. Cancelling a batch frees its open transfers.
+- The batch prints as a **picking list** with its totes.
+
+A **wave** is a batch a **rule** makes (*Stockroom › Wave rules*, for Stockroom managers): the warehouse, the
+kind, optionally the carrier, transfers scheduled within so many days, at most so many transfers and lines. The
+oldest are taken first. A transfer whose stock is not all reserved is **left, and says so**; so is what is beyond
+the size. A rule may make its waves by itself, every hour, as long as none of its waves is still open.
+
+```http
+POST /api/v1/scanner/waves/4/preview   → { "take": [{ "id": 61, "name": "TR/2026/00061", "lines": 3 }],
+                                          "left": [{ "id": 64, "name": "TR/2026/00064",
+                                                    "why": "Not everything is reserved: it waits for stock." }] }
+POST /api/v1/scanner/waves/4/make      → the draft batch with what it took
+GET  /api/v1/scanner/batches/9/walk    → the stops, with the totes
+POST /api/v1/scanner/batches/9/scans   { "scans": [{ "clientId": "…", "barcode": "8901234000011" }] }
+POST /api/v1/scanner/batches/9/done    { "preview": true }
+```
+
+The three-scan move, counts and the camera follow (RFC 0041 item 4, part 3).
 
 ## Commissions
 

@@ -349,6 +349,38 @@ backorders, never below zero —; the Scanner is another way to fill in *Done* a
   numbers on receipts come with part 3.
 - **Next**: part 2, batches and waves with the walk.
 
+### Implementation notes — item 4, part 2: batches and waves (2026-12-03)
+
+- **Models**: `stock.batch` (numbered `BATCH/{year}/`, draft → in progress → done, or cancelled; chatter, a
+  picking-list print template, the event `stock.batch.done`) and `stock.wave.rule` (a master, archivable, with
+  an import template). Transfers gain `batch` and `tote` — the tote is the system's.
+- **Start** refuses an empty batch and one with a transfer that is not confirmed or is of another warehouse or
+  kind, then numbers the totes by scheduled date. **Cancel** frees the open transfers.
+- **The walk** (`walkOf`) reads the reservations of the batch's confirmed transfers and groups them by place,
+  product and lot, ordered by the location's walk order and name; each stop lists the quantity per tote. What
+  comes from outside (a receipt) has no stop.
+- **A scan in a batch** (`scanInBatch`) picks the first transfer by tote with room for that product (a lot's
+  name stands for its product), then goes through the same `applyScan` — once by its device reference, every
+  rule of part 1 unchanged — and adds the tote to the answer.
+- **Finish** (`finishBatch`) validates the transfers with something picked through part 1's validation (an
+  untouched line to the backorder), takes the transfers with nothing picked out of the batch, and runs the
+  batch's own `finish`. With nothing picked at all there is nothing to finish: the batch is cancelled from
+  its form.
+- **Waves**: `planWave` is what a rule takes now and what it leaves with the reason; `makeWave` makes the draft
+  batch; the hourly run makes one per automatic rule that has none open. A transfer in an open batch is not
+  taken again.
+- **The page**: the warehouse's open batches above its transfers; the batch screen with the walk, the totes
+  and the scan box; the device's queue now sends the scans of one target together, in their order.
+- **Tests**: start refused when empty or mixed, totes numbered, a cancelled batch freeing its transfer; the
+  walk in walking order with the quantity per tote; scans filling tote 1 then tote 2, once, the overflow and an
+  unknown code refused; finishing with two validated and one freed, a preview writing nothing; a wave taking
+  the oldest two, leaving one for stock and one for the next wave, not taking what is in an open wave, the
+  hourly run making none while one is open; the roles. In the browser: a batch started, walked, scanned into
+  its totes and finished with a backorder.
+- **Different from the design**: a wave takes whole transfers, never single lines of them — a transfer is
+  never split silently —; a rule's schedule is hourly, not a time of day.
+- **Next**: part 3 — the three-scan move, counts from the Scanner, the camera, new lots on receipts.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

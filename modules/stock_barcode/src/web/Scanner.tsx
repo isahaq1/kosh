@@ -10,6 +10,7 @@ import { Alert, Button, Dialog, Input, NetworkError, type PageProps, Spinner } f
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BatchWalk } from './BatchWalk.js';
 import { parseScan, type QueuedScan, readQueue, writeQueue } from './queue.js';
 
 interface Line {
@@ -34,10 +35,20 @@ interface Transfer {
 interface Work {
   readonly warehouses: readonly { id: number; name: string }[];
   readonly transfers: readonly Transfer[];
+  readonly batches?: readonly {
+    id: number;
+    name: string;
+    kind: Transfer['kind'];
+    state: 'draft' | 'progress';
+    transfers: number;
+    pickedBy: string | null;
+  }[];
 }
 interface Result {
   readonly clientId: string;
   readonly applied: boolean;
+  readonly tote?: number | null;
+  readonly transfer?: string;
   readonly reason?: string;
   readonly product?: string;
   readonly lot?: string;
@@ -80,6 +91,7 @@ export function Scanner({ api }: PageProps): ReactElement {
   const client = useQueryClient();
   const [warehouse, setWarehouse] = useState<number | null>(keptWarehouse);
   const [open, setOpen] = useState<number | null>(null);
+  const [batchOpen, setBatchOpen] = useState<number | null>(null);
   const [typed, setTyped] = useState('');
   const [waiting, setWaiting] = useState(() => readQueue().length);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -122,10 +134,19 @@ export function Scanner({ api }: PageProps): ReactElement {
       for (;;) {
         const queue = readQueue();
         if (queue.length === 0) break;
-        const batch = queue.slice(0, 100);
-        const { results } = await api.call<{ results: Result[] }>('POST', '/api/v1/scanner/scans', {
-          scans: batch,
-        });
+        // Scans of one target — a transfer's route, or one batch's — go together, in their order.
+        const target = queue[0]?.batch ?? null;
+        let count = 0;
+        while (count < queue.length && count < 100 && (queue[count]?.batch ?? null) === target)
+          count += 1;
+        const { results } = await api.call<{ results: Result[] }>(
+          'POST',
+          target === null
+            ? '/api/v1/scanner/scans'
+            : `/api/v1/scanner/batches/${String(target)}/scans`,
+          { scans: queue.slice(0, count) },
+        );
+        if (target !== null) void client.invalidateQueries({ queryKey: ['scanner', 'walk'] });
         const answered = new Set(results.map((r) => r.clientId));
         writeQueue(readQueue().filter((s) => !answered.has(s.clientId)));
         setDone((d) => {
@@ -144,7 +165,8 @@ export function Scanner({ api }: PageProps): ReactElement {
             last.applied
               ? {
                   ok: true,
-                  text: t('counted', {
+                  text: t(last.tote == null ? 'counted' : 'countedTote', {
+                    tote: last.tote,
                     product: last.lot === undefined ? last.product : `${last.product} ${last.lot}`,
                     done: last.line?.done,
                     quantity: last.line?.quantity,
@@ -162,7 +184,7 @@ export function Scanner({ api }: PageProps): ReactElement {
       sending.current = false;
       setWaiting(readQueue().length);
     }
-  }, [api, t]);
+  }, [api, client, t]);
 
   // What waited when the page opened, when the network is back, and every quarter of a minute.
   useEffect(() => {
@@ -264,6 +286,41 @@ export function Scanner({ api }: PageProps): ReactElement {
     </div>
   );
 
+  if (batchOpen !== null)
+    return (
+      <BatchWalk
+        api={api}
+        id={batchOpen}
+        status={status}
+        onBack={() => setBatchOpen(null)}
+        onScan={(parsed) => {
+          const queued: QueuedScan = {
+            clientId: crypto.randomUUID(),
+            batch: batchOpen,
+            barcode: parsed.barcode,
+            quantity: parsed.quantity,
+            at: new Date().toISOString(),
+          };
+          if (!writeQueue([...readQueue(), queued])) {
+            setProblem(t('noStorage'));
+            return;
+          }
+          setWaiting((n) => n + 1);
+          void send();
+        }}
+        flush={async () => {
+          await send();
+          return readQueue().length === 0;
+        }}
+        onDone={(text) => {
+          setBatchOpen(null);
+          setSaid({ ok: true, text });
+          void client.invalidateQueries({ queryKey: ['scanner', 'work'] });
+        }}
+        onProblem={setProblem}
+      />
+    );
+
   if (transfer === null)
     return (
       <div className="mx-auto grid w-full max-w-2xl gap-4 p-4">
@@ -292,6 +349,38 @@ export function Scanner({ api }: PageProps): ReactElement {
           </label>
         )}
         {status}
+        {(work.data?.batches?.length ?? 0) === 0 ? null : (
+          <section className="grid gap-2" aria-label={t('batches')}>
+            <h2 className="text-sm font-medium">{t('batches')}</h2>
+            <ul className="grid gap-2">
+              {work.data?.batches?.map((b) => (
+                <li key={b.id}>
+                  <button
+                    type="button"
+                    className="grid w-full gap-1 rounded-md border border-primary/40 p-3 text-left hover:bg-accent focus-visible:outline focus-visible:outline-2"
+                    onClick={() => {
+                      setBatchOpen(b.id);
+                      setSaid(null);
+                      setRefused([]);
+                    }}
+                  >
+                    <span className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-base font-medium">{b.name}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {t(`batchState.${b.state}`)}
+                      </span>
+                    </span>
+                    <span className="text-sm">
+                      {t('batchOf', { count: b.transfers, kind: t(`kind.${b.kind}`) })}
+                      {b.pickedBy === null ? '' : ` · ${b.pickedBy}`}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <h2 className="text-sm font-medium">{t('transfers')}</h2>
+          </section>
+        )}
         {work.isLoading ? (
           <Spinner label={t('loading')} />
         ) : transfers.length === 0 ? (

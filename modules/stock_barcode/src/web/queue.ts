@@ -7,7 +7,9 @@
 /** A scan as the server takes it. */
 export interface QueuedScan {
   readonly clientId: string;
-  readonly picking: number;
+  /** The transfer it is for; or the batch, where the server finds the transfer. */
+  readonly picking?: number;
+  readonly batch?: number;
   readonly barcode: string;
   readonly quantity: string;
   readonly at: string;
