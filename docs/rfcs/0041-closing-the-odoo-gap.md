@@ -718,6 +718,64 @@ Lunch orders stay an open question (§5, question 2): they are left out until so
   are left out.
 - **Item 7 complete.** Next: item 8, deferred revenue and expenses, cheques, consolidation.
 
+## Item 8 — deferrals, cheques, consolidation (design, 2026-12-03)
+
+Three bridges on Accounting, each on its own.
+
+### Deferred revenue and expenses (`account_deferral`)
+
+- An invoice or bill **line** may say the period it is for: *from* and *to* (a year of support billed today; rent
+  paid a quarter ahead).
+- **Posted**, the document books the line where it always did, and the server makes the line's **schedule**: its
+  amount per month of the period, by days (a part month takes its share) — the rounding on the last month, so the
+  months add up to the line exactly. One entry moves what is not yet earned (or used) from the line's account to
+  the company's **deferred revenue** (a liability) or **deferred expense** (an asset) account; the part of the
+  period already past at posting stays where it is.
+- **Each month** the server posts that month's share back — one entry per schedule line, **once**, dated the
+  month's last day, never in a locked period (it waits, and says so) —, on the cost centre of the line.
+- A **credit note** of the document, or its cancellation, stops the schedule: what is left is reversed in one
+  entry, what was recognised stays with the months it belonged to.
+- The document shows its schedules; *Accounting › Deferrals* lists them with what is recognised and what is left,
+  and a report of the deferred balance by month.
+- Better than Odoo's because the schedule is exact to the day and to the cent, posted by the server once per
+  month, stopped by the credit note itself, and readable line by line.
+
+### Cheques (`account_cheque`)
+
+- A **cheque book** belongs to a bank journal: its numbers from and to; the next free one is proposed, a number
+  is used once.
+- A vendor **payment by cheque** takes a cheque: *issued* (printed — the amount in words, the payee, the date, on
+  a layout placed for the bank's paper) → *handed over* → *cleared* when the bank statement shows it, or
+  *bounced* / *cancelled* with the reason. Bounced or cancelled reverses the payment and reopens the bill.
+- **Cheques received** from customers: *received* → *deposited* (a deposit slip of several, printed) → *cleared*
+  or *bounced* — bounced reverses the payment, reopens the invoice and tells the salesperson.
+- **Post-dated** cheques are held: the payment counts on the cheque's date, and the register says what falls due
+  each day.
+- The **register**: every cheque, where it stands, on screen and as XLSX; a bank statement line that names a
+  cheque number proposes its clearing.
+- Better than Odoo's because a cheque has a life the books follow at each step, received cheques and post-dated
+  ones are first-class, and a bounce undoes exactly what the cheque did.
+
+### Consolidation (`account_consolidation`)
+
+- A **consolidation** names its companies, each with the share held, a reporting currency and the period.
+- **Accounts are matched by code** across the companies' charts, with a mapping for the ones that differ.
+- The server computes — it posts nothing — the **consolidated trial balance**: each company's balances translated
+  (the closing rate for the balance sheet, the period's average for profit and loss, the difference shown as a
+  translation reserve), **inter-company balances and transactions eliminated** (entries whose partner is another
+  company of the group, both sides shown and what does not agree listed), and the **minority's share**.
+- On screen with each figure opened into its companies and entries, as XLSX and PDF; a consolidation is kept with
+  its figures once closed.
+- Better than Odoo's because eliminations are found from the partners themselves and what does not agree is
+  listed, instead of journals to keep by hand.
+
+### Parts
+
+1. `account_deferral`: periods on lines, schedules at posting, the monthly entries, the credit note, the screens.
+2. `account_cheque`: cheque books, issued cheques with their print and their life, received and post-dated
+   cheques, the register, clearing from the bank statement.
+3. `account_consolidation`: the consolidated trial balance with translation, eliminations and minority.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?
