@@ -88,6 +88,7 @@ import { settings } from '@kosh/settings';
 import { sign } from '@kosh/sign';
 import { stock } from '@kosh/stock';
 import { stockAccount } from '@kosh/stock_account';
+import { stockBarcode } from '@kosh/stock_barcode';
 import { subscription } from '@kosh/subscription';
 import { survey } from '@kosh/survey';
 import { todo } from '@kosh/todo';
@@ -214,6 +215,7 @@ export function demoCatalogue(): KoshModule[] {
     saleProject,
     projectAccount,
     projectBilling,
+    stockBarcode,
     projectPurchase,
     approvalsPurchase,
     indentPurchase,

@@ -2562,6 +2562,43 @@ progress).
 - **The manager is told**: when a person's mandatory training is overdue, their manager (on the employee record)
   gets a notification, once, in their own language.
 
+## The Scanner
+
+*Stockroom › Scanner* (`@kosh/stock_barcode`, RFC 0041 item 4) is installed with Stockroom. It is one screen, made
+for a phone, on which a warehouse's confirmed receipts, deliveries and internal moves are done by scanning. People
+who scan have the **Scanner** role (it includes Stockroom user).
+
+- **The work**: the warehouse's transfers, the oldest first. Opening one shows its lines large — the product,
+  *done / expected*, and where the stock is reserved (`2 in Main/Stock/A-01`, with the lot when there is one).
+- **A scan** is typed by a hardware scanner into the box, which keeps the focus, and sent with Enter. A product's
+  barcode adds one to the first line of that product still short; `3*` before the code adds three. A lot or
+  serial number's name counts for its product; on a delivery or a pick it must be a lot **reserved** for the
+  line (first expiry first out), otherwise the scan is refused naming the lot to take.
+- **Refused in words**: a code nothing has, a product that is not on the transfer, more than the line expects, a
+  transfer already done. A refused scan changes nothing.
+- **Once**: every scan carries a reference made on the device. The server keeps each scan with its answer and
+  gives the same answer when the reference comes again — a lost reply or a double tap never counts twice.
+- **Without the network** the scans wait on the device (the page says how many) and are sent in order when it is
+  back; the screen goes on from the work it last loaded.
+- **Validate** shows what is missing first. A line nobody scanned is done for **nothing** and goes to the
+  **backorder** with the rest — in Stockroom's own form an empty *Done* means all of it; on the Scanner it never
+  does.
+- **Locations** have a **Barcode** and a **Walk order** (the lowest first, then by name): the order in which a
+  line's reserved places are listed.
+
+```http
+GET  /api/v1/scanner/work?warehouse=3
+POST /api/v1/scanner/scans
+     { "scans": [{ "clientId": "0d6c…", "picking": 42, "barcode": "8901234000011", "quantity": "3" }] }
+  →  { "results": [{ "clientId": "0d6c…", "applied": true, "product": "Tea 500 g",
+                      "line": { "id": 97, "done": "3", "quantity": "5" } }] }
+POST /api/v1/scanner/pickings/42/validate   { "preview": true }   → what is missing
+POST /api/v1/scanner/pickings/42/validate   {}                    → done, with its backorder
+```
+
+Everything is done as the person scanning: Stockroom's access and record rules apply. Batches and waves, the
+three-scan move, counts and the camera follow (RFC 0041 item 4, parts 2–3).
+
 ## Commissions
 
 *Commissions* (`@kosh/sale_commission`, RFC 0041) pays salespeople on what their orders brought in, with every

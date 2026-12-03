@@ -344,7 +344,7 @@ test('an RFQ to several vendors (RFC 0032 §3.4): responses with quote links, a 
     (
       await call('PATCH', `${T}/${tender.id}`, 'farid', {
         vendors: { set: [vendor] },
-        deadline: '2026-12-01',
+        deadline: `${new Date().getFullYear() + 1}-12-01`,
       })
     ).status,
   ).toBe(200);
@@ -428,7 +428,7 @@ test('a comparative statement (RFC 0032 §3.4): the workspace from the responses
     .json.id as number;
   const tender = await call('POST', T, 'farid', {
     topic: 'Fish meal',
-    deadline: '2026-12-01',
+    deadline: `${new Date().getFullYear() + 1}-12-01`,
     vendors: { set: [vendor, other] },
     lines: { create: [{ product, quantity: '100' }] },
   });

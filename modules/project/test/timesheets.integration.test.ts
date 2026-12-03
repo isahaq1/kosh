@@ -242,8 +242,10 @@ test('a forgotten timer does not log a night', async () => {
     ['sumi'],
   );
   expect(line?.description).toContain('timer stopped by itself');
-  // On the day it started, not today.
-  expect(line?.date).toBe(new Date(Date.now() - 30 * 3_600_000).toISOString().slice(0, 10));
+  // On the day it started — in the working calendar's time zone, so that day in UTC or the one after —, not now.
+  const day = (hoursAgo: number) =>
+    new Date(Date.now() - hoursAgo * 3_600_000).toISOString().slice(0, 10);
+  expect([day(30), day(6)]).toContain(line?.date);
 });
 
 test('the step of the company is kept: a timer rounds up to it, a cell off it is refused', async () => {

@@ -323,6 +323,32 @@ backorders, never below zero —; the Scanner is another way to fill in *Done* a
 2. Batches: the model, the walk with totes, done; wave rules with their preview and schedule.
 3. The three-scan move, counts from the Scanner, the camera, lots and serial numbers scanned on receipts.
 
+### Implementation notes — item 4, part 1: the Scanner (2026-12-02)
+
+- **`@kosh/stock_barcode`** declares itself a bridge of Stockroom alone, so it is installed whenever Stockroom
+  is. It adds `barcode` (unique) and `walkOrder` to locations, `scanned` to transfers (the system's), and the
+  private model `stock.scan` — left out of the activity log, as it is a log.
+- **`applyScan`** runs as the user. The device reference is looked up first (unique index): a replay gets the
+  first answer. A lot's name is tried among the transfer's products, then the products' barcodes. The line is
+  the first of that product where *done + scanned ≤ quantity*; none: refused as beyond the transfer. Out of
+  stock, a scanned lot must be among the line's reservations; into stock, it is listed on the transfer's lot
+  lines. Every scan is kept, counted or not, with its reason.
+- **Validation** sets *Done* to 0 on the lines still empty, then runs Stockroom's own `validate` — its guards,
+  backorder and stock moves unchanged. A refusal rolls the zeros back with the request.
+- **The page** keeps its queue in `localStorage` (a queue of its own, not the general offline queue: scans go in
+  one batch route, in order), sends on every scan, on `online` and every 15 s, shows a guess on the line while
+  a scan waits and the server's figure once answered, and keeps the last work for a screen without network.
+- **Tests**: `3*` parsing; the work with lines and barcodes; a scan once however often sent, several in one
+  request in order, the overflow refused; unknown, not on the transfer and invalid refused with nothing
+  changed and every scan kept; preview writing nothing, validation leaving the unscanned line to a backorder
+  with the stock in; a delivery's reserved place; the role, the private model and the system's mark. In the
+  browser: scanned with Enter, refused in words, a scan made offline counted once back, the review dialog and
+  the backorder; Bangla at phone width without sideways scroll.
+- **Different from the design**: a transfer needs its warehouse to be on the Scanner (as on *My operations*);
+  over-receipt by a manager's setting is left out — a receipt takes what was ordered; new lots and serial
+  numbers on receipts come with part 3.
+- **Next**: part 2, batches and waves with the walk.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

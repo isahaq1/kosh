@@ -136,6 +136,7 @@ const PACKAGES = [
   'worktime',
   'subscription',
   'project_billing',
+  'stock_barcode',
   'hr_accrual',
   'survey',
   'website_hiring',

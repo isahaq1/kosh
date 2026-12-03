@@ -119,6 +119,7 @@ import { settings } from '@kosh/settings';
 import { sign } from '@kosh/sign';
 import { stock } from '@kosh/stock';
 import { stockAccount } from '@kosh/stock_account';
+import { stockBarcode } from '@kosh/stock_barcode';
 import { subscription } from '@kosh/subscription';
 import { survey } from '@kosh/survey';
 import { todo } from '@kosh/todo';
@@ -265,6 +266,7 @@ const CATALOGUE = [
   saleProject,
   projectAccount,
   projectBilling,
+  stockBarcode,
   projectPurchase,
   approvalsPurchase,
   indentPurchase,
@@ -450,6 +452,7 @@ for (const [login, name, groups] of [
       'calendar.manager',
       'worktime.manager',
       'project_billing.manager',
+      'stock_barcode.user',
       'hr_accrual.user',
       'website_hiring.user',
       'subscription.manager',
@@ -655,6 +658,13 @@ const beam = (await as('dina', 'POST', '/api/v1/models/product.product', {
   standardPrice: '700',
   taxes: { set: vat[0] === undefined ? [] : [vat[0].id] },
 })) as { id: number };
+// The Scanner (RFC 0041 item 4): a product of its own with a barcode, so that scanning moves nobody else's stock.
+await as('dina', 'POST', '/api/v1/models/product.product', {
+  name: 'Scanner crate',
+  barcode: '8901234000011',
+  listPrice: '250',
+  standardPrice: '180',
+});
 // Approvals (RFC 0025): Rahim's order of 140 000 waits for a Purchase manager (Dina) in the Approvals app.
 const toApprove = (await as('rahim', 'POST', '/api/v1/models/purchase.order', {
   partner: partners.id,

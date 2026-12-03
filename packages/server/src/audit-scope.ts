@@ -25,6 +25,8 @@ const MODELS: readonly RegExp[] = [
   /^report\.output$/,
   /^livechat\.(presence|message)$/,
   /^attendance\.device\.punch$/,
+  // Every scan a device sent, with the server's answer: a log already.
+  /^stock\.scan$/,
   /^calendar\.sync\./,
   /^kosh\.(image|merge)$/,
   /^assistant\.call$/,

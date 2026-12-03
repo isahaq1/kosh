@@ -34,6 +34,7 @@ import { registerReportingWeb, reportingMessages } from '@kosh/reporting/web';
 import { registerSettingsWeb, settingsMessages } from '@kosh/settings/web';
 import { registerStockWeb, stockMessages } from '@kosh/stock/web';
 import { registerStockAccountWeb, stockAccountMessages } from '@kosh/stock_account/web';
+import { registerStockBarcodeWeb, stockBarcodeMessages } from '@kosh/stock_barcode/web';
 import { registerStudioWeb, studioMessages } from '@kosh/studio/web';
 import { createDefaultRegistry, createKoshApi, KoshApp } from '@kosh/ui';
 import { registerWebsiteWeb, websiteMessages } from '@kosh/website/web';
@@ -60,6 +61,7 @@ registerL10nInWeb(registry);
 registerProjectWeb(registry);
 registerRecruitmentWeb(registry);
 registerStockWeb(registry);
+registerStockBarcodeWeb(registry);
 registerPurchaseStockWeb(registry);
 registerStockAccountWeb(registry);
 registerEventWeb(registry);
@@ -89,6 +91,7 @@ const messages = {
   project: projectMessages,
   recruitment: recruitmentMessages,
   stock: stockMessages,
+  stock_barcode: stockBarcodeMessages,
   purchase_stock: purchaseStockMessages,
   stock_account: stockAccountMessages,
   event: eventMessages,

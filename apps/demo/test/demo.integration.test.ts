@@ -327,6 +327,7 @@ test('projects, tasks and the timesheets of their authors; the service products 
  * anyone who opens the demo.
  */
 const EMPTY_BY_NATURE: Readonly<Record<string, string>> = {
+  stock_scan: 'a scan is what a device sends from the Scanner',
   account_followup_sent: 'a reminder sent needs email or texts configured',
   account_followup_sent_move_rel: 'a reminder sent needs email or texts configured',
   account_opening: 'opening balances load once into books nothing was posted to',

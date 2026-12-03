@@ -56,6 +56,7 @@ export type AppName =
   | 'sale_project'
   | 'project_account'
   | 'project_billing'
+  | 'stock_barcode'
   | 'hr_accrual'
   | 'website_hiring'
   | 'website_sale_loyalty'
@@ -408,6 +409,14 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'projectAccount',
     bridge: ['project', 'accounting'],
+  },
+  stock_barcode: {
+    label:
+      'The Scanner: transfers received, picked and moved by scanning on a phone, also without the network',
+    icon: '🔗',
+    server: 'stockBarcode',
+    web: 'registerStockBarcodeWeb',
+    bridge: ['stock'],
   },
   project_billing: {
     label:
