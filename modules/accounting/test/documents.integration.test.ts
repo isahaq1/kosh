@@ -601,3 +601,11 @@ test('payment terms in working days, and never due on a day off (RFC 0034 §2.4)
     '2026-12-17',
   ]);
 });
+
+test('a new customer invoice on screen, before it has a currency, is answered (its payment details empty)', async () => {
+  const draft = await call('POST', '/api/v1/models/account.move/onchange', 'maria', {
+    values: { kind: 'out_invoice' },
+    changed: ['kind'],
+  });
+  expect(draft.status, JSON.stringify(draft.json)).toBe(200);
+});

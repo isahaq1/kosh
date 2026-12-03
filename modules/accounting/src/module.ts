@@ -748,7 +748,8 @@ export const AccountMove = defineModel('account.move', {
         ['kind', 'name', 'currency', 'company'],
         async (moves) => {
           for (const m of moves) {
-            if (m.kind !== 'out_invoice') {
+            // A new invoice on screen may have no currency or company yet: nothing to print then.
+            if (m.kind !== 'out_invoice' || m.company === null || m.currency === null) {
               m.paymentDetails = '';
               continue;
             }
