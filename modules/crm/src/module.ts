@@ -20,6 +20,8 @@ import {
   record,
 } from './.kosh/bindings.js';
 
+import { ruleDomain, SCORE_FIELDS, SCORE_OPERATORS, type ScoreRule } from './scoring.js';
+
 const READ = ['read'] as const;
 const ALL = ['read', 'write', 'create', 'unlink'] as const;
 
@@ -127,6 +129,65 @@ export const CrmTeam = defineModel('crm.team', {
   },
 });
 
+export const CrmScoreRule = defineModel('crm.score.rule', {
+  label: 'Scoring rule',
+  recName: 'name',
+  order: ['sequence asc', 'id asc'],
+  archivable: true,
+  companyScoped: { required: true },
+  access: { 'crm.user': READ, 'crm.manager': [...ALL, 'export', 'import'] },
+  fields: {
+    name: f.char({
+      required: true,
+      label: 'Reason',
+      help: 'What the deal’s score says when the rule gives its points: “Came from the website”.',
+    }),
+    sequence: f.integer({ default: 10 }),
+    field: f.selection(
+      Object.fromEntries(Object.entries(SCORE_FIELDS).map(([k, v]) => [k, v.label])) as Record<
+        keyof typeof SCORE_FIELDS,
+        string
+      >,
+      {
+        required: true,
+        default: 'source',
+        label: 'When',
+        help: 'The fact about the deal the rule looks at.',
+      },
+    ),
+    operator: f.selection(SCORE_OPERATORS, {
+      required: true,
+      default: 'is',
+      label: 'Comparison',
+      help: 'How the fact is compared with the value.',
+    }),
+    value: f.char({
+      label: 'Value',
+      help: 'What it is compared with: a text, a number, or a choice’s code (the source: website, referral, email, phone, event, partner, other). Empty for “is filled in” and “is empty”.',
+    }),
+    points: f.integer({
+      required: true,
+      default: 10,
+      label: 'Points',
+      help: 'Added to the score of a deal that matches; taken off when negative.',
+    }),
+  },
+  sqlConstraints: {
+    points: { check: orm.sql`points <> 0`, message: 'A rule gives or takes points: not zero.' },
+  },
+  constraints: {
+    comparable: {
+      ...check('crm.score.rule', ['field', 'operator', 'value'], async (rules) =>
+        [...rules]
+          .filter((r) => 'problem' in ruleDomain(r as unknown as ScoreRule))
+          .map((r) => r.id),
+      ),
+      message:
+        'The comparison does not fit: numbers take “is at least” and “is at most”, texts “is” and “contains”, the customer only “is filled in” or “is empty”, and every other comparison needs a value.',
+    },
+  },
+});
+
 export const CrmDeal = defineModel('crm.deal', {
   label: 'Deal',
   recName: 'name',
@@ -219,6 +280,17 @@ export const CrmDeal = defineModel('crm.deal', {
       },
     ),
     description: f.text({ label: 'Notes' }),
+    score: f.integer({
+      default: 0,
+      label: 'Score',
+      help: 'The points of the scoring rules the deal matches, kept by the server while it is open.',
+      groups: { write: [...SYSTEM] },
+    }),
+    scoreWhy: f.text({
+      label: 'Why this score',
+      help: 'One line per rule that gave or took points.',
+      groups: { write: [...SYSTEM] },
+    }),
   },
   constraints: {
     // Stage rules: a stage names the fields a deal must have to be in it.
@@ -286,7 +358,7 @@ export const crmShutro = defineModule({
     }),
     orm.defineGroup({ code: 'crm.manager', label: 'Pipeline manager', implies: ['crm.user'] }),
   ],
-  models: [CrmStage, CrmLostReason, CrmTeam, CrmDeal],
+  models: [CrmStage, CrmLostReason, CrmTeam, CrmDeal, CrmScoreRule],
   // The board every installation starts with, and the usual reasons (theirs to change afterwards).
   data: [
     record(

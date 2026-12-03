@@ -2586,6 +2586,34 @@ progress).
 POST /api/v1/onboarding/start   { "employee": 12, "plan": 3, "date": "2027-01-11" }   → { "id": 8 }
 ```
 
+## Lead scoring
+
+*Pipeline › Configuration › Scoring rules* (RFC 0041 item 7), for Pipeline managers. A **rule** gives or takes
+points for a fact about a deal:
+
+| Reason | When | Comparison | Value | Points |
+| --- | --- | --- | --- | --- |
+| Came from the website | Source | is | `website` | 20 |
+| Worth 500 000 or more | Expected revenue | is at least | `500000` | 25 |
+| An existing customer | Customer | is filled in | | 15 |
+| No phone number | Phone | is empty | | −10 |
+
+- The facts: source, priority, expected revenue, probability, email, phone, the prospect's company, the customer
+  (filled in or empty) and the sales team's name. Numbers take *is at least* / *is at most*, texts *is* /
+  *is not* / *contains*; a comparison that does not fit is refused when the rule is saved.
+- The server keeps each **open** deal's **score** — the sum of the rules it matches, never below 0 — and **why**:
+  one line per rule (`+20 Came from the website`, `−10 No phone number`). A deal is scored again within seconds
+  of a change to it or to a rule; a closed deal keeps the score it closed with. Nobody types a score.
+- The deals list has the **Score** column (sort by it) and the filter *Scored 50 or more*.
+- **Preview a rule on the deals already closed** before relying on it:
+
+```http
+POST /api/v1/pipeline/score-rules/preview   { "field": "source", "operator": "is", "value": "website" }
+  →  { "closed": 40, "won": 12, "matched": 10, "matchedWon": 6, "open": 7 }
+```
+
+  Of 40 closed deals 12 were won (30 %); of the 10 from the website, 6 (60 %): the rule tells winners apart.
+
 ## Referrals
 
 `@kosh/hr_referral` is installed by itself when Hiring and Payroll are (RFC 0041 item 6).

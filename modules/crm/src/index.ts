@@ -16,10 +16,37 @@ import { HttpProblem, type ModuleContext } from '@kosh/server';
 import type { Env } from '@kosh/server/orm';
 import { action, form, kanban, list, pivot, search } from '@kosh/views';
 import { crmDemo } from './demo.js';
-import { CrmDeal, CrmLostReason, CrmStage, CrmTeam, crmShutro } from './module.js';
+import { CrmDeal, CrmLostReason, CrmScoreRule, CrmStage, CrmTeam, crmShutro } from './module.js';
+import {
+  previewRule,
+  SCORE_FIELDS,
+  SCORE_OPERATORS,
+  type ScoreField,
+  type ScoreOperator,
+  scoreDeals,
+} from './scoring.js';
 import { assignDeal } from './teams.js';
 
-export { CrmDeal, CrmLostReason, CrmStage, CrmTeam, crmShutro, REQUIRABLE } from './module.js';
+export {
+  CrmDeal,
+  CrmLostReason,
+  CrmScoreRule,
+  CrmStage,
+  CrmTeam,
+  crmShutro,
+  REQUIRABLE,
+} from './module.js';
+export {
+  previewRule,
+  ruleDomain,
+  SCORE_FIELDS,
+  SCORE_OPERATORS,
+  type ScoreField,
+  type ScoreOperator,
+  type ScorePreview,
+  type ScoreRule,
+  scoreDeals,
+} from './scoring.js';
 export { type Assignment, assignDeal, intakeTeam, nextMember } from './teams.js';
 
 type Row = Record<string, unknown>;
@@ -118,6 +145,50 @@ function registerPipelineRoutes({ app }: ModuleContext): void {
 }
 
 /**
+ * `POST /api/v1/pipeline/score-rules/preview` `{ field, operator, value? }`: what a rule would have said about the
+ * deals already closed — how many it matches and how many of those were won, against all — for Pipeline managers,
+ * on the deals they may read. Nothing is written.
+ */
+function registerScoreRoutes(context: ModuleContext): void {
+  context.app.post('/api/v1/pipeline/score-rules/preview', async (request) => {
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const field = body['field'];
+    const operator = body['operator'];
+    const value = body['value'];
+    if (
+      typeof field !== 'string' ||
+      !(field in SCORE_FIELDS) ||
+      typeof operator !== 'string' ||
+      !(operator in SCORE_OPERATORS) ||
+      (value !== undefined && value !== null && typeof value !== 'string')
+    )
+      throw new HttpProblem(
+        400,
+        'invalid-rule',
+        'Invalid request',
+        'Give the field, the comparison and, when it needs one, the value of the rule.',
+      );
+    return request.env(async (env) => {
+      if (!env.administrator && !env.groups.has('crm.manager'))
+        throw new HttpProblem(
+          403,
+          'access',
+          'Forbidden',
+          'Scoring rules are the Pipeline managers’.',
+        );
+      const preview = await previewRule(env as never, {
+        field: field as ScoreField,
+        operator: operator as ScoreOperator,
+        value: (value as string | null | undefined) ?? null,
+      });
+      if ('problem' in preview)
+        throw new HttpProblem(422, 'invalid-rule', 'Invalid rule', preview.problem);
+      return preview;
+    });
+  });
+}
+
+/**
  * The subscriber that gives deals to their team's members: every deal made or changed that has a team and no
  * salesperson. Tests `drain()` it, the server starts it.
  */
@@ -129,13 +200,23 @@ export function crmWorker(
     'record.changed',
     async (event, env) => {
       const payload = (event.payload ?? {}) as Record<string, unknown>;
+      // A rule written, changed or removed: every open deal is scored again (RFC 0041 item 7).
+      if (payload['model'] === 'crm.score.rule') {
+        await (env as unknown as Env).asSuperuser({ reason: 'deals scored again' }, (su) =>
+          scoreDeals(su as never, null).then(() => undefined),
+        );
+        return;
+      }
       if (payload['model'] !== 'crm.deal' || payload['action'] === 'unlink') return;
-      const ids = (Array.isArray(payload['ids']) ? payload['ids'] : []).map(Number);
+      const ids = (Array.isArray(payload['ids']) ? payload['ids'] : [])
+        .map(Number)
+        .filter((id) => Number.isSafeInteger(id) && id > 0);
       await (env as unknown as Env).asSuperuser(
-        { reason: 'a deal given to its team' },
+        { reason: 'a deal scored and given to its team' },
         async (su) => {
-          for (const id of ids)
-            if (Number.isSafeInteger(id) && id > 0) await assignDeal(su as unknown as Env, id);
+          // Scored first; a scored deal scored again writes nothing, so this ends.
+          await scoreDeals(su as never, ids);
+          for (const id of ids) await assignDeal(su as unknown as Env, id);
         },
       );
     },
@@ -157,6 +238,18 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
     summary: 'Deals on a board, stage rules and the weighted forecast',
   },
   importTemplates: [
+    {
+      key: 'crm_score_rule',
+      model: 'crm.score.rule',
+      label: 'Scoring rule',
+      columns: [
+        { header: 'Reason', field: 'name' },
+        { header: 'When', field: 'field' },
+        { header: 'Comparison', field: 'operator' },
+        { header: 'Value', field: 'value' },
+        { header: 'Points', field: 'points' },
+      ],
+    },
     {
       key: 'crm_stage',
       model: 'crm.stage',
@@ -215,9 +308,10 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
     ],
   },
   // A deal made or changed is offered to its team's rule (RFC 0041 item 3).
-  changeEvents: ['crm.deal'],
+  changeEvents: ['crm.deal', 'crm.score.rule'],
   routes: (context: ModuleContext) => {
     registerPipelineRoutes(context);
+    registerScoreRoutes(context);
     if (process.env['KOSH_SCHEDULES'] === 'off') return;
     const worker = crmWorker(context);
     worker.start();
@@ -323,6 +417,10 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
     }),
     'pipeline.action_stages': action(CrmStage, { label: 'Stages', views: ['list', 'form'] }),
     'pipeline.action_teams': action(CrmTeam, { label: 'Sales teams', views: ['list', 'form'] }),
+    'pipeline.action_score_rules': action(CrmScoreRule, {
+      label: 'Scoring rules',
+      views: ['list', 'form'],
+    }),
     'pipeline.action_reasons': action(CrmLostReason, {
       label: 'Lost reasons',
       views: ['list', 'form'],
@@ -353,6 +451,14 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
       sequence: 1,
     },
     {
+      id: 'pipeline.score_rules',
+      parent: 'pipeline.configuration',
+      label: 'Scoring rules',
+      action: 'pipeline.action_score_rules',
+      sequence: 0.5,
+      visibleTo: ['crm.manager'],
+    },
+    {
       id: 'pipeline.teams',
       parent: 'pipeline.configuration',
       label: 'Sales teams',
@@ -371,6 +477,21 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
     'crm.team.list': list(CrmTeam, {
       columns: ['name', 'leader', 'assignment', 'intake', { field: 'monthlyTarget', sum: true }],
     }),
+    'crm.score.rule.list': list(CrmScoreRule, {
+      columns: ['sequence', 'name', 'field', 'operator', 'value', 'points'],
+      inlineEdit: ['name', 'value', 'points'],
+    }),
+    'crm.score.rule.form': form(CrmScoreRule, (k) => ({
+      header: { buttons: [] },
+      sheet: [
+        k.group('main', ['name', 'points', 'sequence'], {
+          description:
+            'A deal that matches gets the points, and its score says this reason. Open deals are scored again within seconds of a change here.',
+        }),
+        k.group('when', ['field', 'operator', 'value'], { label: 'When' }),
+      ],
+      chatter: true,
+    })),
     'crm.team.form': form(CrmTeam, (k) => ({
       header: { buttons: [] },
       sheet: [
@@ -422,6 +543,7 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
         'probability',
         { field: 'weightedRevenue', sum: true },
         { field: 'priority', widget: 'priority' },
+        'score',
         { field: 'closeDate', widget: 'daysLeft' },
         { field: 'status', widget: 'badge' },
       ],
@@ -450,6 +572,11 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
           'source',
         ]),
         k.group('who', ['partner', 'companyName', 'contactName', 'email', 'phone']),
+        k.group('scoring', ['score', 'scoreWhy'], {
+          label: 'Score',
+          description:
+            'Kept by the server from the scoring rules while the deal is open: each line is a rule that gave or took points.',
+        }),
         k.group('outcome', ['lost', 'lostReason']),
         k.group('about', ['description'], { columns: 1 }),
       ],
@@ -478,6 +605,7 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
   },
   search: {
     'crm.team': search(CrmTeam, { fields: ['name'], groupBy: ['assignment', 'leader'] }),
+    'crm.score.rule': search(CrmScoreRule, { fields: ['name'], groupBy: ['field'] }),
     'crm.deal': search(CrmDeal, {
       fields: ['name', 'partner.name', 'companyName', 'contactName', 'email'],
       filters: {
@@ -486,6 +614,7 @@ export const crm: ReturnType<typeof defineModule> = defineModule({
         lost: { label: 'Lost', domain: { status: 'lost' }, group: 'status' },
         mine: { label: 'Mine', domain: { salesperson: { $env: 'uid' } } },
         unassigned: { label: 'Unassigned', domain: { salesperson: { isNull: true } } },
+        scored: { label: 'Scored 50 or more', domain: { score: { gte: 50 } }, group: 'score' },
       },
       groupBy: ['stage', 'salesperson', 'team', 'source', 'closeDate:month'],
     }),

@@ -603,6 +603,73 @@ Lunch orders stay an open question (§5, question 2): they are left out until so
 - **Item 6 complete** but for lunch orders, left until someone asks for them (§5, question 2). Next: item 7,
   lead scoring and appointments.
 
+## Item 7 — lead scoring and appointment booking (design, 2026-12-03)
+
+### Lead scoring (in Pipeline, `crm`)
+
+- A **scoring rule** (`crm.score.rule`) gives points for a fact about a deal: a field (the source, the country of
+  its customer, the expected revenue, whether it has an email or a phone, its team), a comparison and a value —
+  written with the condition builder's domains, as record rules and automation conditions are —, and the points,
+  positive or negative.
+- The server keeps each deal's **score** (the sum of the rules it matches, never below 0) and **why**: one line
+  per rule that gave points (`+20 Came from the website`, `−10 No phone number`). Recomputed when the deal or a
+  rule changes; open deals only.
+- The board and list show the score, sort and filter by it; a team may give its new deals **by score** — the
+  highest first to whoever is next.
+- A rule is **previewed on past deals** before it is switched on: how many it would have matched, and the share
+  of those that were won against the share of all — so a rule that does not tell winners apart is seen as such.
+- Better than Odoo's because the score is explained line by line, not a predicted number nobody can question, and
+  a rule shows its worth on the company's own history first.
+
+### Appointments (a new app, `appointment`, on Agenda and Working time)
+
+- An **appointment type** says what is booked: its length, who takes it (named people, one or in turn), a room
+  when it needs one, how far ahead it may be booked and with how much notice, a buffer between two, and the
+  questions asked (name, email, phone, a note).
+- **Real availability**: the slots offered are the hosts' working hours from Working time — holidays and personal
+  days off out — less their Agenda events (private ones too, as busy), less the buffer, in the visitor's time
+  zone. A room that is taken hides the slot.
+- A **public page** without a sign-in, like Surveys': the days with free slots, the slots of a day, the form. The
+  server books — the slot checked again in the booking's own transaction, so two people never get the same —,
+  makes the Agenda event with its attendee and sends the confirmation with an `.ics` (Agenda's own) and a
+  **secret link to cancel or move** it, until so many hours before.
+- In turn: the host with the fewest bookings that week among those free takes it.
+- With Pipeline installed (`appointment_crm`), a booking by somebody unknown makes a deal for the team that takes
+  enquiries, once per email and type.
+- Better than Odoo's because availability is the calendars people really keep — Working time and Agenda, rooms
+  included —, a slot cannot be sold twice, and the visitor moves their own booking without an account.
+
+### Parts
+
+1. Lead scoring: rules, the score with its reasons, the preview on past deals, the board and list, teams giving by
+   score.
+2. `appointment`: types, slots from Working time and Agenda, the public page, booking once, confirmation with the
+   `.ics` and the cancel-or-move link.
+3. `appointment_crm`, and reminders before the appointment.
+
+### Implementation notes — item 7, part 1: lead scoring (2026-12-03)
+
+- **In `crm`** (`scoring.ts`): `crm.score.rule` — a reason, a field, a comparison, a value, points — and on deals
+  `score` and `scoreWhy`, the system's.
+- **Rules are structured, not free conditions**: a field from a fixed list, a comparison and a value, turned into
+  a search condition by `ruleDomain`, which also says why a comparison does not fit (a constraint refuses such a
+  rule). A form anyone fills in, and nothing to inject.
+- **The database matches**: `scoreDeals` runs one search per rule over a batch of up to 1 000 deals and writes
+  only the deals whose score or reasons changed. Pipeline's subscriber on `record.changed` scores a changed deal
+  before giving it to its team, and every open deal when a rule changes (`changeEvents` gains the rule). A scored
+  deal scored again writes nothing, so the subscriber's own write does not loop.
+- **The preview** counts, as the user, closed and won deals overall and among those the rule matches.
+- **Tests**: what each field can be asked; a rule that cannot compare, or of zero points, refused; a deal scored
+  +20 +30 −10 with its lines, a cold one at zero; scored again on a change of the deal and of a rule, an archived
+  rule giving nothing, nothing written when nothing changed; a closed deal keeping its score; no typed score; the
+  preview's four figures; salespeople neither previewing nor writing rules. In the browser: a rule written, a
+  deal scored with its reason, a misfit refused in words.
+- **Different from the design**: rules are structured fields instead of the condition builder's domains; the
+  country of the customer is not among the facts yet; teams giving deals *by score* is left out — deals arrive
+  one at a time, so there is nothing to rank when one is given —; the preview is an API, with no button on the
+  rule's form yet.
+- **Next**: part 2, appointments.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

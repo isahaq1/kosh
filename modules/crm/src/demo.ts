@@ -5,6 +5,7 @@
 import type { DemoContext } from '@kosh/modules-sdk';
 import { idByName } from '@kosh/modules-sdk';
 import type { Env } from './.kosh/bindings.js';
+import { scoreDeals } from './scoring.js';
 
 const DINA = { login: 'dina', name: 'Dina Rahman', groups: ['crm.manager'] } as const;
 const RAHIM = { login: 'rahim', name: 'Rahim Uddin', groups: ['crm.user'] } as const;
@@ -69,5 +70,38 @@ export async function crmDemo(ctx: DemoContext): Promise<string> {
     await open.write({ team: teams.ids[0] } as never);
     await env.flush();
   });
-  return 'Pipeline: 4 deals across the stages, and a sales team that takes enquiries in turn.';
+  // Scoring rules (RFC 0041 item 7), and the open deals scored by them — as the subscriber would.
+  await ctx.as(DINA, async (raw) => {
+    const env = raw as Env;
+    await env.model('crm.score.rule').create([
+      {
+        name: 'Came from the website',
+        field: 'source',
+        operator: 'is',
+        value: 'website',
+        points: 20,
+      },
+      {
+        name: 'Referred by somebody',
+        field: 'source',
+        operator: 'is',
+        value: 'referral',
+        points: 30,
+      },
+      {
+        name: 'Worth 500 000 or more',
+        field: 'revenue',
+        operator: 'gte',
+        value: '500000',
+        points: 25,
+      },
+      { name: 'An existing customer', field: 'partner', operator: 'set', points: 15 },
+      { name: 'No phone number', field: 'phone', operator: 'unset', points: -10 },
+    ] as never);
+    await env.flush();
+  });
+  await ctx.system('pipeline demo: deals scored', async (raw) => {
+    await scoreDeals(raw as Env, null);
+  });
+  return 'Pipeline: 4 deals across the stages, a sales team that takes enquiries in turn, and 5 scoring rules.';
 }
