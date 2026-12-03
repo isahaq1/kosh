@@ -343,9 +343,14 @@ function Editor({
   }, [api, model, id, sampleId, layout, record.data]);
 
   const save = useMutation({
-    mutationFn: () => api.update('report.template', id, { layout }, record.data?.etag ?? null),
-    onSuccess: async () => {
-      setDraft(null);
+    // What was sent is remembered: an edit made while the save is on its way is a newer draft, and is kept.
+    mutationFn: async () => {
+      const sent = draft;
+      await api.update('report.template', id, { layout }, record.data?.etag ?? null);
+      return sent;
+    },
+    onSuccess: async (sent) => {
+      setDraft((now) => (now === sent ? null : now));
       await queryClient.invalidateQueries({ queryKey: ['record', 'report.template', id] });
     },
   });

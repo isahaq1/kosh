@@ -90,3 +90,41 @@ test('a scheduled report: created from the form, run now, output downloaded', as
   await page.goto('/reports/a/reporting.action_schedules');
   await expect(page.getByRole('row', { name: /Monthly spend/ })).toContainText('Pivot');
 });
+
+test('the designer keeps what is typed while a save is on its way', async ({ page }) => {
+  await signIn(page, 'dina');
+  await page.goto('/reports');
+  await page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Documents' })
+    .click();
+  await page.getByRole('button', { name: 'Purchase order', exact: true }).click();
+  await page.getByRole('button', { name: 'Text', exact: true }).first().click();
+  await page.getByRole('button', { name: /^Text/ }).last().click();
+  const text = page.getByLabel('Text', { exact: true });
+  await text.fill('First thought');
+
+  // The save is held on its way; she goes on typing meanwhile.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const template = /\/api\/v1\/models\/report\.template\/\d+$/;
+  await page.route(template, async (route) => {
+    if (route.request().method() !== 'GET') await held;
+    await route.continue();
+  });
+  const save = page.getByRole('button', { name: 'Save' });
+  await save.click();
+  await text.fill('Second thought');
+  release();
+  // What she typed is still there, and still to be saved.
+  await expect(save).toBeEnabled();
+  await expect(text).toHaveValue('Second thought');
+  await page.unroute(template);
+  await save.click();
+  await expect(save).toBeDisabled();
+  await page.reload();
+  await page.getByRole('button', { name: 'Purchase order', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Text.*Second thought/ })).toBeVisible();
+});
