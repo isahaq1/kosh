@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accountAsset } from '@kosh/account_asset';
 import { accountBudget } from '@kosh/account_budget';
+import { accountDeferral, deferralWorker } from '@kosh/account_deferral';
 import { accountPortal } from '@kosh/account_portal';
 import { accounting } from '@kosh/accounting';
 import { appointment, configureAppointments } from '@kosh/appointment';
@@ -335,6 +336,7 @@ const CATALOGUE = [
   sign,
   approvals,
   accountAsset,
+  accountDeferral,
   accountBudget,
   l10nBdPayroll,
   l10nBdPos,
@@ -434,6 +436,8 @@ elearningWorker({ shutro: server.shutro }).start();
 crmWorker({ shutro: server.shutro }).start();
 // Referred applicants make their referrals as they are hired by this subscriber (RFC 0041 item 6).
 hrReferralWorker({ shutro: server.shutro }).start();
+// A posted document's lines with a period get their schedules by this subscriber (RFC 0041 item 8).
+deferralWorker({ shutro: server.shutro }).start();
 const auth = server.auth;
 if (auth === undefined) throw new Error('base is installed');
 const { company, admin } = await installBase(server.shutro, auth, {
@@ -939,6 +943,35 @@ const invoice = (await as('rahim', 'POST', '/api/v1/models/account.move', {
   },
 })) as { id: number };
 await as('rahim', 'POST', `/api/v1/models/account.move/${invoice.id}/transitions/post`);
+// A year of support invoiced today: Deferrals has a schedule to show (RFC 0041 item 8).
+const supportFrom = new Date();
+const supportTo = new Date(
+  supportFrom.getFullYear() + 1,
+  supportFrom.getMonth(),
+  supportFrom.getDate() - 1,
+);
+const dayOf = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const support = (await as('rahim', 'POST', '/api/v1/models/account.move', {
+  kind: 'out_invoice',
+  journal: inv.id,
+  partner: partners.id,
+  currency: bdt?.id,
+  ref: 'Support for a year',
+  lines: {
+    create: [
+      {
+        lineKind: 'product',
+        name: 'Support for a year',
+        quantity: '1',
+        priceUnit: '36500',
+        deferFrom: dayOf(supportFrom),
+        deferTo: dayOf(supportTo),
+      },
+    ],
+  },
+})) as { id: number };
+await as('rahim', 'POST', `/api/v1/models/account.move/${support.id}/transitions/post`);
 
 await startAppHost(host, {
   port: PORT,

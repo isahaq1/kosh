@@ -776,6 +776,23 @@ Three bridges on Accounting, each on its own.
    cheques, the register, clearing from the bank statement.
 3. `account_consolidation`: the consolidated trial balance with translation, eliminations and minority.
 
+### Implementation notes — item 8, part 1: deferrals (2026-12-03)
+
+Built as designed, in `modules/account_deferral` (a bridge installed with Accounting):
+
+- `deferFrom` / `deferTo` on `account.move.line` with the constraint that both are given and in order; shown on
+  the invoice form's lines after the cost centre.
+- `schedule.ts`: `monthlyShares` — by days, to the cent, the last month taking the remainder (a pure function).
+- `books.ts`, as the system: `schedulesFor` (once per line, by the unique link to the line; the part to come
+  moved by one entry), `recogniseDue` (one posted entry per month due; a locked period waits and says so),
+  `stopFor` (a posted credit note of the document).
+- The subscriber on `account.move.posted`, the daily run, and `POST /api/v1/accounting/deferrals/run` for
+  Accounting managers.
+- Not as designed: the deferred accounts and the journal are **not** an App settings section — settings hold
+  values, not relations. They are made at first use (`2400`, `1400`, `DEF`) and kept on the company.
+- Found on the way: a new customer invoice opened in the browser failed on the server — the payment details
+  were computed before the invoice had a currency. Fixed in Accounting, with a test.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

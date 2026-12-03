@@ -2873,3 +2873,37 @@ Roles: **Salesperson** (own statements) and **Commissions manager** (plans, assi
 - A salesperson who is **not an employee** of the company gets no input: a Commissions manager marks the
   statement paid by hand, as without the bridge.
 
+## Deferrals
+
+`@kosh/account_deferral` is installed with Accounting. A line of a customer invoice or a vendor bill may say the
+**period** it is for — *Period from* and *Period to* on the line: a year of support, a quarter of rent, twelve
+months of insurance. Nothing else is asked.
+
+- When the document is **posted**, the server makes the line's **schedule** (`account.deferral`, numbered
+  `DEF/2026/00001`): the line's amount in the company's currency shared between the months of the period **by
+  days**, to the cent, the last month taking what is left. Once per line.
+- What is **still to come** on the document's date is moved, by one posted entry, from the line's revenue or
+  expense account to the company's **deferred revenue** (a liability, `2400`) or **prepaid expenses** (an asset,
+  `1400`) account, in the **Deferrals** journal (`DEF`). The accounts and the journal are made at first use and
+  kept on the company (`deferredRevenueAccount`, `deferredExpenseAccount`, `deferralJournal`); months already
+  over when the document is posted stay where the document booked them.
+- Each **month** is recognised by a posted entry dated its last day, on the line's account and cost centre,
+  **once**: every day by the server, and on demand by an Accounting manager —
+
+  ```http
+  POST /api/v1/accounting/deferrals/run
+  { "date": "2027-03-31" }
+  ```
+
+  ```json
+  { "date": "2027-03-31", "recognised": 4 }
+  ```
+
+- A month in a **locked period** is not posted: it waits and says why (*Waiting for*), and is recognised by the
+  next run after the lock date moves.
+- A **credit note** that reverses the document **stops** its schedules: what was still deferred goes back to the
+  line's account in one entry on the credit note's date, and the months to come are dropped.
+
+*Accounting › Deferrals* lists the schedules — the amount, what is recognised, what is still deferred, running,
+recognised in full or stopped — with their months and entries; *Reporting › Deferred by month* is the pivot of
+what each month recognises. Schedules and their months are the system's: nobody types or imports one.

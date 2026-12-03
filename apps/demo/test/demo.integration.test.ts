@@ -120,6 +120,7 @@ test('every app with demo data loaded it, once', async () => {
   expect([...order].sort()).toEqual([
     'account_asset',
     'account_budget',
+    'account_deferral',
     'accounting',
     'appointment',
     'approvals',
@@ -221,7 +222,7 @@ test('every app with demo data loaded it, once', async () => {
     text: 'SELECT count(*)::text AS n FROM kosh_module WHERE demo_at IS NOT NULL',
     params: [],
   });
-  expect(Number(marks[0]?.n)).toBe(75);
+  expect(Number(marks[0]?.n)).toBe(76);
 });
 
 test('the salesperson sees the orders and the invoices made from them; the buyer the approvals', async () => {
@@ -277,9 +278,9 @@ test('the salesperson sees the orders and the invoices made from them; the buyer
     `/api/v1/models/account.move?fields=state&${filter({ kind: 'in_invoice' })}`,
     'dina',
   );
-  // Two posted bills, three drafts from the confirmed orders, and three more: a project's costs and two
-  // landed-cost vendors.
-  expect(bills.items).toHaveLength(2 + 3 + 3);
+  // Two posted bills, three drafts from the confirmed orders, three more — a project's costs and two
+  // landed-cost vendors —, and the year's insurance of Deferrals.
+  expect(bills.items).toHaveLength(2 + 3 + 3 + 1);
   const inbox = await get('/api/v1/approvals/inbox', 'dina');
   const waitingPurchases = (inbox.requests as Json[]).filter(
     (r) => r.targetModel === 'purchase.order',

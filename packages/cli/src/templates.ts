@@ -46,6 +46,7 @@ export type AppName =
   | 'payroll'
   | 'helpdesk'
   | 'account_asset'
+  | 'account_deferral'
   | 'account_budget'
   | 'website_sale'
   | 'documents'
@@ -359,6 +360,13 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
       'Fixed assets: depreciation boards, disposals, revaluations and the tax book (in Accounting)',
     icon: '🏭',
     server: 'accountAsset',
+  },
+  account_deferral: {
+    label:
+      'Deferrals: a line for a period recognised month by month, to the day and the cent (in Accounting)',
+    icon: '🔗',
+    server: 'accountDeferral',
+    bridge: ['accounting'],
   },
   account_budget: {
     label:
