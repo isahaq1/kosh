@@ -26,6 +26,7 @@ import { helpdesk } from '@kosh/helpdesk';
 import { hr } from '@kosh/hr';
 import { hrAccrual } from '@kosh/hr_accrual';
 import { hrAppraisal } from '@kosh/hr_appraisal';
+import { hrOnboarding } from '@kosh/hr_onboarding';
 import { indent } from '@kosh/indent';
 import { indentPurchase } from '@kosh/indent_purchase';
 import { knowledge } from '@kosh/knowledge';
@@ -262,6 +263,7 @@ export function demoCatalogue(): KoshModule[] {
     fleetAccount,
     payrollAccount,
     hrAccrual,
+    hrOnboarding,
     l10nBd,
     l10nBdPayroll,
     l10nBdPos,

@@ -58,6 +58,7 @@ export type AppName =
   | 'project_billing'
   | 'stock_barcode'
   | 'hr_accrual'
+  | 'hr_onboarding'
   | 'website_hiring'
   | 'website_sale_loyalty'
   | 'pos_loyalty'
@@ -433,6 +434,13 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'hrAccrual',
     bridge: ['hr', 'payroll'],
+  },
+  hr_onboarding: {
+    label:
+      'Onboarding and offboarding checklists: steps as activities of the right people, started by the contract',
+    icon: '🔗',
+    server: 'hrOnboarding',
+    bridge: ['hr'],
   },
   website_hiring: {
     label:

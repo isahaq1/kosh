@@ -140,6 +140,7 @@ const PACKAGES = [
   'project_billing',
   'stock_barcode',
   'hr_accrual',
+  'hr_onboarding',
   'survey',
   'website_hiring',
   'loyalty',

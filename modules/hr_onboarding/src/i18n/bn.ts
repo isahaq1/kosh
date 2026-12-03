@@ -1,0 +1,97 @@
+/** Bangla for the module's labels, keyed by their English text (RFC 0023 §3.1; `pnpm i18n:extract`). */
+export const bn: Readonly<Record<string, string>> = {
+  'A checklist starts from a plan with steps, and once at a time: this plan is already under way for this employee, or has no steps.':
+    'চেকলিস্ট ধাপসহ পরিকল্পনা থেকে শুরু হয়, এবং একবারে একটি: এই কর্মীর জন্য পরিকল্পনাটি ইতিমধ্যে চলছে, অথবা এর কোনো ধাপ নেই।',
+  'A contract starts each plan once.': 'একটি চুক্তি প্রতিটি পরিকল্পনা একবারই শুরু করে।',
+  'A draft is written by HR; started, each step is an activity of its person.':
+    'খসড়া HR লেখে; শুরু হলে প্রতিটি ধাপ তার ব্যক্তির একটি কার্যক্রম।',
+  'A named person': 'নির্দিষ্ট একজন',
+  'A step done by a named person names them.': 'নির্দিষ্ট কারও করা ধাপে তাঁর নাম থাকে।',
+  Active: 'সক্রিয়',
+  Activity: 'কার্যক্রম',
+  Checklist: 'চেকলিস্ট',
+  Company: 'কোম্পানি',
+  Contract: 'চুক্তি',
+  'Created At': 'তৈরির সময়',
+  'Created By': 'তৈরি করেছেন',
+  'Days after the start date the step is due; before it when negative (−5: five days before the first day).':
+    'শুরুর তারিখের কত দিন পরে ধাপটি করতে হবে; ঋণাত্মক হলে আগে (−5: প্রথম দিনের পাঁচ দিন আগে)।',
+  Departments: 'বিভাগ',
+  'Display Name': 'প্রদর্শিত নাম',
+  Done: 'সম্পন্ন',
+  'Done by': 'যিনি করবেন',
+  Draft: 'খসড়া',
+  Due: 'নির্ধারিত দিন',
+  'Due (days from the start)': 'নির্ধারিত (শুরু থেকে দিন)',
+  Employee: 'কর্মী',
+  'Employment types': 'নিয়োগের ধরন',
+  For: 'যার জন্য',
+  'Given to': 'যাকে দেওয়া হয়েছে',
+  ID: 'আইডি',
+  'In progress': 'চলমান',
+  Joining: 'যোগদান',
+  'Joining or leaving, as its plan.': 'যোগদান বা প্রস্থান, এর পরিকল্পনার মতো।',
+  'Joining or leaving: an onboarding plan starts with a contract, an offboarding plan when it ends.':
+    'যোগদান বা প্রস্থান: অনবোর্ডিং পরিকল্পনা চুক্তির সঙ্গে শুরু হয়, অফবোর্ডিং পরিকল্পনা চুক্তি শেষ হলে।',
+  Leaving: 'প্রস্থান',
+  'Marked done by its person, on their activity.':
+    'যিনি করবেন তিনি নিজের কার্যক্রমে সম্পন্ন চিহ্নিত করেন।',
+  Mine: 'আমার',
+  Name: 'নাম',
+  'Not started': 'শুরু হয়নি',
+  'Not started while a draft; in progress once started; done once every step is.':
+    'খসড়া থাকা অবস্থায় শুরু হয়নি; শুরু হলে চলমান; প্রতিটি ধাপ হলে সম্পন্ন।',
+  Offboarding: 'অফবোর্ডিং',
+  Onboarding: 'অনবোর্ডিং',
+  'Onboarding (read the checklists)': 'অনবোর্ডিং (চেকলিস্ট পড়া)',
+  'Onboarding checklist': 'অনবোর্ডিং চেকলিস্ট',
+  'Onboarding manager (plans, start them)': 'অনবোর্ডিং ব্যবস্থাপক (পরিকল্পনা, শুরু করা)',
+  'Onboarding plan': 'অনবোর্ডিং পরিকল্পনা',
+  'Onboarding plan step': 'অনবোর্ডিং পরিকল্পনার ধাপ',
+  'Onboarding plan steps': 'অনবোর্ডিং পরিকল্পনার ধাপসমূহ',
+  'Onboarding plans': 'অনবোর্ডিং পরিকল্পনা',
+  'Onboarding started': 'অনবোর্ডিং শুরু হয়েছে',
+  'Onboarding step': 'অনবোর্ডিং ধাপ',
+  'Onboarding steps': 'অনবোর্ডিং ধাপসমূহ',
+  Owner: 'দায়িত্বপ্রাপ্ত',
+  'Page {{page}} of {{pages}}': 'পৃষ্ঠা {{page}} / {{pages}}',
+  Person: 'ব্যক্তি',
+  Plan: 'পরিকল্পনা',
+  'Progress (%)': 'অগ্রগতি (%)',
+  Reference: 'রেফারেন্স',
+  Sequence: 'ক্রম',
+  Start: 'শুরু করুন',
+  'Start date': 'শুরুর তারিখ',
+  Started: 'শুরু হয়েছে',
+  'Started by itself when a contract of these types, in these departments, starts (onboarding) or ends (offboarding).':
+    'এই ধরনের, এই বিভাগগুলোর কোনো চুক্তি শুরু (অনবোর্ডিং) বা শেষ (অফবোর্ডিং) হলে নিজে থেকেই শুরু হয়।',
+  'Started, each step is an activity of the person who does it, on the employee’s record: done there, it is done here.':
+    'শুরু হলে প্রতিটি ধাপ যিনি করবেন তাঁর একটি কার্যক্রম, কর্মীর রেকর্ডে: সেখানে সম্পন্ন হলে এখানেও সম্পন্ন।',
+  State: 'অবস্থা',
+  Status: 'অবস্থা',
+  Step: 'ধাপ',
+  Steps: 'ধাপসমূহ',
+  'The contract whose start (or end) started it; empty when HR started it by hand.':
+    'যে চুক্তির শুরু (বা শেষ) এটি শুরু করেছে; HR হাতে শুরু করলে খালি।',
+  'The contracts it starts for; every type when none is chosen.':
+    'যে চুক্তিগুলোর জন্য এটি শুরু হয়; কিছু না বাছলে সব ধরন।',
+  'The departments it starts for; every department when none is chosen.':
+    'যে বিভাগগুলোর জন্য এটি শুরু হয়; কিছু না বাছলে সব বিভাগ।',
+  'The employee': 'কর্মী নিজে',
+  'The named person, when the step is done by one (IT, the front desk).':
+    'নির্দিষ্ট ব্যক্তি, যখন ধাপটি তিনি করেন (আইটি, অভ্যর্থনা)।',
+  'The plan’s owner': 'পরিকল্পনার দায়িত্বপ্রাপ্ত',
+  'The share of its steps done.': 'এর ধাপগুলোর কত অংশ সম্পন্ন।',
+  'Their coach': 'তাঁর কোচ',
+  'Their manager': 'তাঁর ব্যবস্থাপক',
+  'To do': 'করতে হবে',
+  'Updated At': 'হালনাগাদের সময়',
+  'Updated By': 'হালনাগাদ করেছেন',
+  'What to do': 'কী করতে হবে',
+  'Who does the step: the employee, their manager or coach, the plan’s owner, or a named person.':
+    'ধাপটি কে করবেন: কর্মী, তাঁর ব্যবস্থাপক বা কোচ, পরিকল্পনার দায়িত্বপ্রাপ্ত, অথবা নির্দিষ্ট একজন।',
+  'Who in HR answers for the plan: their steps, and any step whose person cannot be found.':
+    'HR-এ কে পরিকল্পনার দায় নেন: তাঁর ধাপগুলো, এবং যে ধাপের ব্যক্তিকে পাওয়া যায় না।',
+  'Why the step went to its person, when it is not who the plan says (a manager without a user).':
+    'পরিকল্পনা যাঁকে বলে তিনি না হলে ধাপটি কেন এই ব্যক্তির কাছে গেল (ব্যবহারকারী ছাড়া ব্যবস্থাপক)।',
+};

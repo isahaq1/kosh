@@ -524,6 +524,68 @@ around a change, and a bill made by somebody else.
   valuation; asked again, nothing posted; the order's components' value 120.
 - **Item 5 complete.** Next: item 6, onboarding checklists, referrals and lunch.
 
+## Item 6 — onboarding checklists and referrals (design, 2026-12-03)
+
+Lunch orders stay an open question (§5, question 2): they are left out until someone asks for them.
+
+### Onboarding and offboarding (a new module, `hr_onboarding`, on Workforce)
+
+- A **plan** (`hr.onboarding.plan`) is a checklist for joining — or leaving — : its steps, for which employment
+  types and departments (all when none), its kind (onboarding or offboarding) and an **owner** in HR.
+- A **step** says what is to be done, **who does it** — the employee, their manager, their coach, the plan's owner,
+  or a named person (IT, the front desk) — and **when**: so many days from the start date, before it when negative
+  (the laptop ordered five days before the first day).
+- **Started by itself**: when an employee's contract starts running, the plan that fits its employment type and
+  department starts, once; when it ends, the offboarding plan. HR can also start a plan by hand.
+- **Each step is an activity** of the person who does it, on the employee's record, with its deadline: it appears
+  in their activities and on Today, they are told as for any activity, and they mark it done where they work. The
+  checklist reads its steps' done state from the activities: nothing is ticked twice.
+- A step whose person cannot be found (a manager without a user) goes to the plan's owner and says why.
+- **Progress** on the checklist and the employee's record; overdue steps toned; the checklist is done when every
+  step is.
+- Better than Odoo's because the steps are real activities of the right people with dates before the first
+  day, started by the contract itself, and offboarding is the same thing.
+
+### Referrals (a new bridge, `hr_referral`, on Hiring, Workforce and Payroll)
+
+- An opening may carry a **referral bonus**; an applicant may be **referred by** an employee.
+- Hired, a referred applicant makes a **referral** (`hr.referral`): who referred, who was hired, the bonus, and
+  the day it is due — the end of the probation the company sets (three months by default).
+- **Paid once through payroll**: on its due day, if the person hired is still employed, the referral becomes a
+  payroll input of the referrer (code `REFERRAL`, read by a salary rule as `INPUT_REFERRAL`), once; if they left
+  before, the referral lapses and says why.
+- Better than Odoo's because the bonus is paid by payroll on the day the hire proves out, never twice, and a
+  referral of someone who left early lapses by itself.
+
+### Parts
+
+1. `hr_onboarding`: plans and steps, checklists started by contracts or by hand, steps as activities, progress;
+   English and Bangla.
+2. `hr_referral`: referral bonuses on openings, referred applicants, referrals made at hire, due at the end of
+   probation, paid once as a payroll input or lapsed.
+
+### Implementation notes — item 6, part 1: onboarding and offboarding (2026-12-03)
+
+- **`@kosh/hr_onboarding`** declares itself a bridge of Workforce alone, so it comes with it. Models: plans and
+  their steps (masters with import templates), checklists (`ONB/{year}/`, draft → started, a stored status not
+  started / in progress / done and a progress) and their steps.
+- **Started** by a subscriber on `record.changed` of contracts (`changeEvents: ['hr.contract']`): running starts
+  the fitting onboarding plans, ended the offboarding plans, each once per contract (a partial unique index on
+  contract and plan). By hand, an HR manager writes a draft and runs **Start** (`begin`), or calls
+  `POST /api/v1/onboarding/start`; the guard refuses a plan without steps or already under way for the person.
+- **Steps are activities** (`mail.activity`, the To-do type) on the employee's record, made as the system with
+  `mail.activity.assigned` so the person is told; a step's `done` is a stored compute of its activity's.
+- **Who reads**: checklists and steps carry record rules — the employee, their manager, the steps' people; HR
+  managers all. Completing an activity needs reading the employee, which every Employee (`hr.user`) may.
+- **Tests**: the named person required; a running contract starting the plan of its type once with four
+  activities of four people and their deadlines (one five days before); done on the activity, done on the
+  checklist, nobody else completing it; another type starting nothing; a person without a user given to the
+  owner with the reason; an ended contract starting the leaving plan from its end date; who reads which
+  checklist; a draft started from the form, once, not edited once started. In the browser: written, started, the
+  step done in the employee's chatter, the checklist done.
+- **Different from the design**: a course as a step (Learning) is left for the `elearning_hr` bridge.
+- **Next**: part 2, referrals.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

@@ -2562,6 +2562,30 @@ progress).
 - **The manager is told**: when a person's mandatory training is overdue, their manager (on the employee record)
   gets a notification, once, in their own language.
 
+## Onboarding and offboarding
+
+`@kosh/hr_onboarding` is installed with Workforce (RFC 0041 item 6).
+
+- A **plan** (*Workforce › Onboarding plans*, for HR managers) is a checklist for joining or leaving: its steps,
+  the employment types and departments it is for (all when none) and an **owner** in HR.
+- Each **step** says what is to be done, **who does it** — the employee, their manager, their coach, the plan's
+  owner, or a named person (IT, the front desk) — and **when**: days from the start date, before it when negative
+  (−5: the laptop ordered five days before the first day).
+- **Started by itself**: a contract that starts running starts the onboarding plans that fit its employment type
+  and the employee's department; a contract that ends, the offboarding plans (from its end date); each once per
+  contract. HR can also write a checklist on *Workforce › Onboarding* — the employee, the plan, the start date —
+  and press **Start**; a plan is under way once at a time for a person.
+- **Each step is an activity** of its person on the employee's record, with its deadline: it is on their Today
+  and in their activities, they are told as for any activity, and they mark it done there. The checklist reads its
+  steps' done state from the activities, with its **progress**; it is done when every step is.
+- A step whose person cannot be found — a manager without a user — goes to the plan's owner, and says why.
+- A checklist is read by its employee, their manager and whoever has a step on it; HR managers read all, and
+  write drafts. Once started, its steps are people's activities and it is no longer edited.
+
+```http
+POST /api/v1/onboarding/start   { "employee": 12, "plan": 3, "date": "2027-01-11" }   → { "id": 8 }
+```
+
 ## Engineering change orders
 
 *Production › Engineering changes* (RFC 0041 item 5) is the document around a bill's change: **why** it changes

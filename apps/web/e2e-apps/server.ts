@@ -43,6 +43,7 @@ import { helpdesk } from '@kosh/helpdesk';
 import { hr } from '@kosh/hr';
 import { hrAccrual } from '@kosh/hr_accrual';
 import { hrAppraisal } from '@kosh/hr_appraisal';
+import { hrOnboarding } from '@kosh/hr_onboarding';
 import { dataImport } from '@kosh/import';
 import { indent } from '@kosh/indent';
 import { indentPurchase } from '@kosh/indent_purchase';
@@ -317,6 +318,7 @@ const CATALOGUE = [
   payroll,
   payrollAccount,
   hrAccrual,
+  hrOnboarding,
   helpdesk,
   documents,
   knowledge,
@@ -794,6 +796,20 @@ const order = (await as('rahim', 'POST', '/api/v1/models/sale.order', {
   },
 })) as { id: number };
 await as('rahim', 'POST', `/api/v1/models/sale.order/${order.id}/transitions/confirm`);
+// Onboarding (RFC 0041 item 6): a joining plan of one step, done by its owner Dina.
+const [dinaUser] = (
+  await as(
+    'dina',
+    'GET',
+    `/api/v1/models/res.users?fields=id&filter=${encodeURIComponent(JSON.stringify({ login: 'dina' }))}`,
+  )
+)['items'] as { id: number }[];
+await as('dina', 'POST', '/api/v1/models/hr.onboarding.plan', {
+  name: 'E2E Joiner',
+  kind: 'onboarding',
+  owner: dinaUser?.id,
+  steps: { create: [{ name: 'E2E Laptop ready', assignTo: 'owner', dueDays: 0 }] },
+});
 // Subcontracting (RFC 0041 item 5): a board made by Bengal Steel from copper wire we send them; 10 wires at home, and an
 // order of two boards confirmed — its subcontract order made as the subscriber would.
 const copper = (await as('dina', 'POST', '/api/v1/models/product.product', {
