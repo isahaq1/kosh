@@ -105,6 +105,7 @@ const PACKAGES = [
   'elearning_hr',
   'sale_commission_payroll',
   'production_subcontract',
+  'production_subcontract_account',
   'repair_stock',
   'repair_account',
   'rental_account',

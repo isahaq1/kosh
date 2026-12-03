@@ -508,6 +508,22 @@ around a change, and a bill made by somebody else.
   price — is part 3, with Stockroom's accounting.
 - **Next**: part 3, the cost of what a subcontractor made.
 
+### Implementation notes — item 5, part 3: the cost of what a subcontractor made (2026-12-03)
+
+- **`@kosh/production_subcontract_account`** bridges subcontracting and Stockroom's accounting (depending on
+  Purchase ↔ Stockroom's accounting, which values receipts at the order's price). It adds the subcontract
+  order's `componentValue` and the consumption's `subcontractEntry`, both the system's.
+- **Order-independent**: subcontracting now links each consumption to the receipt that caused it
+  (`subcontractReceipt`). The bridge overrides `validated` after both modules — the receipt valued, the
+  consumption validated and valued — and carries every consumption of the validated receipts that has no entry
+  yet: its layers' value, debit the product's stock account, credit Work in progress, posted; the receipt line's
+  layer (made if the receipt was valued at nothing) and the average cost updated as `stock_account`'s landed
+  costs do. FIFO products keep it in their layer.
+- **Tests**: sending moves no value; one board of four valued 80 + 30 = 110 with its average cost, Work in
+  progress back to zero, Inventory 380; the other three 330, the average 110, Inventory 620 equal to Stockroom's
+  valuation; asked again, nothing posted; the order's components' value 120.
+- **Item 5 complete.** Next: item 6, onboarding checklists, referrals and lunch.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

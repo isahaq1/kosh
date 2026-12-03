@@ -10,6 +10,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Components sent': 'উপাদান পাঠানো হয়েছে',
   'Components to send': 'পাঠানোর উপাদান',
   Consumed: 'ব্যবহৃত',
+  'Consumed for': 'যার জন্য ব্যবহৃত',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',
   'Display Name': 'প্রদর্শিত নাম',
@@ -34,6 +35,8 @@ export const bn: Readonly<Record<string, string>> = {
   'Subcontracting (read the subcontract orders)': 'উপ-চুক্তি (উপ-চুক্তি অর্ডার পড়া)',
   Subcontractor: 'উপ-ঠিকাদার',
   Subcontractors: 'উপ-ঠিকাদার',
+  'The receipt of the subcontracted product whose components this transfer consumed.':
+    'উপ-চুক্তির পণ্যের যে প্রাপ্তির উপাদান এই স্থানান্তর ব্যবহার করেছে।',
   'The subcontract order this transfer sends components for, or consumes them.':
     'যে উপ-চুক্তি অর্ডারের জন্য এই স্থানান্তর উপাদান পাঠায় বা ব্যবহার করে।',
   'The vendor holds': 'বিক্রেতার কাছে আছে',

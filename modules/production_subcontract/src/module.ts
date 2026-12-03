@@ -66,6 +66,12 @@ export const PickingSubcontract = extendModel('stock.picking', {
       help: 'The subcontract order this transfer sends components for, or consumes them.',
       groups: { write: [...SYSTEM] },
     }),
+    subcontractReceipt: f.many2one('stock.picking', {
+      ondelete: 'set null',
+      label: 'Consumed for',
+      help: 'The receipt of the subcontracted product whose components this transfer consumed.',
+      groups: { write: [...SYSTEM] },
+    }),
   },
   overrides: {
     // A validated receipt of subcontracted products consumes their components at the vendor's.
@@ -432,14 +438,19 @@ async function consumeFor(env: Env, ids: readonly number[]): Promise<void> {
       .browse(ids as never)
       .load({ moves: { purchaseLine: true, product: true } });
     const received = new Map<number, Decimal>();
+    // The receipt each line came in on: the consumption says so (the cost follows it in the books).
+    const receiptOf = new Map<number, number>();
     for (const p of pickings) {
       if (p.kind !== 'receipt' || p.returnOf !== null) continue;
       for (const m of p.moves)
-        if (m.purchaseLine !== null)
+        if (m.purchaseLine !== null) {
           received.set(
             m.purchaseLine.id as number,
             (received.get(m.purchaseLine.id as number) ?? zero).plus(m.doneQty ?? zero),
           );
+          if (!receiptOf.has(m.purchaseLine.id as number))
+            receiptOf.set(m.purchaseLine.id as number, p.id as number);
+        }
     }
     if (received.size === 0) return;
     const subs = await (
@@ -475,6 +486,7 @@ async function consumeFor(env: Env, ids: readonly number[]): Promise<void> {
             destination: production,
             origin: sub.name,
             subcontract: sub.id,
+            subcontractReceipt: receiptOf.get(sub.purchaseLine.id as number) ?? null,
             moves: {
               create: lines.map((x) => ({
                 product: x.c.product.id,

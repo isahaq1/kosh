@@ -57,6 +57,7 @@ import { product } from '@kosh/product';
 import { production } from '@kosh/production';
 import { productionAccount } from '@kosh/production_account';
 import { productionSubcontract } from '@kosh/production_subcontract';
+import { productionSubcontractAccount } from '@kosh/production_subcontract_account';
 import { project } from '@kosh/project';
 import { projectAccount } from '@kosh/project_account';
 import { projectBilling } from '@kosh/project_billing';
@@ -243,6 +244,7 @@ export function demoCatalogue(): KoshModule[] {
     elearningHr,
     saleCommissionPayroll,
     productionSubcontract,
+    productionSubcontractAccount,
     repairStock,
     repairAccount,
     rentalAccount,

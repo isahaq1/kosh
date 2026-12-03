@@ -2607,6 +2607,21 @@ name **subcontractors**: vendors who make the product from components we send th
 - Subcontract orders are the server's: nobody writes one by hand. Production, Purchase and Stockroom users read
   them; the order prints as a **subcontract order** for the vendor.
 
+### What it costs, in the books
+
+With Stockroom's accounting, `@kosh/production_subcontract_account` is installed by itself. A subcontracted product
+is worth **the components it consumed plus the vendor's price**:
+
+- Sending components to the vendor moves no value: they are still our stock, in an internal location.
+- The receipt is valued at the vendor's price on the purchase order (Purchase ↔ Stockroom's accounting); the
+  consumption at the vendor's posts the components' value to **Work in progress**, as any consumption does.
+- Then one entry per consumption moves that value **from Work in progress onto the product's stock account**,
+  and adds it to the receipt line's valuation layer and to the product's average cost, as a landed cost does —
+  once. Work in progress nets to nothing; Inventory equals the stock's value.
+
+A board bought at 80 from 30 of components is worth 110. The subcontract order shows the **components' value**
+carried so far.
+
 ## The Scanner
 
 *Stockroom › Scanner* (`@kosh/stock_barcode`, RFC 0041 item 4) is installed with Stockroom. It is one screen, made

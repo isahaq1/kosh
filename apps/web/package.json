@@ -79,6 +79,7 @@
     "@kosh/sale_account": "workspace:*",
     "@kosh/sale_commission": "workspace:*",
     "@kosh/production_subcontract": "workspace:*",
+    "@kosh/production_subcontract_account": "workspace:*",
     "@kosh/sale_commission_payroll": "workspace:*",
     "@kosh/purchase_account": "workspace:*",
     "@kosh/project": "workspace:*",

@@ -206,6 +206,9 @@ importers:
       '@kosh/production_subcontract':
         specifier: workspace:*
         version: link:../../modules/production_subcontract
+      '@kosh/production_subcontract_account':
+        specifier: workspace:*
+        version: link:../../modules/production_subcontract_account
       '@kosh/project':
         specifier: workspace:*
         version: link:../../modules/project
@@ -683,6 +686,9 @@ importers:
       '@kosh/production_subcontract':
         specifier: workspace:*
         version: link:../../modules/production_subcontract
+      '@kosh/production_subcontract_account':
+        specifier: workspace:*
+        version: link:../../modules/production_subcontract_account
       '@kosh/project':
         specifier: workspace:*
         version: link:../../modules/project
@@ -2951,6 +2957,43 @@ importers:
         specifier: ^12.2.1
         version: 12.2.1
 
+  modules/production_subcontract_account:
+    dependencies:
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/production_subcontract':
+        specifier: workspace:*
+        version: link:../production_subcontract
+      '@kosh/purchase_stock':
+        specifier: workspace:*
+        version: link:../purchase_stock
+      '@kosh/purchase_stock_account':
+        specifier: workspace:*
+        version: link:../purchase_stock_account
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/stock':
+        specifier: workspace:*
+        version: link:../stock
+      '@kosh/stock_account':
+        specifier: workspace:*
+        version: link:../stock_account
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+    devDependencies:
+      '@kosh/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+
   modules/project:
     dependencies:
       '@kosh/contacts':
@@ -4909,6 +4952,9 @@ importers:
       '@kosh/production_subcontract':
         specifier: workspace:*
         version: link:../../modules/production_subcontract
+      '@kosh/production_subcontract_account':
+        specifier: workspace:*
+        version: link:../../modules/production_subcontract_account
       '@kosh/project':
         specifier: workspace:*
         version: link:../../modules/project
