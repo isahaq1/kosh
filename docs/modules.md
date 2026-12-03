@@ -2586,6 +2586,20 @@ progress).
 POST /api/v1/onboarding/start   { "employee": 12, "plan": 3, "date": "2027-01-11" }   → { "id": 8 }
 ```
 
+## Referrals
+
+`@kosh/hr_referral` is installed by itself when Hiring and Payroll are (RFC 0041 item 6).
+
+- An **opening** may carry a **referral bonus**; an **applicant** may be **referred by** an employee.
+- **Hired**, a referred applicant for an opening with a bonus makes a **referral** (*Workforce › Referrals*),
+  once: who referred, who was hired, the bonus, and the day it is **due** — the end of the probation, three
+  months by default (*Settings › App settings*, per company).
+- **On its due day** (checked every six hours, or by an HR manager with `POST /api/v1/referrals/settle`) the bonus
+  becomes a **payroll input** of the referrer, code `REFERRAL`, once — a salary rule pays it by reading
+  `INPUT_REFERRAL`. If the person hired has left by then (archived, or with contracts and none running), the
+  referral **lapses** and says why.
+- A referrer reads their own referrals; Hiring and HR managers read all. Nobody writes one by hand.
+
 ## Engineering change orders
 
 *Production › Engineering changes* (RFC 0041 item 5) is the document around a bill's change: **why** it changes

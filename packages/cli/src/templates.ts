@@ -59,6 +59,7 @@ export type AppName =
   | 'stock_barcode'
   | 'hr_accrual'
   | 'hr_onboarding'
+  | 'hr_referral'
   | 'website_hiring'
   | 'website_sale_loyalty'
   | 'pos_loyalty'
@@ -441,6 +442,13 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'hrOnboarding',
     bridge: ['hr'],
+  },
+  hr_referral: {
+    label:
+      'Bridge: referral bonuses paid through payroll when the hire passes probation (Hiring ↔ Payroll)',
+    icon: '🔗',
+    server: 'hrReferral',
+    bridge: ['recruitment', 'payroll'],
   },
   website_hiring: {
     label:

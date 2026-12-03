@@ -586,6 +586,23 @@ Lunch orders stay an open question (§5, question 2): they are left out until so
 - **Different from the design**: a course as a step (Learning) is left for the `elearning_hr` bridge.
 - **Next**: part 2, referrals.
 
+### Implementation notes — item 6, part 2: referrals (2026-12-03)
+
+- **`@kosh/hr_referral`** bridges Hiring and Payroll. It adds `referralBonus` to openings, `referredBy` to
+  applicants, the company setting `referralMonths` (3) in App settings, and `hr.referral` (`REF/{year}/`, unique per
+  applicant; waiting, paid or lapsed — all the system's).
+- **Made** by a subscriber on `record.changed` of applicants (`changeEvents`), as the system, once the applicant
+  has an employee, a referrer who is not themselves, and an opening with a bonus.
+- **Settled** by `settleReferrals(day)` every six hours and on demand: the person hired read by id (a search
+  hides archived employees, which is what is asked), paid as a `REFERRAL` payroll input of the referrer and the
+  event `hr.referral.paid`, or lapsed with the reason.
+- **Tests**: months added to the month's last day; a referral made once, none without a referrer or a bonus;
+  nothing paid before its day, paid once on it; a hire archived before lapsing it with the reason; the referrer
+  reading their own, nobody writing one, HR managers settling. In the browser: a bonus on an opening, a referred
+  applicant hired, the referral waiting.
+- **Item 6 complete** but for lunch orders, left until someone asks for them (§5, question 2). Next: item 7,
+  lead scoring and appointments.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

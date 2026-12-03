@@ -44,6 +44,7 @@ import { hr } from '@kosh/hr';
 import { hrAccrual } from '@kosh/hr_accrual';
 import { hrAppraisal } from '@kosh/hr_appraisal';
 import { hrOnboarding } from '@kosh/hr_onboarding';
+import { hrReferral, hrReferralWorker } from '@kosh/hr_referral';
 import { dataImport } from '@kosh/import';
 import { indent } from '@kosh/indent';
 import { indentPurchase } from '@kosh/indent_purchase';
@@ -319,6 +320,7 @@ const CATALOGUE = [
   payrollAccount,
   hrAccrual,
   hrOnboarding,
+  hrReferral,
   helpdesk,
   documents,
   knowledge,
@@ -423,6 +425,8 @@ const server = host.server;
 elearningWorker({ shutro: server.shutro }).start();
 // Pipeline's deals are given to their team's members by this subscriber (RFC 0041 item 3).
 crmWorker({ shutro: server.shutro }).start();
+// Referred applicants make their referrals as they are hired by this subscriber (RFC 0041 item 6).
+hrReferralWorker({ shutro: server.shutro }).start();
 const auth = server.auth;
 if (auth === undefined) throw new Error('base is installed');
 const { company, admin } = await installBase(server.shutro, auth, {

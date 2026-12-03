@@ -141,6 +141,7 @@ const PACKAGES = [
   'stock_barcode',
   'hr_accrual',
   'hr_onboarding',
+  'hr_referral',
   'survey',
   'website_hiring',
   'loyalty',

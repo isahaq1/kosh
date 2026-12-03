@@ -116,6 +116,9 @@ importers:
       '@kosh/hr_onboarding':
         specifier: workspace:*
         version: link:../../modules/hr_onboarding
+      '@kosh/hr_referral':
+        specifier: workspace:*
+        version: link:../../modules/hr_referral
       '@kosh/indent':
         specifier: workspace:*
         version: link:../../modules/indent
@@ -635,6 +638,9 @@ importers:
       '@kosh/hr_onboarding':
         specifier: workspace:*
         version: link:../../modules/hr_onboarding
+      '@kosh/hr_referral':
+        specifier: workspace:*
+        version: link:../../modules/hr_referral
       '@kosh/indent_purchase':
         specifier: workspace:*
         version: link:../../modules/indent_purchase
@@ -1871,6 +1877,34 @@ importers:
       '@kosh/modules-sdk':
         specifier: workspace:*
         version: link:../../packages/modules-sdk
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+    devDependencies:
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+
+  modules/hr_referral:
+    dependencies:
+      '@kosh/hr':
+        specifier: workspace:*
+        version: link:../hr
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/payroll':
+        specifier: workspace:*
+        version: link:../payroll
+      '@kosh/recruitment':
+        specifier: workspace:*
+        version: link:../recruitment
       '@kosh/server':
         specifier: workspace:*
         version: link:../../packages/server
@@ -4890,6 +4924,9 @@ importers:
       '@kosh/hr_onboarding':
         specifier: workspace:*
         version: link:../../modules/hr_onboarding
+      '@kosh/hr_referral':
+        specifier: workspace:*
+        version: link:../../modules/hr_referral
       '@kosh/import':
         specifier: workspace:*
         version: link:../import
