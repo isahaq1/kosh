@@ -36,15 +36,13 @@ test('a checklist written and started; its step done on the employee’s record,
   await expect(page.getByRole('button', { name: /^State: Started/ })).toBeVisible();
   await expect(page.getByRole('table', { name: 'steps' })).toBeVisible();
 
-  // The step is Dina's activity on Nadia's record.
-  const query = encodeURIComponent(JSON.stringify({ name: 'Nadia Islam' }));
-  const [nadia] = (
-    (await (
-      await page.request.get(`/api/v1/models/hr.employee?fields=id&filter=${query}`)
-    ).json()) as {
-      items: { id: number }[];
-    }
-  ).items;
+  // The step is Dina's activity on the record of the employee the checklist is for (another spec may have made
+  // a second Nadia: the checklist says which one).
+  const id = Number(checklist.split('/').pop());
+  const made = (await (
+    await page.request.get(`/api/v1/models/hr.onboarding/${String(id)}?fields=employee`)
+  ).json()) as { employee: { id: number } | number };
+  const nadia = { id: typeof made.employee === 'number' ? made.employee : made.employee.id };
   await page.goto(`/workforce/a/workforce.action_employees/${String(nadia?.id)}`);
   const activity = page
     .getByRole('complementary')
@@ -56,7 +54,6 @@ test('a checklist written and started; its step done on the employee’s record,
   await expect(page.getByRole('button', { name: 'Mark done' })).toHaveCount(0);
 
   // The checklist it made — by its own id — is done.
-  const id = Number(checklist.split('/').pop());
   await expect
     .poll(async () => {
       const read = await page.request.get(
