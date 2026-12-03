@@ -258,7 +258,7 @@ export const stockBarcodeShutro = defineModule({
   sequences: [
     orm.defineSequence({
       code: 'stock.batch',
-      prefix: 'BATCH/{year}/',
+      prefix: 'PICK/{year}/',
       padding: 5,
       reset: 'yearly',
     }),

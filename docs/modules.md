@@ -2562,6 +2562,27 @@ progress).
 - **The manager is told**: when a person's mandatory training is overdue, their manager (on the employee record)
   gets a notification, once, in their own language.
 
+## Engineering change orders
+
+*Production › Engineering changes* (RFC 0041 item 5) is the document around a bill's change: **why** it changes
+and from **when**. Bills keep their versions, review and approval (above); a change order drives them.
+
+1. A Production user writes the order: the change in a line, the reason (cost, quality, supply, regulation, a
+   customer's request), the **bill in use** and the day the change is **in use from**.
+2. **Draft the change** makes the bill's next version (`v1` → `v2`), in draft, tied to the order — once. The
+   engineer opens that version and changes it like any bill.
+3. The server writes **what changes** on the order: the bill's own figures, components **added**, **removed**
+   and **changed** (quantity, unit, ratio, loss), operations likewise; the **unit cost now and after**, both at
+   today's costs; and how many **open production orders** were made with the version in use — they keep it.
+   `POST /api/v1/production/ecos/:id/refresh` writes it again while the order is a draft. Nobody types it.
+4. **Submit** is refused while the new version does not differ. Submitted, the difference is frozen and the new
+   version goes to the **bill's own review**, dated from the order's day.
+5. **Approved** there (the Approvals inbox), the order is approved with it: the new version is used from its
+   date and the version in use **ends the day before**. Sent back, the order is a draft again with its version.
+
+While an order waits — draft or under review — its new version is **not the bill of any day**, also in a company
+whose draft bills are otherwise used without approval. An approved order does not change.
+
 ## The Scanner
 
 *Stockroom › Scanner* (`@kosh/stock_barcode`, RFC 0041 item 4) is installed with Stockroom. It is one screen, made

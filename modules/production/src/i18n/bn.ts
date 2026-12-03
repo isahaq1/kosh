@@ -13,6 +13,7 @@ export const bn: Readonly<Record<string, string>> = {
     'নিশ্চিত আদেশ "প্রাপ্যতা যাচাই করুন" দিয়ে যাচাই করা হয়।',
   'A confirmed order is ready once all its components are reserved, otherwise it is waiting.':
     'নিশ্চিত আদেশের সব উপকরণ সংরক্ষিত হলে এটি প্রস্তুত, নইলে অপেক্ষমাণ।',
+  'A customer’s request': 'গ্রাহকের অনুরোধ',
   'A formula’s lines are shares of the batch; a packaging bill packs the product; losses are covered by the gross quantities.':
     'ফর্মুলার লাইন ব্যাচের অংশ; প্যাকেজিং বিল পণ্য প্যাক করে; ক্ষতি মোট পরিমাণে ধরা থাকে।',
   'A line goes beyond its work centre’s capacity: see the lines’ capacity notes.':
@@ -29,13 +30,20 @@ export const bn: Readonly<Record<string, string>> = {
     'কর্মকেন্দ্র দিনে নির্দিষ্ট কিছু ঘণ্টা কাজ করে, এবং এর খরচ ঋণাত্মক হতে পারে না।',
   Active: 'সক্রিয়',
   'Add the products to make first.': 'আগে যে পণ্যগুলো তৈরি হবে তা যোগ করুন।',
+  Added: 'যোগ হয়েছে',
+  After: 'পরে',
   'After each batch.': 'প্রতিটি ব্যাচের পরে।',
   'Allowed component categories': 'অনুমোদিত উপাদান ক্যাটাগরি',
   'Alternative work centres': 'বিকল্প ওয়ার্ক সেন্টার',
   Alternatives: 'বিকল্পসমূহ',
+  'An order goes back to draft when its new version is sent back from review.':
+    'নতুন সংস্করণ পর্যালোচনা থেকে ফেরত এলে অর্ডার আবার খসড়া হয়।',
+  'An order is approved by approving its new version: it is still under review.':
+    'অর্ডার অনুমোদিত হয় তার নতুন সংস্করণ অনুমোদনের মাধ্যমে: সেটি এখনো পর্যালোচনায় আছে।',
   'An order makes a positive quantity.': 'আদেশে ধনাত্মক পরিমাণ উৎপাদন হতে হবে।',
   Approve: 'অনুমোদন করুন',
   Approved: 'অনুমোদিত',
+  'Asked by': 'অনুরোধকারী',
   Available: 'প্রাপ্য',
   'Available beyond what is required.': 'প্রয়োজনের বাইরে যা প্রাপ্য।',
   'Back to draft': 'খসড়ায় ফেরত নিন',
@@ -54,6 +62,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Beyond tolerance': 'সহনসীমার বাইরে',
   'Biggest open orders': 'সবচেয়ে বড় খোলা আদেশ',
   'Bill cost': 'বিলের খরচ',
+  'Bill in use': 'ব্যবহৃত বিল',
   'Bill of materials': 'উপকরণ তালিকা',
   'Bill of materials {{label}}': 'উপকরণ তালিকা {{label}}',
   'Bill of materials activated': 'উপকরণ তালিকা সক্রিয় হয়েছে',
@@ -76,6 +85,9 @@ export const bn: Readonly<Record<string, string>> = {
   'Cancel this plan?': 'এই পরিকল্পনা বাতিল করবেন?',
   Cancelled: 'বাতিল',
   Capacity: 'সক্ষমতা',
+  Change: 'পরিবর্তন',
+  Changed: 'বদলেছে',
+  Changes: 'পরিবর্তনসমূহ',
   'Check availability': 'প্রাপ্যতা যাচাই করুন',
   'Check components': 'উপাদান যাচাই করুন',
   'Check stock': 'মজুত যাচাই করুন',
@@ -116,6 +128,13 @@ export const bn: Readonly<Record<string, string>> = {
   'Display Name': 'প্রদর্শিত নাম',
   Done: 'সম্পন্ন',
   Draft: 'খসড়া',
+  'Draft the change': 'পরিবর্তনের খসড়া করুন',
+  'Draft the change and edit the new version first: an order is submitted with a draft version that differs from the bill in use.':
+    'আগে পরিবর্তনের খসড়া করে নতুন সংস্করণ সম্পাদনা করুন: অর্ডার জমা দিতে এমন খসড়া সংস্করণ লাগে যা ব্যবহৃত বিল থেকে আলাদা।',
+  'Draft the change makes the bill’s next version: open it, change it, then submit this order. Approved through the new version’s review, it is in use from the date and the version in use ends the day before.':
+    'পরিবর্তনের খসড়া বিলের পরের সংস্করণ তৈরি করে: সেটি খুলে বদলান, তারপর এই অর্ডার জমা দিন। নতুন সংস্করণের পর্যালোচনায় অনুমোদিত হলে সেটি তারিখ থেকে ব্যবহৃত হয় এবং ব্যবহৃত সংস্করণ আগের দিন শেষ হয়।',
+  'Draft while the new version is written; under review with the bill’s approvers; approved, the new version is in use from its date.':
+    'নতুন সংস্করণ লেখার সময় খসড়া; বিলের অনুমোদনকারীদের কাছে পর্যালোচনায়; অনুমোদিত হলে নতুন সংস্করণ তার তারিখ থেকে ব্যবহৃত হয়।',
   'Drafted, forecast (its materials known), approved, scheduled into batches.':
     'খসড়া, পূর্বাভাস (উপকরণ জানা), অনুমোদিত, ব্যাচে সূচিবদ্ধ।',
   'Drafted, its stock checked (the pre-flight), confirmed into orders, in progress once one starts, done when all are.':
@@ -124,6 +143,10 @@ export const bn: Readonly<Record<string, string>> = {
     'খসড়া, পর্যালোচনার জন্য জমা, অনুমোদিত হয়ে সক্রিয় (ব্যবহৃত সংস্করণ), প্রতিস্থাপিত হলে নিষ্ক্রিয়; সংশোধনী পরের সংস্করণে কপি করে। অনুমোদন না লাগা প্রতিষ্ঠান খসড়াও ব্যবহার করে।',
   Eligibility: 'যোগ্যতা',
   End: 'শেষ',
+  'Engineering change order': 'প্রকৌশল পরিবর্তন আদেশ',
+  'Engineering change order approved': 'প্রকৌশল পরিবর্তন আদেশ অনুমোদিত',
+  'Engineering change order submitted': 'প্রকৌশল পরিবর্তন আদেশ জমা হয়েছে',
+  'Engineering changes': 'প্রকৌশল পরিবর্তন',
   Execution: 'সম্পাদন',
   'Expected loss (%)': 'প্রত্যাশিত ক্ষতি (%)',
   'Expires on': 'মেয়াদ শেষ',
@@ -152,6 +175,7 @@ export const bn: Readonly<Record<string, string>> = {
     'আদেশটি শেষবার যাচাইয়ের সময় গুদামে যা ছিল তার চেয়ে কতটা বেশি দরকার।',
   ID: 'আইডি',
   'In progress': 'চলমান',
+  'In use from': 'যে দিন থেকে ব্যবহৃত',
   Inactive: 'নিষ্ক্রিয়',
   'Its working days and hours: work is scheduled inside them, around its breaks, weekends and holidays. Empty: every day from 08:00 for the hours a day.':
     'এর কর্মদিবস ও সময়: কাজ এর ভেতরেই সাজানো হয়, বিরতি, সাপ্তাহিক ছুটি ও সরকারি ছুটি বাদ দিয়ে। খালি: প্রতিদিন 08:00 থেকে, দিনে যত ঘণ্টা।',
@@ -185,6 +209,7 @@ export const bn: Readonly<Record<string, string>> = {
   Maximum: 'সর্বোচ্চ',
   'Maximum batch': 'সর্বোচ্চ ব্যাচ',
   'Maximum retail price': 'সর্বোচ্চ খুচরা মূল্য',
+  Mine: 'আমার',
   Minimum: 'সর্বনিম্ন',
   'Minimum batch': 'সর্বনিম্ন ব্যাচ',
   Minutes: 'মিনিট',
@@ -192,8 +217,10 @@ export const bn: Readonly<Record<string, string>> = {
   'Minutes taken': 'ব্যয়িত মিনিট',
   Name: 'নাম',
   'Net quantity': 'নিট পরিমাণ',
+  'New version': 'নতুন সংস্করণ',
   Note: 'নোট',
   'Nothing is short.': 'কোনো ঘাটতি নেই।',
+  Now: 'এখন',
   'OEE target (%)': 'OEE লক্ষ্য (%)',
   'On hand': 'মজুত',
   'On hand and not reserved, in the warehouse.': 'গুদামে মজুত ও সংরক্ষিত নয়।',
@@ -205,6 +232,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Once done: the loss against the bill’s expected loss, within its tolerance or beyond it.':
     'সম্পন্ন হলে: বিলের প্রত্যাশিত ক্ষতির তুলনায় ক্ষতি, সহনসীমার মধ্যে বা বাইরে।',
   Open: 'খোলা',
+  'Open orders on the bill in use': 'ব্যবহৃত বিলের খোলা অর্ডার',
   Operation: 'অপারেশন',
   Operations: 'অপারেশন',
   Operator: 'অপারেটর',
@@ -213,6 +241,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Ordered by Procure.': 'সংগ্রহ দিয়ে আদেশ করা হয়েছে।',
   'Orders by state': 'অবস্থা অনুযায়ী আদেশ',
   'Orders confirmed': 'নিশ্চিত আদেশ',
+  Other: 'অন্যান্য',
   'Output transfer': 'উৎপাদিত পণ্যের স্থানান্তর',
   Overview: 'সারসংক্ষেপ',
   Pack: 'প্যাক',
@@ -222,6 +251,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Packaging bill': 'প্যাকেজিং বিল',
   'Page {{page}} of {{pages}}': 'পৃষ্ঠা {{page}} / {{pages}}',
   Parameter: 'প্যারামিটার',
+  Part: 'অংশ',
   Pending: 'অপেক্ষমাণ',
   'Per unit': 'প্রতি একক',
   Plan: 'পরিকল্পনা',
@@ -254,6 +284,8 @@ export const bn: Readonly<Record<string, string>> = {
   'Production order confirmed': 'উৎপাদন আদেশ নিশ্চিত',
   'Production order done': 'উৎপাদন আদেশ সম্পন্ন',
   'Production orders': 'উৎপাদন আদেশ',
+  'Production orders not done yet that were made with the version in use: they keep it.':
+    'ব্যবহৃত সংস্করণ দিয়ে তৈরি যে উৎপাদন অর্ডার এখনো শেষ হয়নি: সেগুলো সেই সংস্করণই রাখে।',
   'Production plan': 'উৎপাদন পরিকল্পনা',
   'Production plan {{name}}': 'উৎপাদন পরিকল্পনা {{name}}',
   'Production plan approvals': 'উৎপাদন পরিকল্পনার অনুমোদন',
@@ -266,13 +298,17 @@ export const bn: Readonly<Record<string, string>> = {
   'Production user': 'উৎপাদন ব্যবহারকারী',
   'Products of these categories (and the categories inside them) may be components; others are refused.':
     'এই ক্যাটাগরির (ও এর ভেতরের ক্যাটাগরির) পণ্য উপাদান হতে পারে; অন্যগুলো প্রত্যাখ্যাত।',
+  Quality: 'মান',
   Quantity: 'পরিমাণ',
   'Ratio (%)': 'অনুপাত (%)',
   'Ratios and losses are percentages.': 'অনুপাত ও ক্ষতি শতাংশে।',
   Reached: 'অর্জিত',
   Ready: 'প্রস্তুত',
+  Reason: 'কারণ',
   Reference: 'রেফারেন্স',
+  Regulation: 'বিধিবিধান',
   Remaining: 'অবশিষ্ট',
+  Removed: 'বাদ গেছে',
   Required: 'প্রয়োজনীয়',
   'Required beyond what is available.': 'প্রাপ্যের বাইরে যা প্রয়োজন।',
   'Required beyond what is on hand and on order.': 'মজুত ও ক্রয়াদেশের বাইরে যতটা প্রয়োজন।',
@@ -307,17 +343,24 @@ export const bn: Readonly<Record<string, string>> = {
   State: 'অবস্থা',
   Status: 'অবস্থা',
   'Stock checked': 'মজুত যাচাই হয়েছে',
+  Submit: 'জমা দিন',
   'Submit for approval': 'অনুমোদনের জন্য জমা দিন',
   'Submit for review': 'পর্যালোচনার জন্য জমা দিন',
+  Supply: 'সরবরাহ',
   Surplus: 'উদ্বৃত্ত',
   Target: 'লক্ষ্য',
+  'The bill': 'বিল',
   'The bill of materials is for another product.': 'এই উপকরণ তালিকা অন্য একটি পণ্যের জন্য।',
   'The bill’s operations for the quantity.': 'এই পরিমাণের জন্য বিলের কার্যক্রম।',
   'The centres the plan runs on; lines use one of them.':
     'যে কেন্দ্রগুলোতে পরিকল্পনা চলে; প্রতিটি লাইন এর একটি ব্যবহার করে।',
+  'The change is drafted once, from a bill in use: this order has its new version already, or its bill is under review or inactive.':
+    'পরিবর্তনের খসড়া একবারই হয়, ব্যবহৃত বিল থেকে: এই অর্ডারের নতুন সংস্করণ আগেই আছে, অথবা এর বিল পর্যালোচনায় বা নিষ্ক্রিয়।',
   'The components (gross of their losses) at their cost and the operations at their work centres’ rates, per unit made.':
     'উপাদানগুলো (ক্ষতিসহ মোট) তাদের খরচে ও অপারেশনগুলো ওয়ার্ক সেন্টারের হারে, তৈরি প্রতি এককে।',
   'The components needed at their cost.': 'প্রয়োজনীয় উপকরণ তাদের খরচে।',
+  'The day the new version is used from; the version in use ends the day before.':
+    'যে দিন থেকে নতুন সংস্করণ ব্যবহৃত হয়; ব্যবহৃত সংস্করণ আগের দিন শেষ হয়।',
   'The kind of bill these categories may be components of.':
     'যে ধরনের বিলে এই ক্যাটাগরি উপাদান হতে পারে।',
   'The largest batch it runs at once.': 'এটি একসাথে যত বড় ব্যাচ চালায়।',
@@ -329,6 +372,9 @@ export const bn: Readonly<Record<string, string>> = {
   'The materials and the operations together.': 'উপকরণ ও কার্যক্রমের খরচ একসাথে।',
   'The maximum is at or above the minimum.': 'সর্বোচ্চ সর্বনিম্নের সমান বা বেশি।',
   'The net quantity plus the loss: what the order consumes.': 'নিট পরিমাণ যোগ ক্ষতি: অর্ডার যা খরচ করে।',
+  'The new version is another bill than the one in use.': 'নতুন সংস্করণ ব্যবহৃত বিল থেকে আলাদা একটি বিল।',
+  'The next version, made by Draft the change: edit it, then submit the order.':
+    'পরের সংস্করণ, পরিবর্তনের খসড়া দিয়ে তৈরি: এটি সম্পাদনা করে অর্ডার জমা দিন।',
   'The operations’ minutes for the quantity ordered at their work centres’ cost per hour.':
     'আদেশকৃত পরিমাণের জন্য কার্যক্রমের মিনিট, কর্মকেন্দ্রের ঘণ্টাপ্রতি খরচে।',
   'The overall equipment effectiveness aimed at: availability × performance × quality.':
@@ -347,6 +393,12 @@ export const bn: Readonly<Record<string, string>> = {
   'The smallest batch it runs.': 'এটি যত ছোট ব্যাচ চালায়।',
   'The target less what was produced.': 'লক্ষ্য থেকে উৎপাদিত বাদ।',
   'The total cost divided by the quantity made.': 'মোট খরচকে তৈরি পরিমাণ দিয়ে ভাগ করে।',
+  'The unit cost of the bill in use, rolled up from today’s costs.':
+    'ব্যবহৃত বিলের একক খরচ, আজকের খরচ থেকে হিসাব করা।',
+  'The unit cost of the new version, rolled up from today’s costs.':
+    'নতুন সংস্করণের একক খরচ, আজকের খরচ থেকে হিসাব করা।',
+  'The version this order changes: the active bill of the product.':
+    'এই অর্ডার যে সংস্করণ বদলায়: পণ্যের সক্রিয় বিল।',
   'This product is not an allowed component of the bill’s kind.':
     'এই পণ্য এই ধরনের বিলের অনুমোদিত উপাদান নয়।',
   'Times are HH:MM, 24-hour (06:00, 22:30).': 'সময় HH:MM, ২৪ ঘণ্টায় (06:00, 22:30)।',
@@ -358,6 +410,8 @@ export const bn: Readonly<Record<string, string>> = {
   'Under review': 'পর্যালোচনাধীন',
   Unit: 'একক',
   'Unit cost': 'একক খরচ',
+  'Unit cost after': 'পরে একক খরচ',
+  'Unit cost now': 'এখন একক খরচ',
   'Updated At': 'হালনাগাদের সময়',
   'Updated By': 'হালনাগাদ করেছেন',
   'User (production orders)': 'ব্যবহারকারী (উৎপাদন আদেশ)',
@@ -369,14 +423,18 @@ export const bn: Readonly<Record<string, string>> = {
   'Waiting approval': 'অনুমোদনের অপেক্ষায়',
   'Waiting for approvals.': 'অনুমোদনের অপেক্ষায়।',
   Warehouse: 'গুদাম',
+  What: 'কী',
   'What came out, set before producing; the quantity ordered when empty.':
     'যা বেরিয়েছে, উৎপাদনের আগে নির্ধারিত; খালি থাকলে আদেশের পরিমাণ।',
+  'What changes': 'যা বদলায়',
   'What goes into the product: the quantity, or the ratio of the batch for a formula.':
     'পণ্যে যা যায়: পরিমাণ, বা ফর্মুলায় ব্যাচের অনুপাত।',
   'What is lost making or packing a batch, as a share of it.':
     'ব্যাচ তৈরি বা প্যাক করতে যা হারায়, এর অংশ হিসেবে।',
   'What is lost of this component in making (spillage, moisture): the gross quantity covers it.':
     'তৈরিতে এই উপাদানের যা হারায় (ছিটকে পড়া, আর্দ্রতা): মোট পরিমাণ তা ধরে।',
+  'What it does': 'এর ফল',
+  'What of the bill the line is about.': 'লাইনটি বিলের কোন অংশ নিয়ে।',
   'What the batch’s make orders produced, once done.':
     'ব্যাচের তৈরি আদেশগুলো সম্পন্ন হলে যা উৎপাদন করেছে।',
   'What the bill’s lines reach, each product’s value weighted by its share of the batch.':
@@ -390,6 +448,10 @@ export const bn: Readonly<Record<string, string>> = {
   'Where the same operation may run when this centre is full.':
     'এই সেন্টার ভরা থাকলে একই অপারেশন যেখানে চলতে পারে।',
   'Whether bills are approved before they make products.': 'পণ্য তৈরির আগে বিল অনুমোদিত হয় কি না।',
+  'Whether it is new, gone, or different.': 'এটি নতুন, বাদ, নাকি ভিন্ন।',
+  Why: 'কেন',
+  'Why the bill changes: what the approver and, later, anybody reading the bill’s history is told.':
+    'বিল কেন বদলায়: অনুমোদনকারী এবং পরে বিলের ইতিহাস যিনি পড়বেন তাঁকে যা জানানো হয়।',
   'Why the slot does not fit its work centre — the batch limits, the minutes against its hours over the slot (setup and cleanup included) —; empty when it fits.':
     'স্লট কেন কর্মকেন্দ্রে খাপ খায় না — ব্যাচের সীমা, স্লটজুড়ে ঘণ্টার তুলনায় মিনিট (সেটআপ ও পরিষ্কার সহ) —; খাপ খেলে খালি।',
   'With shortages': 'ঘাটতিসহ',
@@ -403,5 +465,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Work waiting by work centre': 'কর্মকেন্দ্র অনুযায়ী অপেক্ষমাণ কাজ',
   Workcenter: 'কর্মকেন্দ্র',
   'Working calendar': 'কর্ম-ক্যালেন্ডার',
+  'Written by the server from the two versions: the unit cost of each at today’s costs, and the open production orders that keep the version they were made with.':
+    'দুই সংস্করণ থেকে সার্ভারের লেখা: আজকের খরচে প্রতিটির একক খরচ, এবং যে খোলা উৎপাদন অর্ডারগুলো তাদের তৈরির সংস্করণই রাখে।',
   Yield: 'ফলন',
 };

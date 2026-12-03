@@ -297,7 +297,7 @@ test('a wave: made by its rule of what is ready, saying what it leaves and why',
 
   const made = await call('POST', `${S}/waves/${rule}/make`, 'dina');
   expect(made.status, JSON.stringify(made.json)).toBe(200);
-  expect(made.json.batch.name).toMatch(/^BATCH\/\d{4}\/\d{5}$/);
+  expect(made.json.batch.name).toMatch(/^PICK\/\d{4}\/\d{5}$/);
   const inWave = await sql<{ id: number }>(
     'SELECT id FROM stock_picking WHERE batch_id = $1 ORDER BY id',
     [made.json.batch.id],

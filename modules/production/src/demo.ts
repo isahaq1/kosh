@@ -11,8 +11,10 @@
 import type { DemoContext } from '@kosh/modules-sdk';
 import { idByName, maybeIdByName } from '@kosh/modules-sdk';
 import { decide, requestsOf } from '@kosh/permissions';
+import { orm } from '@kosh/server/orm';
 import { defaultLocations } from '@kosh/stock';
 import type { Env } from './.kosh/bindings.js';
+import { refreshEco } from './eco.js';
 
 const DINA = {
   login: 'dina',
@@ -282,6 +284,40 @@ export async function productionDemo(ctx: DemoContext): Promise<string> {
       const batch = env.model('production.schedule').browse([firstBatch]);
       if ('shift' in plan && plan.shift !== null) await batch.write({ shift: plan.shift } as never);
       await batch.check();
+    });
+  // An engineering change order on the approved formula: its next version drafted with a little more loss
+  // allowed, the difference written by the server, waiting to be submitted (RFC 0041 item 5).
+  const formula = waiting.find((w) => w.model === 'production.bom');
+  if (formula !== undefined)
+    await ctx.as(DINA, async (raw) => {
+      const env = raw as Env;
+      const [bill] = await env
+        .model('production.bom')
+        .browse([formula.id as never])
+        .load({});
+      if (bill?.state !== 'active') return;
+      const ecos = await env.model('production.eco').create([
+        {
+          title: 'Allow for the loss the last batches showed',
+          reason: 'quality',
+          bom: formula.id,
+          effectiveDate: ctx.date(14),
+          note: 'The last three batches lost a little more than the bill expects.',
+        },
+      ] as never);
+      await env.flush();
+      await ecos.prepare();
+      await env.flush();
+      const [eco] = await ecos.load({ newBom: true });
+      if (eco?.newBom == null) return;
+      await env
+        .model('production.bom')
+        .browse([eco.newBom.id])
+        .write({
+          expectedLoss: (bill.expectedLoss ?? orm.toDecimal(0)).plus(1).toString(),
+        } as never);
+      await env.flush();
+      await refreshEco(env as never, eco.id as number);
     });
   return 'Production: 3 work centres and 3 shifts, a bill for LED fixtures with a by-product, an order made, one confirmed and one checked, an approved concrete formula with its specifications and eligibility, and an approved plan scheduled into batches.';
 }

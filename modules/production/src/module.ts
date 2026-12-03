@@ -44,6 +44,7 @@ import {
   ProductionShift,
   ProductionSpecParameter,
 } from './depth.js';
+import { billDecided, ProductionEco, ProductionEcoChange } from './eco.js';
 import { ProductionPlan, ProductionPlanLine, ProductionPlanMaterial } from './plan.js';
 import { followOrders, ProductionSchedule, ProductionScheduleComponent } from './schedule.js';
 
@@ -71,11 +72,24 @@ export async function validBom(
     'state',
     'company',
   ]);
-  // Active bills; drafts too when the company needs no approval (RFC 0031 §3.2).
+  // Active bills; drafts too when the company needs no approval (RFC 0031 §3.2) — but never the draft a change
+  // order is still writing or waiting on (RFC 0041 item 5): that one is used once its order is approved.
+  const drafts = [...bills].filter((b) => b.state === 'draft').map((b) => b.id);
+  const waiting = new Set<unknown>(
+    drafts.length === 0
+      ? []
+      : [
+          ...(await (
+            await env.model('production.eco').search({
+              where: { newBom: { in: drafts }, state: { in: ['draft', 'review'] } } as never,
+            })
+          ).load({ newBom: true })),
+        ].map((e) => e.newBom?.id),
+  );
   const needs = new Map<number, boolean>();
-  const usable = async (b: { state: string; company: { id: number } }) => {
+  const usable = async (b: { id: unknown; state: string; company: { id: number } }) => {
     if (b.state === 'active') return true;
-    if (b.state !== 'draft') return false;
+    if (b.state !== 'draft' || waiting.has(b.id)) return false;
     let need = needs.get(b.company.id);
     if (need === undefined) {
       need = await bomsNeedApproval(env, b.company.id);
@@ -281,10 +295,19 @@ export const ProductionBom = defineModel('production.bom', {
                 ] as never),
               );
               await env.emit('production.bom.activated', { id: b.id });
+              // The change order it is the new version of, when there is one (RFC 0041 item 5).
+              await billDecided(env as never, b.id as number, 'approved');
             }
           }),
         },
-        reject: { from: ['review'], to: 'draft' },
+        reject: {
+          from: ['review'],
+          to: 'draft',
+          after: records('production.bom', async (bills) => {
+            const env = bills.env as unknown as Env;
+            for (const id of bills.ids) await billDecided(env as never, id as number, 'rejected');
+          }),
+        },
         deactivate: { from: ['active'], to: 'inactive' },
         reactivate: { from: ['inactive'], to: 'active' },
         /** A copy as the next version, in draft, to change and submit; the cost of this version kept. */
@@ -1572,6 +1595,12 @@ export const productionShutro = defineModule({
       reset: 'yearly',
     }),
     orm.defineSequence({
+      code: 'production.eco',
+      prefix: 'ECO/{year}/',
+      padding: 5,
+      reset: 'yearly',
+    }),
+    orm.defineSequence({
       code: 'production.schedule',
       prefix: 'BATCH/{year}/',
       padding: 5,
@@ -1598,6 +1627,8 @@ export const productionShutro = defineModule({
     ProductionPlanMaterial,
     ProductionSchedule,
     ProductionScheduleComponent,
+    ProductionEco,
+    ProductionEcoChange,
   ],
   extensions: [ScrapProduction, ReorderMake, CompanyProduction, ProductProduction],
 });

@@ -351,7 +351,7 @@ backorders, never below zero —; the Scanner is another way to fill in *Done* a
 
 ### Implementation notes — item 4, part 2: batches and waves (2026-12-03)
 
-- **Models**: `stock.batch` (numbered `BATCH/{year}/`, draft → in progress → done, or cancelled; chatter, a
+- **Models**: `stock.batch` (numbered `PICK/{year}/` — Production's schedule batches are `BATCH/`, draft → in progress → done, or cancelled; chatter, a
   picking-list print template, the event `stock.batch.done`) and `stock.wave.rule` (a master, archivable, with
   an import template). Transfers gain `batch` and `tote` — the tote is the system's.
 - **Start** refuses an empty batch and one with a transfer that is not confirmed or is of another warehouse or
@@ -404,6 +404,81 @@ backorders, never below zero —; the Scanner is another way to fill in *Done* a
   tracked products are not moved by scanning, since a scan cannot say which lot leaves; over-receipt by a
   manager's setting is left out. The camera is not exercised by a test: the test browser has no camera.
 - **Item 4 complete.** Next: item 5, subcontracting and engineering change orders.
+
+## Item 5 — engineering change orders and subcontracting (design, 2026-12-03)
+
+Production already has what both stand on: bills of materials with **versions**, review and approval, effective
+dates, and *Revise* — a copy of a bill as its next version, in draft (RFC 0031). What is missing is the document
+around a change, and a bill made by somebody else.
+
+### Engineering change orders (in `production`)
+
+- An **ECO** (`production.eco`, numbered `ECO/{year}/`) says **why** a bill changes: a title, the reason (cost,
+  quality, supply, regulation, a customer's request), the bill it changes, who asks, and the date the change
+  takes effect.
+- **Draft the change** makes the bill's next version through *Revise* and ties it to the ECO; the engineer edits
+  that draft bill as any bill.
+- **The difference** is computed by the server between the bill in use and the draft, and kept on the ECO:
+  components **added**, **removed** and **changed** (quantity, unit, loss), operations likewise, and what the
+  change does to the **unit cost** (rolled up from today's costs, old against new). It is refreshed whenever the
+  ECO is opened in draft, and frozen when it is submitted.
+- **Approval** goes through the Approvals engine (a policy on `production.eco`, the Production manager by default;
+  companies add levels). Nobody approves their own ECO.
+- **Applied on its date**: on the effective date — at once when it is today or past — the server activates the new
+  version from that date and ends the old one the day before. Production orders already confirmed keep the bill
+  they were confirmed with; the ECO lists the open orders still on the old version, so that somebody decides.
+  Applied once; an applied ECO does not change.
+- Better than Odoo's because the difference is the server's (not a screen comparison), the cost effect is on the
+  approval, and the change starts on a date instead of the moment somebody clicks.
+
+### Subcontracting (a new bridge, `production_subcontract`, on Production, Purchase and Stockroom)
+
+- A bill may be **subcontracted** to one or more vendors (`subcontractors` on the bill). Each such vendor gets a
+  **location of its own** under *Subcontracting* (internal: the stock there is still ours, counted and valued).
+- A **purchase order** line for a subcontracted product, to one of its subcontractors, confirmed: the server
+  makes a **subcontract order** (`production.subcontract`, once per line) — what the vendor makes, how much, the
+  components the bill asks for — and a **transfer of the components** from our stock to the vendor's location.
+- **Receiving** the finished product (the purchase receipt) consumes the components at the vendor's location in
+  the bill's proportion for what was received, and brings the product into stock. A partial receipt consumes
+  its share; what the vendor still holds stays visible as stock at their location.
+- **What it costs**: the components consumed at their cost plus the vendor's price on the order (with Stockroom's
+  accounting installed, through its valuation).
+- The subcontract order says where it stands: components to send, sent, received in part, received; and what the
+  vendor **still holds** of each component — returned by an ordinary transfer back.
+- Better than Odoo's because the components at the vendor are ordinary stock in an ordinary location (counted,
+  valued, moved like any other), the order shows the vendor's balance, and nothing is consumed that was not sent.
+
+### Parts
+
+1. ECOs: the model, *Draft the change*, the difference with the cost effect, approval, applied on its date; the
+   screens in English and Bangla.
+2. `production_subcontract`: subcontractors on bills with their locations, the subcontract order from a confirmed
+   purchase line with the components' transfer, consumption at receipt, the vendor's balance.
+3. The cost of what was made by a subcontractor, with Stockroom's accounting.
+
+### Implementation notes — item 5, part 1: engineering change orders (2026-12-03)
+
+- **In `production`** (`eco.ts`): `production.eco` (numbered `ECO/{year}/`, draft → under review → approved, or
+  cancelled from draft) and `production.eco.change`, the difference, read-only to everybody.
+- **Draft the change** runs Production's `reviseBom` as the system — whoever may write a change order drafts its
+  version, also without the right to make bills — and ties the version to the order.
+- **The difference** (`compareBills`) compares the two versions' figures, components by product and operations
+  by name and work centre; `refreshEco` writes it with both unit costs (the bills' own roll-up) and the count of
+  open orders, as the system, while the order is a draft or being submitted.
+- **Approval is the bill's**: submitting the order dates the new version and submits it to the bill's review;
+  the bill's `approve` and `reject` call `billDecided`, which approves the order — ending the version in use
+  the day before (or setting it inactive when it started later than that) — or returns it to draft. There is
+  no second approval of the order itself, and no job: the dates decide which version a day takes.
+- **`validBom` changed**: a draft that is the new version of a waiting order is never the bill of a day. It
+  mattered in companies that use draft bills without approval, where the copy would have been taken at once.
+- **Tests**: drafted once, nothing to submit without a difference; the difference of a changed and an added
+  component and a changed operation, the costs 330 and 278, not typed by a manager; the version not used while
+  the order waits; submitted into the bill's review with its date, not approved by a click on the order;
+  approved, v1 ends the day before and each day takes its version; sent back, a draft again; the roles. In the
+  browser: an order written, the change drafted, the version edited, submitted with its difference.
+- **Different from the design**: the order has no approval policy of its own — it is approved by the bill's,
+  so that one decision is taken once —; the change is "applied" by dates, not by a job on the day.
+- **Next**: part 2, subcontracting.
 
 ## 5. Open questions
 

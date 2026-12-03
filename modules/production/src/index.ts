@@ -25,6 +25,7 @@ import {
   ProductionShift,
   ProductionSpecParameter,
 } from './depth.js';
+import { ProductionEco, ProductionEcoChange, refreshEco } from './eco.js';
 import {
   centreSchedule,
   DAY_STARTS_AT,
@@ -52,6 +53,15 @@ export {
   ProductionSpecParameter,
   reachedValues,
 } from './depth.js';
+export {
+  type BillChange,
+  billDecided,
+  compareBills,
+  draftChange,
+  ProductionEco,
+  ProductionEcoChange,
+  refreshEco,
+} from './eco.js';
 export {
   centreSchedule,
   ProductionBom,
@@ -182,6 +192,36 @@ function registerCapacityRoutes({ app }: ModuleContext): void {
   });
 }
 
+/**
+ * `POST /api/v1/production/ecos/:id/refresh`: the difference between the bill in use and the new version, the two
+ * unit costs and the open orders written down again from the versions as they are now — for whoever may read the
+ * order, while it is a draft.
+ */
+function registerEcoRoutes(context: ModuleContext): void {
+  context.app.post('/api/v1/production/ecos/:id/refresh', async (request) => {
+    const id = Number((request.params as { id: string }).id);
+    if (!Number.isSafeInteger(id) || id <= 0)
+      throw new HttpProblem(
+        400,
+        'invalid-id',
+        'Invalid request',
+        'An id is a positive whole number.',
+      );
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Parameters<typeof refreshEco>[0];
+        const [eco] = await env
+          .model('production.eco')
+          .search({ where: { id: id as never }, limit: 1 });
+        if (eco === undefined)
+          throw new HttpProblem(404, 'not-found', 'Not found', 'No such change order.');
+        return { changes: await refreshEco(env, id) };
+      },
+      { write: true },
+    );
+  });
+}
+
 export const production: ReturnType<typeof defineModule> = defineModule({
   shutro: productionShutro,
   kosh: '^0.1.0',
@@ -189,6 +229,16 @@ export const production: ReturnType<typeof defineModule> = defineModule({
   // Exceptions to the module standard (RFC 0023), each with its reason.
   standard: {
     waive: [
+      {
+        rule: 'I1',
+        model: 'production.eco',
+        reason: 'A change order is written about a bill in use, with a version the server makes.',
+      },
+      {
+        rule: 'I1',
+        model: 'production.eco.change',
+        reason: 'The difference between two versions is the server’s.',
+      },
       {
         rule: 'I1',
         model: 'production.bom.spec',
@@ -274,8 +324,52 @@ export const production: ReturnType<typeof defineModule> = defineModule({
       ],
     },
   ],
-  routes: (context: ModuleContext) => registerCapacityRoutes(context),
+  routes: (context: ModuleContext) => {
+    registerCapacityRoutes(context);
+    registerEcoRoutes(context);
+  },
   documents: [
+    {
+      key: 'production_eco',
+      name: 'Engineering change order',
+      model: 'production.eco',
+      layout: {
+        paper: 'A4',
+        header: '{{company.name}}',
+        footer: 'Page {{page}} of {{pages}}',
+        blocks: [
+          { kind: 'heading', id: 'title', text: 'Engineering change order', level: 1 },
+          {
+            kind: 'fields',
+            id: 'facts',
+            items: [
+              { label: 'Reference', bind: 'name' },
+              { label: 'Change', bind: 'title' },
+              { label: 'Reason', bind: 'reason' },
+              { label: 'Bill in use', bind: 'bom.label' },
+              { label: 'New version', bind: 'newBom.label' },
+              { label: 'In use from', bind: 'effectiveDate' },
+              { label: 'Asked by', bind: 'requestedBy.name' },
+              { label: 'Unit cost now', bind: 'costBefore' },
+              { label: 'Unit cost after', bind: 'costAfter' },
+              { label: 'Status', bind: 'state' },
+            ],
+          },
+          {
+            kind: 'table',
+            id: 'changes',
+            bind: 'changes',
+            columns: [
+              { label: 'Part', bind: 'part' },
+              { label: 'Change', bind: 'change' },
+              { label: 'What', bind: 'what' },
+              { label: 'Now', bind: 'before' },
+              { label: 'After', bind: 'after' },
+            ],
+          },
+        ],
+      },
+    },
     {
       key: 'production_schedule',
       name: 'Production schedule',
@@ -644,6 +738,16 @@ export const production: ReturnType<typeof defineModule> = defineModule({
       label: 'Production plan approved',
     },
     {
+      topic: 'production.eco.submitted',
+      model: 'production.eco',
+      label: 'Engineering change order submitted',
+    },
+    {
+      topic: 'production.eco.approved',
+      model: 'production.eco',
+      label: 'Engineering change order approved',
+    },
+    {
       topic: 'production.plan.scheduled',
       model: 'production.plan',
       label: 'Production plan scheduled into batches',
@@ -751,6 +855,14 @@ export const production: ReturnType<typeof defineModule> = defineModule({
       views: ['list', 'kanban', 'form'],
       defaultFilters: ['open'],
     }),
+    'production.action_ecos': action(ProductionEco, {
+      label: 'Engineering changes',
+      views: ['list', 'form'],
+    }),
+    'production.action_eco_changes': action(ProductionEcoChange, {
+      label: 'Changes',
+      views: ['list', 'form'],
+    }),
     'production.action_plans': action(ProductionPlan, {
       label: 'Production plans',
       views: ['list', 'kanban', 'form'],
@@ -801,6 +913,13 @@ export const production: ReturnType<typeof defineModule> = defineModule({
       label: 'Production orders',
       action: 'production.action_orders',
       sequence: 1,
+    },
+    {
+      id: 'production.ecos',
+      parent: 'production.root',
+      label: 'Engineering changes',
+      action: 'production.action_ecos',
+      sequence: 3.5,
     },
     {
       id: 'production.plans',
@@ -1056,6 +1175,57 @@ export const production: ReturnType<typeof defineModule> = defineModule({
         k.group('about', ['note'], { columns: 1 }),
       ],
       chatter: true,
+    })),
+    'production.eco.list': list(ProductionEco, {
+      columns: [
+        'name',
+        'title',
+        'reason',
+        'bom',
+        'newBom',
+        'effectiveDate',
+        'costBefore',
+        'costAfter',
+        'state',
+      ],
+      decorations: { success: { state: 'approved' }, info: { state: 'review' } },
+    }),
+    'production.eco.form': form(ProductionEco, (k) => ({
+      header: {
+        statusbar: 'state',
+        buttons: [
+          k.button('submit', { primary: true, label: 'Submit' }),
+          k.button('prepare', { label: 'Draft the change' }),
+          k.button('cancel', { label: 'Cancel' }),
+        ],
+      },
+      sheet: [
+        k.group('main', ['title', 'reason', 'bom', 'newBom', 'effectiveDate', 'requestedBy'], {
+          description:
+            'Draft the change makes the bill’s next version: open it, change it, then submit this order. Approved through the new version’s review, it is in use from the date and the version in use ends the day before.',
+        }),
+        k.group('effect', ['costBefore', 'costAfter', 'openOrders'], {
+          label: 'What it does',
+          description:
+            'Written by the server from the two versions: the unit cost of each at today’s costs, and the open production orders that keep the version they were made with.',
+        }),
+        k.lines('changes', [
+          { field: 'part', id: 'change_part' },
+          { field: 'change', id: 'change_change' },
+          { field: 'what', id: 'change_what' },
+          { field: 'before', id: 'change_before' },
+          { field: 'after', id: 'change_after' },
+        ]),
+        k.group('why', ['note']),
+      ],
+      chatter: true,
+    })),
+    'production.eco.change.list': list(ProductionEcoChange, {
+      columns: ['eco', 'part', { field: 'change', widget: 'badge' }, 'what', 'before', 'after'],
+    }),
+    'production.eco.change.form': form(ProductionEcoChange, (k) => ({
+      header: { buttons: [] },
+      sheet: [k.group('main', ['eco', 'part', 'change', 'what', 'before', 'after'])],
     })),
     'production.plan.list': list(ProductionPlan, {
       columns: ['name', 'title', 'dateFrom', 'dateTo', 'warehouse', 'shortageCount', 'state'],
@@ -1334,6 +1504,18 @@ export const production: ReturnType<typeof defineModule> = defineModule({
         packaging: { label: 'Packaging', domain: { kind: 'packaging' }, group: 'kind' },
       },
       groupBy: ['product', 'kind', 'state'],
+    }),
+    'production.eco': search(ProductionEco, {
+      fields: ['name', 'title', 'bom.product.name'],
+      filters: {
+        open: { label: 'Open', domain: { state: { in: ['draft', 'review'] } }, group: 'state' },
+        mine: { label: 'Mine', domain: { requestedBy: { $env: 'uid' } }, group: 'who' },
+      },
+      groupBy: ['reason', 'state', 'effectiveDate:month'],
+    }),
+    'production.eco.change': search(ProductionEcoChange, {
+      fields: ['what', 'eco.name'],
+      groupBy: ['eco', 'part', 'change'],
     }),
     'production.plan': search(ProductionPlan, {
       fields: ['name', 'title', 'lines.product.name'],

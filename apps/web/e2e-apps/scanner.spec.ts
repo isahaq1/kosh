@@ -112,8 +112,8 @@ test('a batch on the Scanner: started with totes, walked by location, scanned in
   const batches = page.getByRole('region', { name: 'Batches and waves' });
   await expect(batches).toContainText('Not started');
   await expect(batches).toContainText('2 transfers · Delivery');
-  await batches.getByRole('button', { name: /^BATCH\// }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('BATCH/');
+  await batches.getByRole('button', { name: /^PICK\// }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('PICK/');
 
   // Starting gives each transfer its tote.
   await page.getByRole('button', { name: 'Start the walk' }).click();
@@ -147,7 +147,7 @@ test('a batch on the Scanner: started with totes, walked by location, scanned in
   await expect(dialog).toContainText('complete');
   await expect(dialog).toContainText('1 line short, to a backorder');
   await dialog.getByRole('button', { name: 'Finish the batch' }).click();
-  await expect(page.getByText(/BATCH\/\d{4}\/\d+ is done; the rest is on TR\//)).toBeVisible();
+  await expect(page.getByText(/PICK\/\d{4}\/\d+ is done; the rest is on TR\//)).toBeVisible();
   // Back on the list: the batch is gone, the backorder of two crates waits as a transfer.
   await expect(page.getByRole('heading', { name: 'Scanner' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Batches and waves' })).toHaveCount(0);
