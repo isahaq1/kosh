@@ -670,6 +670,34 @@ Lunch orders stay an open question (§5, question 2): they are left out until so
   rule's form yet.
 - **Next**: part 2, appointments.
 
+### Implementation notes — item 7, part 2: appointments (2026-12-03)
+
+- **`@kosh/appointment`**, an app on Agenda and Working time: `appointment.type` (a master with a public key)
+  and `appointment.booking` (`APT/{year}/`, booked → cancelled; host, times, event and contact the system's;
+  the visitor's secret kept as a SHA-256 hash that no role reads).
+- **`slots.ts` is pure**: `freeStarts` walks a Working time schedule's windows and keeps the starts whose whole
+  appointment fits one window and is clear of what is busy by the buffer; `chooseHost` takes the fewest
+  bookings of the week, then the lowest id.
+- **`slotsOf`** reads, as the system, each host's schedule (`scheduleOf` with the user, for their exceptions) and
+  the confirmed Agenda events they organise or attend, and the room's events, in two searches for the window.
+- **`book`** locks the hosts' user rows (`FOR UPDATE`, in id order), computes the slot's free hosts again, makes
+  the event and the booking, and runs Agenda's own `invite`. Agenda's room constraint is a second guard.
+- **Public routes** find the company by SQL from the key or the secret's hash, then work in a system scope of
+  that company. The pages are self-contained documents with a nonce'd script, as Surveys' are; what is embedded
+  in them cannot end the script element (tested).
+- **Tests**: the arithmetic (a window's starts, a meeting and its buffer, the weekend, the earliest moment, the
+  fewest bookings); unpublished and unknown pages; the starts in order, once each, inside the bookable days; a
+  booking with its private event, two attendees and its contact, the secret not stored; the same time taken by
+  the other host, then refused and offered no more; a host's own event leaving the other host; the fewest
+  bookings first; the link moving the event and cancelling it with its event, a past time and a second cancel
+  refused; too close refused while a manager still cancels; who reads what, nothing rewritten, the hash not
+  served. In the browser: a visitor with no sign-in books and cancels; the overview.
+- **Different from the design**: hosts use the company's working calendar with their own exceptions (a personal
+  calendar is Workforce's, which Appointments does not depend on); the questions asked are the name, the email,
+  a phone number and a note, not a configurable list; bookings are not rate-limited beyond the server's own
+  limit.
+- **Next**: part 3, `appointment_crm` and reminders before the appointment.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

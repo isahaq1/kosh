@@ -20,6 +20,7 @@ export type AppName =
   | 'worktime'
   | 'subscription'
   | 'survey'
+  | 'appointment'
   | 'livechat'
   | 'loyalty'
   | 'crm'
@@ -206,6 +207,12 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
       'Surveys: questions with logic and scoring, answered by link or invitation, NPS and CSAT',
     icon: '📝',
     server: 'survey',
+  },
+  appointment: {
+    label:
+      'Appointments: booked from a public page into real free time — working hours, Agenda, rooms',
+    icon: '🗓️',
+    server: 'appointment',
   },
   livechat: {
     label:

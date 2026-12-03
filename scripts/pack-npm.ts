@@ -143,6 +143,7 @@ const PACKAGES = [
   'hr_onboarding',
   'hr_referral',
   'survey',
+  'appointment',
   'website_hiring',
   'loyalty',
   'website_sale_loyalty',

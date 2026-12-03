@@ -2586,6 +2586,41 @@ progress).
 POST /api/v1/onboarding/start   { "employee": 12, "plan": 3, "date": "2027-01-11" }   → { "id": 8 }
 ```
 
+## Appointments
+
+*Appointments* (`@kosh/appointment`, RFC 0041 item 7) lets anyone book time with your people from a public page —
+into the time they really have.
+
+- An **appointment type** says what is booked: how long it lasts, a start every so many minutes, a **buffer**
+  kept free around each one, the **notice** (the soonest it may start), how many days ahead it is bookable, its
+  **hosts**, a **room** when it needs one, and where it takes place. *Published*, its page takes bookings.
+- **The slots offered are real**: each host's working hours from Working time — holidays and personal days off
+  out — less everything they have in Agenda (private events too, as busy), less the buffer; a slot is offered
+  when at least one host is free for it, and the room is.
+- **The public page** needs no sign-in: `/api/v1/public/appointments/<key>/page` (`?lang=bn` for Bangla). It
+  shows the days with free starts in the visitor's own time zone, then asks their name and email (a phone number
+  when the type asks).
+- **Booked once**: the server checks the slot again while holding its hosts, so two visitors never get the same
+  host at the same time — the second gets another free host, or is told the time was just taken. Among free
+  hosts the one with the **fewest bookings that week** takes it. The booking makes the **Agenda event** (private,
+  the visitor as an attendee, the room held) and asks Agenda to send its invitation with the calendar file; the
+  visitor is found among the contacts by their email, or added.
+- **The visitor's own link** — a secret given once, kept by the server only as its hash — opens their
+  appointment: **cancel** it, or **move** it to another free start, until the type's hours before. Moving keeps
+  the host when they are free, and sends the updated invitation.
+- In the back-office: *Appointments* lists and shows them on a calendar; a host reads their own, managers all
+  and cancel any. Nobody rewrites a booking's time or host by hand.
+
+```http
+GET  /api/v1/public/appointments/k3Jx9QwT2a/slots?from=2026-12-07&days=7
+  →  { "duration": 30, "slots": ["2026-12-07T03:00:00.000Z", "2026-12-07T03:30:00.000Z", …] }
+POST /api/v1/public/appointments/k3Jx9QwT2a/book
+     { "start": "2026-12-07T03:00:00.000Z", "name": "Farhana Akter", "email": "farhana@example.com" }
+  →  { "reference": "APT/2026/00001", "with": "Dina Rahman", "manage": "/api/v1/public/appointment-bookings/…/page" }
+POST /api/v1/public/appointment-bookings/<secret>/move     { "start": "2026-12-08T04:00:00.000Z" }
+POST /api/v1/public/appointment-bookings/<secret>/cancel
+```
+
 ## Lead scoring
 
 *Pipeline › Configuration › Scoring rules* (RFC 0041 item 7), for Pipeline managers. A **rule** gives or takes

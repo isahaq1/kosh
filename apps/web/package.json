@@ -130,6 +130,7 @@
     "@kosh/livechat_assistant": "workspace:*",
     "@kosh/livechat_crm": "workspace:*",
     "@kosh/livechat_helpdesk": "workspace:*",
+    "@kosh/appointment": "workspace:*",
     "@kosh/survey": "workspace:*",
     "@kosh/worktime": "workspace:*",
     "@kosh/project_account": "workspace:*",

@@ -18,6 +18,7 @@ import { accountAsset } from '@kosh/account_asset';
 import { accountBudget } from '@kosh/account_budget';
 import { accountPortal } from '@kosh/account_portal';
 import { accounting } from '@kosh/accounting';
+import { appointment } from '@kosh/appointment';
 import { approvals } from '@kosh/approvals';
 import { approvalsPurchase } from '@kosh/approvals_purchase';
 import { createAssistant, fakeClient } from '@kosh/assistant';
@@ -246,6 +247,7 @@ const CATALOGUE = [
   worktime,
   subscription,
   survey,
+  appointment,
   livechat,
   loyalty,
   crm,
@@ -363,6 +365,7 @@ await applyApps(
         'worktime',
         'subscription',
         'survey',
+        'appointment',
         'livechat',
         'loyalty',
         'crm',
@@ -468,6 +471,7 @@ for (const [login, name, groups] of [
       'website_hiring.user',
       'subscription.manager',
       'survey.manager',
+      'appointment.manager',
       'livechat.manager',
       'calendar_sync.user',
       'loyalty.manager',

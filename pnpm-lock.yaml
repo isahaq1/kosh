@@ -41,6 +41,9 @@ importers:
       '@kosh/accounting':
         specifier: workspace:*
         version: link:../../modules/accounting
+      '@kosh/appointment':
+        specifier: workspace:*
+        version: link:../../modules/appointment
       '@kosh/approvals':
         specifier: workspace:*
         version: link:../../modules/approvals
@@ -584,6 +587,9 @@ importers:
       '@kosh/account_portal':
         specifier: workspace:*
         version: link:../../modules/account_portal
+      '@kosh/appointment':
+        specifier: workspace:*
+        version: link:../../modules/appointment
       '@kosh/approvals_purchase':
         specifier: workspace:*
         version: link:../../modules/approvals_purchase
@@ -1002,6 +1008,40 @@ importers:
       react-i18next:
         specifier: ^17.0.21
         version: 17.0.21(i18next@26.4.7(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
+
+  modules/appointment:
+    dependencies:
+      '@kosh/calendar':
+        specifier: workspace:*
+        version: link:../calendar
+      '@kosh/contacts':
+        specifier: workspace:*
+        version: link:../contacts
+      '@kosh/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/reporting':
+        specifier: workspace:*
+        version: link:../../packages/reporting
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+      '@kosh/worktime':
+        specifier: workspace:*
+        version: link:../worktime
+    devDependencies:
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
 
   modules/approvals:
     dependencies:
@@ -4849,6 +4889,9 @@ importers:
       '@kosh/accounting':
         specifier: workspace:*
         version: link:../../modules/accounting
+      '@kosh/appointment':
+        specifier: workspace:*
+        version: link:../../modules/appointment
       '@kosh/approvals':
         specifier: workspace:*
         version: link:../../modules/approvals

@@ -2,6 +2,7 @@
 import { accountAsset } from '@kosh/account_asset';
 import { accountBudget } from '@kosh/account_budget';
 import { accounting } from '@kosh/accounting';
+import { appointment } from '@kosh/appointment';
 import { approvals } from '@kosh/approvals';
 import { approvalsPurchase } from '@kosh/approvals_purchase';
 import { attendance } from '@kosh/attendance';
@@ -124,6 +125,7 @@ export const DEMO_APPS: readonly string[] = [
   'worktime',
   'subscription',
   'survey',
+  'appointment',
   'livechat',
   'loyalty',
   'crm',
@@ -182,6 +184,7 @@ export function demoCatalogue(): KoshModule[] {
     worktime,
     subscription,
     survey,
+    appointment,
     livechat,
     loyalty,
     crm,
