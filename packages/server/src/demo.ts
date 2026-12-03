@@ -109,8 +109,28 @@ export async function installDemo(options: InstallDemoOptions): Promise<DemoResu
         (env) => fn(env),
       );
     },
-    system: (reason, fn) =>
-      shutro.bootstrap({ reason: `demo: ${reason}`, company }, (env) => fn(env)),
+    // Like a user's step (`shutro.run`), a system step that conflicted with a concurrent transaction — a
+    // running server's subscriber writing the same records — is run again: it was rolled back whole.
+    async system(reason, fn) {
+      for (let attempt = 1; ; attempt += 1) {
+        // The step's own error: leaving the aborted transaction raises another one over it.
+        let first: unknown;
+        try {
+          return await shutro.bootstrap({ reason: `demo: ${reason}`, company }, async (env) => {
+            try {
+              return await fn(env);
+            } catch (error) {
+              first = error;
+              throw error;
+            }
+          });
+        } catch (error) {
+          const cause = first ?? error;
+          if (attempt >= 5 || (cause as { retryable?: unknown } | null)?.retryable !== true)
+            throw cause;
+        }
+      }
+    },
     date: (days) => {
       const d = new Date();
       d.setUTCDate(d.getUTCDate() + days);
