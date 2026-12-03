@@ -952,10 +952,16 @@ const supportTo = new Date(
 );
 const dayOf = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// A customer of its own: Accounting's tests count Bengal Steel's invoices.
+const supported = (await as('dina', 'POST', '/api/v1/models/res.partner', {
+  name: 'Jamuna Software',
+  isCompany: true,
+  isCustomer: true,
+})) as { id: number };
 const support = (await as('rahim', 'POST', '/api/v1/models/account.move', {
   kind: 'out_invoice',
   journal: inv.id,
-  partner: partners.id,
+  partner: supported.id,
   currency: bdt?.id,
   ref: 'Support for a year',
   lines: {

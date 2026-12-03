@@ -56,7 +56,8 @@ test('register payment on a posted invoice marks it paid; the aging and the tria
   await signIn(page, 'rahim');
   await page.goto('/accounting/a/accounting.action_customer_invoices');
   await page
-    .getByRole('row', { name: /Posted/ })
+    .getByRole('row', { name: /Bengal Steel/ })
+    .filter({ hasText: 'Posted' })
     .first()
     .click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('INV/');
