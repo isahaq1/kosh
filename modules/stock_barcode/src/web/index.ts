@@ -7,6 +7,7 @@ import type { i18n } from 'i18next';
 import { messages } from './messages.js';
 import { Scanner } from './Scanner.js';
 
+export { Camera, CountScreen, MoveScreen } from './Extras.js';
 export { parseScan, type QueuedScan, readQueue, writeQueue } from './queue.js';
 export { Scanner } from './Scanner.js';
 

@@ -153,6 +153,45 @@ test('a batch on the Scanner: started with totes, walked by location, scanned in
   await expect(page.getByRole('region', { name: 'Batches and waves' })).toHaveCount(0);
 });
 
+test('a move in three scans, then a count on the shelf it went to', async ({ page }) => {
+  await signIn(page, 'dina');
+  await page.goto('/stockroom/a/stockroom.action_scanner');
+  await page.getByLabel('Warehouse').selectOption({ label: 'Pick hall' });
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Move' })).toBeVisible();
+
+  // A place nobody labelled: said, and the move starts again.
+  const from = page.getByLabel('Scan the place it is in');
+  await expect(from).toBeFocused();
+  await from.fill('LOC-C-07');
+  await from.press('Enter');
+  const product = page.getByLabel('Scan the product (3* for three)');
+  await product.fill(CRATE);
+  await product.press('Enter');
+  const to = page.getByLabel('Scan the place it goes to');
+  await to.fill('LOC-NOWHERE');
+  await to.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('No location has the barcode LOC-NOWHERE');
+  await to.fill('LOC-C-08');
+  await to.press('Enter');
+  await expect(
+    page.getByText(/1 × Scanner crate moved from .*Shelf C-07 to .*Shelf C-08 \(TR\//),
+  ).toBeVisible();
+  // The next move starts from the same shelf.
+  await expect(page.getByLabel('Scan the product (3* for three)')).toBeFocused();
+  await page.getByRole('button', { name: 'All transfers' }).click();
+
+  // The count under way on that shelf.
+  const counts = page.getByRole('region', { name: 'Counts under way' });
+  await expect(counts).toContainText('Shelf C-08');
+  await counts.getByRole('button').first().click();
+  const box = page.getByLabel('Scan a product, a lot or a serial number');
+  await expect(box).toBeFocused();
+  await box.fill(CRATE);
+  await box.press('Enter');
+  await expect(page.getByText(/Scanner crate: \d+ counted/).first()).toBeVisible();
+});
+
 test('the Scanner in Bangla, and on a phone without sideways scroll', async ({ page }) => {
   await signIn(page, 'dina');
   await page.goto('/stockroom/a/stockroom.action_scanner');

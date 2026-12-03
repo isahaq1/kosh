@@ -13,6 +13,8 @@ export interface QueuedScan {
   readonly barcode: string;
   readonly quantity: string;
   readonly at: string;
+  /** On a receipt of a tracked product: the lot or serial number that came in. */
+  readonly lot?: string;
 }
 
 const KEY = 'kosh.scanner.queue';

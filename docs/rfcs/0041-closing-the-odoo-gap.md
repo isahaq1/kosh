@@ -381,6 +381,30 @@ backorders, never below zero —; the Scanner is another way to fill in *Done* a
   never split silently —; a rule's schedule is hourly, not a time of day.
 - **Next**: part 3 — the three-scan move, counts from the Scanner, the camera, new lots on receipts.
 
+### Implementation notes — item 4, part 3: moves, counts, lots, the camera (2026-12-03)
+
+- **The move** (`moveByScan`, `POST /api/v1/scanner/moves`) makes an internal transfer as the user, confirms
+  it, and refuses with a 409 when its stock is not fully reserved — thrown, so the transfer just made is rolled
+  back with the request —, then validates it and keeps a `stock.scan` with the device reference: the same
+  reference again answers the same transfer.
+- **Lots on receipts**: a scan may carry `lot`. Into stock, a tracked product without one is refused
+  (`needs-lot`); with one, the transfer's lot line is made or added to — by the lot when it exists, by its name
+  when it is new, Stockroom making it at validation. A serial number takes one unit and is refused when listed
+  on the transfer or known for the product, also when scanned by its own label.
+- **Counts**: `work` lists the counts in *Counting* whose location is in the warehouse; the count screen posts
+  to Stockroom's existing count route.
+- **The camera** is one component used by every scan box, shown only where `BarcodeDetector` exists.
+- **Tests**: a move changing the stock's place once, replayed without moving twice; every refusal in words
+  with no transfer left and the stock unchanged; a lot receipt refused without its lot, scanned in two goes
+  onto one lot line, the lot made at validation and scanned by its label on the next receipt; serial numbers
+  one at a time, each once; counts listed only once started. In the browser: a move with an unknown place said
+  and then done, the count on the shelf it went to.
+- **Different from the design**: a move and a count need the network (the server decides whether the stock is
+  there; the count route keeps no device reference) — only transfer and batch scans wait on the device —;
+  tracked products are not moved by scanning, since a scan cannot say which lot leaves; over-receipt by a
+  manager's setting is left out. The camera is not exercised by a test: the test browser has no camera.
+- **Item 4 complete.** Next: item 5, subcontracting and engineering change orders.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

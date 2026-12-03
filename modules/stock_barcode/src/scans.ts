@@ -21,6 +21,8 @@ export interface ScanIn {
   readonly quantity?: string;
   /** When it was scanned on the device (ISO); now when left out. */
   readonly at?: string;
+  /** On a receipt of a tracked product: the lot or serial number that came in, a new one or one there is. */
+  readonly lot?: string;
 }
 
 /** Why a scan was not counted. */
@@ -31,7 +33,8 @@ export type Refusal =
   | 'unknown'
   | 'not-here'
   | 'complete'
-  | 'other-lot';
+  | 'other-lot'
+  | 'needs-lot';
 
 /** What the server answers for one scan. */
 export interface ScanOut {
@@ -173,6 +176,7 @@ export async function applyScan(env: Env, scan: ScanIn): Promise<ScanOut> {
       lines[0]?.id ?? null,
     );
   }
+  let named: string | undefined;
   if (lot !== undefined) {
     if (picking.source.usage === 'internal') {
       // Out of stock, the lots that leave are the reserved ones (first expiry first out).
@@ -194,6 +198,17 @@ export async function applyScan(env: Env, scan: ScanIn): Promise<ScanOut> {
           },
           line.id,
         );
+    } else if (line.product.tracking === 'serial') {
+      return log(
+        {
+          applied: false,
+          refusal: 'other-lot',
+          reason: `The serial number ${lot.name} was received already.`,
+          product: name,
+          lot: lot.name,
+        },
+        line.id,
+      );
     } else {
       // Into stock, the lot is listed on the transfer.
       const [listed] = await env
@@ -210,6 +225,54 @@ export async function applyScan(env: Env, scan: ScanIn): Promise<ScanOut> {
         ]);
       else await listed.write({ quantity: text(listed.quantity.plus(quantity)) } as never);
     }
+  } else if (picking.source.usage !== 'internal' && line.product.tracking !== 'none') {
+    // Into stock, a tracked product comes with its lot or serial number: a new one is named with the scan.
+    const serial = line.product.tracking === 'serial';
+    const given = (scan.lot ?? '').trim();
+    if (given === '' || given.length > 64)
+      return log(
+        {
+          applied: false,
+          refusal: 'needs-lot',
+          reason: serial
+            ? `${name} is tracked by serial number: give the serial number of each one.`
+            : `${name} is tracked by lot: give the lot it came in.`,
+          product: name,
+        },
+        line.id,
+      );
+    const [known] = await env
+      .model('stock.lot')
+      .search({ where: { name: given, product: productId }, limit: 1 });
+    const listed = [
+      ...(await env
+        .model('stock.lot.line')
+        .search({ where: { picking: picking.id, product: productId } })),
+    ].find((l) => (known !== undefined && l.lot?.id === known.id) || l.lotName === given);
+    if (serial && (!quantity.eq(1) || known !== undefined || listed !== undefined))
+      return log(
+        {
+          applied: false,
+          refusal: 'other-lot',
+          reason: !quantity.eq(1)
+            ? `${name} is tracked by serial number: one at a time.`
+            : `The serial number ${given} was received already.`,
+          product: name,
+          lot: given,
+        },
+        line.id,
+      );
+    if (listed === undefined)
+      await env.model('stock.lot.line').create([
+        {
+          picking: picking.id,
+          product: productId,
+          ...(known === undefined ? { lotName: given } : { lot: known.id }),
+          quantity: text(quantity),
+        } as never,
+      ]);
+    else await listed.write({ quantity: text(listed.quantity.plus(quantity)) } as never);
+    named = given;
   }
   const done = (line.quantityDone ?? zero).plus(quantity);
   await env
@@ -222,7 +285,7 @@ export async function applyScan(env: Env, scan: ScanIn): Promise<ScanOut> {
       applied: true,
       line: { id: line.id as number, done: text(done), quantity: text(line.quantity) },
       product: name,
-      ...(lot === undefined ? {} : { lot: lot.name }),
+      ...(lot !== undefined ? { lot: lot.name } : named !== undefined ? { lot: named } : {}),
     },
     line.id,
   );
@@ -245,6 +308,8 @@ export interface WorkTransfer {
     readonly quantity: string;
     readonly done: string;
     readonly unit: string | null;
+    /** `lot` or `serial` when the product is tracked: a receipt asks for it. */
+    readonly tracking: 'none' | 'lot' | 'serial';
     /** Where it is reserved: the walk. Empty for what comes from outside. */
     readonly from: readonly {
       readonly location: string;
@@ -323,6 +388,7 @@ export async function workOf(
           // On the Scanner an untouched line has nothing done yet.
           done: text(m.quantityDone ?? zero),
           unit: m.uom?.name ?? null,
+          tracking: m.product.tracking as 'none' | 'lot' | 'serial',
           from: (places.get(m.id as number) ?? [])
             .sort((a, b) => a.order - b.order || a.location.localeCompare(b.location))
             .map(({ location, lot, quantity }) => ({ location, lot, quantity })),

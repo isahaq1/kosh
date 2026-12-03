@@ -8,6 +8,7 @@ import { Button, Dialog, Input, type PageProps, Spinner } from '@kosh/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactElement, type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Camera } from './Extras.js';
 import { parseScan } from './queue.js';
 
 interface Walk {
@@ -109,8 +110,8 @@ export function BatchWalk({
           : t('batchDoneRest', { name: batch?.name, backorders: answer.backorders.join(', ') }),
       );
     });
-  const scan = (): void => {
-    const parsed = parseScan(typed);
+  const scan = (code: string = typed): void => {
+    const parsed = parseScan(code);
     setTyped('');
     box.current?.focus();
     if (parsed !== null) onScan(parsed);
@@ -169,11 +170,12 @@ export function BatchWalk({
                 }}
               />
             </label>
-            <Button type="button" variant="primary" className="h-12" onClick={scan}>
+            <Button type="button" variant="primary" className="h-12" onClick={() => scan()}>
               {t('add')}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">{t('hint')}</p>
+          <Camera onCode={scan} />
         </>
       ) : null}
       {status}

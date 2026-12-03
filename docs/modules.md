@@ -2632,7 +2632,31 @@ POST /api/v1/scanner/batches/9/scans   { "scans": [{ "clientId": "…", "barcode
 POST /api/v1/scanner/batches/9/done    { "preview": true }
 ```
 
-The three-scan move, counts and the camera follow (RFC 0041 item 4, part 3).
+### Moves, counts, lots and the camera
+
+- **Move** (the button on the Scanner's first screen): scan the place it is in, the product (`3*` for three),
+  the place it goes to. An internal transfer is made, confirmed and validated in one step, with *Scanner* as
+  its source document. It is refused in words — and nothing is left behind — when a location's barcode is
+  unknown, the place does not hold stock, both places are the same, or the place does not hold that much free
+  to move. A product tracked by lot or serial number is moved from Stockroom's transfers, where the lot is
+  chosen. A move needs the network; sent twice with the same reference it moves once.
+- **Lots and serial numbers on receipts**: a receipt with tracked products shows a box for the lot or serial
+  number that came in. A tracked product scanned without it is not counted (*give the lot it came in*). The
+  lot is listed on the transfer and made when it is validated; a lot there already can also be scanned by its
+  own label. A serial number is one unit, and is refused when it was listed or received before.
+- **Counts under way** in the warehouse are listed on the first screen: opening one scans into Stockroom's
+  count (`POST /api/v1/stockroom/counts/:id/scan`), each scan adding to what is counted.
+- **The camera**: where the browser can read barcodes (`BarcodeDetector`: Chrome on Android, among others) every
+  scan box has *Scan with the camera*. Elsewhere the button is not shown; a hardware scanner or the keyboard
+  does the same.
+
+```http
+POST /api/v1/scanner/moves
+     { "clientId": "7f3a…", "from": "LOC-C-07", "barcode": "8901234000011", "quantity": "2", "to": "LOC-C-08" }
+  →  { "transfer": { "id": 88, "name": "TR/2026/00088" }, "product": "Scanner crate", "quantity": "2", … }
+POST /api/v1/scanner/scans
+     { "scans": [{ "clientId": "…", "picking": 42, "barcode": "8901234000042", "quantity": "6", "lot": "L-2026-12" }] }
+```
 
 ## Commissions
 

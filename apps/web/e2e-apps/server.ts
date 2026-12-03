@@ -730,6 +730,18 @@ const shelf = (await as('dina', 'POST', '/api/v1/models/stock.location', {
   barcode: 'LOC-C-07',
   walkOrder: 10,
 })) as { id: number };
+// Part 3: a second shelf to move crates to, with a count under way on it.
+const shelfTo = (await as('dina', 'POST', '/api/v1/models/stock.location', {
+  name: 'Shelf C-08',
+  usage: 'internal',
+  warehouse: hall.id,
+  barcode: 'LOC-C-08',
+  walkOrder: 20,
+})) as { id: number };
+const hallCount = (await as('dina', 'POST', '/api/v1/models/stock.count', {
+  location: shelfTo.id,
+})) as { id: number };
+await as('dina', 'POST', `/api/v1/models/stock.count/${hallCount.id}/transitions/start`, {});
 const [customersAt] = (
   await as(
     'dina',

@@ -10,6 +10,7 @@
  * - `GET  /api/v1/scanner/batches/:id/walk`          a batch's stops by location, with the tote of each transfer
  * - `POST /api/v1/scanner/batches/:id/scans`         scans counted on the transfer of the batch they are for
  * - `POST /api/v1/scanner/batches/:id/done` `{ preview? }`  each picked transfer validated, the batch done
+ * - `POST /api/v1/scanner/moves` `{ clientId, from, barcode, quantity?, to }`  an internal move in three scans
  * - `POST /api/v1/scanner/waves/:rule/preview | make` what a rule's wave takes and leaves; the wave made
  */
 import { messaging } from '@kosh/messaging';
@@ -29,6 +30,7 @@ import {
 } from './batches.js';
 import { stockBarcodeDemo } from './demo.js';
 import { StockBatch, StockWaveRule, stockBarcodeShutro } from './module.js';
+import { moveByScan } from './moves.js';
 import { applyScan, type ScanIn, type ScanOut, validateScanned, workOf } from './scans.js';
 
 export {
@@ -51,6 +53,7 @@ export {
   StockWaveRule,
   stockBarcodeShutro,
 } from './module.js';
+export { type MoveIn, type MoveOut, moveByScan } from './moves.js';
 export {
   applyScan,
   type Missing,
@@ -91,7 +94,24 @@ function registerScannerRoutes(context: ModuleContext): void {
       needs(env);
       const work = await workOf(env, warehouse);
       const chosen = warehouse ?? work.warehouses[0]?.id ?? null;
-      return { ...work, batches: chosen === null ? [] : await openBatches(env, chosen) };
+      if (chosen === null) return { ...work, batches: [], counts: [] };
+      // The counts under way in the warehouse: scanned through Stockroom's own count route.
+      const counts = await (
+        await env
+          .model('stock.count')
+          .search({ where: { state: 'counting' }, order: ['id asc'], limit: 50 })
+      ).load({ location: true });
+      return {
+        ...work,
+        batches: await openBatches(env, chosen),
+        counts: [...counts]
+          .filter((c) => c.location.warehouse?.id === chosen)
+          .map((c) => ({
+            id: c.id as number,
+            name: c.name,
+            location: c.location.fullName ?? c.location.name,
+          })),
+      };
     });
   });
 
@@ -119,6 +139,7 @@ function registerScannerRoutes(context: ModuleContext): void {
         barcode: s['barcode'],
         ...(s['quantity'] === undefined ? {} : { quantity: String(s['quantity']) }),
         ...(typeof s['at'] === 'string' ? { at: s['at'] } : {}),
+        ...(typeof s['lot'] === 'string' ? { lot: s['lot'] } : {}),
       };
     });
     return request.env(
@@ -220,6 +241,32 @@ function registerScannerRoutes(context: ModuleContext): void {
         const done = await finishBatch(env, id, preview);
         if (done === null) throw missing('batch');
         return done;
+      },
+      { write: true },
+    );
+  });
+
+  app.post('/api/v1/scanner/moves', async (request) => {
+    const b = (request.body ?? {}) as Record<string, unknown>;
+    for (const key of ['clientId', 'from', 'to', 'barcode'])
+      if (typeof b[key] !== 'string')
+        throw new HttpProblem(
+          400,
+          'invalid-move',
+          'Invalid request',
+          'A move has a clientId, the barcodes of two locations (from, to) and of a product (barcode).',
+        );
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        needs(env);
+        return moveByScan(env, {
+          clientId: b['clientId'] as string,
+          from: b['from'] as string,
+          to: b['to'] as string,
+          barcode: b['barcode'] as string,
+          ...(b['quantity'] === undefined ? {} : { quantity: String(b['quantity']) }),
+        });
       },
       { write: true },
     );

@@ -11,6 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BatchWalk } from './BatchWalk.js';
+import { Camera, CountScreen, MoveScreen } from './Extras.js';
 import { parseScan, type QueuedScan, readQueue, writeQueue } from './queue.js';
 
 interface Line {
@@ -20,6 +21,7 @@ interface Line {
   readonly quantity: string;
   readonly done: string;
   readonly unit: string | null;
+  readonly tracking?: 'none' | 'lot' | 'serial';
   readonly from: readonly { location: string; lot: string | null; quantity: string }[];
 }
 interface Transfer {
@@ -35,6 +37,7 @@ interface Transfer {
 interface Work {
   readonly warehouses: readonly { id: number; name: string }[];
   readonly transfers: readonly Transfer[];
+  readonly counts?: readonly { id: number; name: string; location: string }[];
   readonly batches?: readonly {
     id: number;
     name: string;
@@ -93,6 +96,12 @@ export function Scanner({ api }: PageProps): ReactElement {
   const [open, setOpen] = useState<number | null>(null);
   const [batchOpen, setBatchOpen] = useState<number | null>(null);
   const [typed, setTyped] = useState('');
+  // The lot or serial number that came in, on a receipt of a tracked product.
+  const [lot, setLot] = useState('');
+  const [moving, setMoving] = useState(false);
+  const [counting, setCounting] = useState<{ id: number; name: string; location: string } | null>(
+    null,
+  );
   const [waiting, setWaiting] = useState(() => readQueue().length);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const [refused, setRefused] = useState<readonly string[]>([]);
@@ -198,8 +207,8 @@ export function Scanner({ api }: PageProps): ReactElement {
     };
   }, [send]);
 
-  const scan = (): void => {
-    const parsed = parseScan(typed);
+  const scan = (code: string = typed): void => {
+    const parsed = parseScan(code);
     setTyped('');
     box.current?.focus();
     if (parsed === null || transfer === null) return;
@@ -209,12 +218,15 @@ export function Scanner({ api }: PageProps): ReactElement {
       barcode: parsed.barcode,
       quantity: parsed.quantity,
       at: new Date().toISOString(),
+      ...(transfer.kind === 'receipt' && lot.trim() !== '' ? { lot: lot.trim() } : {}),
     };
     if (!writeQueue([...readQueue(), queued])) {
       setProblem(t('noStorage'));
       return;
     }
     setWaiting((n) => n + 1);
+    // A serial number is one unit: the next one has its own.
+    if (transfer.lines.some((l) => l.tracking === 'serial')) setLot('');
     // Until the server answers: the line this would count on, when it is plain which.
     const line = transfer.lines.find(
       (l) =>
@@ -286,6 +298,9 @@ export function Scanner({ api }: PageProps): ReactElement {
     </div>
   );
 
+  if (moving) return <MoveScreen api={api} onBack={() => setMoving(false)} />;
+  if (counting !== null)
+    return <CountScreen api={api} count={counting} onBack={() => setCounting(null)} />;
   if (batchOpen !== null)
     return (
       <BatchWalk
@@ -324,7 +339,12 @@ export function Scanner({ api }: PageProps): ReactElement {
   if (transfer === null)
     return (
       <div className="mx-auto grid w-full max-w-2xl gap-4 p-4">
-        <h1 className="text-xl font-semibold">{t('title')}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl font-semibold">{t('title')}</h1>
+          <Button type="button" variant="secondary" onClick={() => setMoving(true)}>
+            {t('move')}
+          </Button>
+        </div>
         {(work.data?.warehouses.length ?? 0) < 2 ? null : (
           <label className="grid gap-1 text-sm">
             {t('warehouse')}
@@ -379,6 +399,25 @@ export function Scanner({ api }: PageProps): ReactElement {
               ))}
             </ul>
             <h2 className="text-sm font-medium">{t('transfers')}</h2>
+          </section>
+        )}
+        {(work.data?.counts?.length ?? 0) === 0 ? null : (
+          <section className="grid gap-2" aria-label={t('counts')}>
+            <h2 className="text-sm font-medium">{t('counts')}</h2>
+            <ul className="grid gap-2">
+              {work.data?.counts?.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    className="grid w-full gap-1 rounded-md border p-3 text-left hover:bg-accent focus-visible:outline focus-visible:outline-2"
+                    onClick={() => setCounting(c)}
+                  >
+                    <span className="text-base font-medium">{c.name}</span>
+                    <span className="text-sm text-muted-foreground">{c.location}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
         {work.isLoading ? (
@@ -452,11 +491,32 @@ export function Scanner({ api }: PageProps): ReactElement {
             }}
           />
         </label>
-        <Button type="button" variant="primary" className="h-12" onClick={scan}>
+        <Button type="button" variant="primary" className="h-12" onClick={() => scan()}>
           {t('add')}
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">{t('hint')}</p>
+      {transfer.kind === 'receipt' &&
+      transfer.lines.some((l) => (l.tracking ?? 'none') !== 'none') ? (
+        <label htmlFor="scanner-lot" className="grid gap-1 text-sm">
+          {t('lotBox')}
+          <Input
+            id="scanner-lot"
+            className="h-11"
+            value={lot}
+            autoComplete="off"
+            autoCapitalize="off"
+            onChange={(e) => setLot(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              e.preventDefault();
+              box.current?.focus();
+            }}
+          />
+          <span className="text-xs text-muted-foreground">{t('lotHint')}</span>
+        </label>
+      ) : null}
+      <Camera onCode={scan} />
       {status}
       <ul className="grid gap-2" aria-label={t('linesOf', { name: transfer.name })}>
         {transfer.lines.map((l) => {
