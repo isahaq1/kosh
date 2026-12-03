@@ -86,6 +86,7 @@ export type AppName =
   | 'marketing_sale'
   | 'elearning_hr'
   | 'sale_commission_payroll'
+  | 'production_subcontract'
   | 'repair_stock'
   | 'repair_account'
   | 'rental_account'
@@ -609,6 +610,13 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'saleCommissionPayroll',
     bridge: ['sale_commission', 'payroll'],
+  },
+  production_subcontract: {
+    label:
+      'Bridge: products made by a vendor from the components we send them (Production ↔ Purchase)',
+    icon: '🔗',
+    server: 'productionSubcontract',
+    bridge: ['production', 'purchase'],
   },
   repair_stock: {
     label: 'Bridge: the parts of a repair taken from stock (Repairs ↔ Stockroom)',

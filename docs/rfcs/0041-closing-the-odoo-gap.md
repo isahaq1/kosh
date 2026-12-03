@@ -480,6 +480,34 @@ around a change, and a bill made by somebody else.
   so that one decision is taken once —; the change is "applied" by dates, not by a job on the day.
 - **Next**: part 2, subcontracting.
 
+### Implementation notes — item 5, part 2: subcontracting (2026-12-03)
+
+- **`@kosh/production_subcontract`** bridges Production and Purchase (with Purchase ↔ Stockroom). It adds
+  `subcontractors` to bills, `subcontractor` to locations and `subcontract` to transfers, and the models
+  `production.subcontract` (`SUB/{year}/`, unique per purchase line, a stored status) and
+  `production.subcontract.component` (required and consumed by the server; *the vendor holds* computed on read
+  from the quants at the vendor's location).
+- **Locations**: Stockroom keeps every internal location in a warehouse, so a vendor's location is made per
+  vendor and warehouse, under a *Subcontracting* parent of that warehouse, outside its stock root.
+- **The order** is made by a subscriber on `purchase.order.confirmed`, as the system, for lines whose product has
+  a bill — active, or a draft where bills need no approval — valid today with the vendor among its
+  subcontractors; the components come from Production's `componentNeeds`; the send transfer is confirmed.
+- **Consumption** overrides Stockroom's `validated`, which runs inside the receipt's validation: received
+  quantities per purchase line (done, in the product's unit, returns left out) consume the components' share
+  through a confirmed and validated transfer into Production. When it is not fully reserved the server throws,
+  and the whole receipt is not validated. The event `production.subcontract.received` follows.
+- **Cancellation** follows `record.changed` on purchase orders (`changeEvents`): a cancelled order's unsent
+  transfers are cancelled, releasing their reservations; the stored status says *cancelled*.
+- **Tests**: the order made once with its components and its reserved transfer to the vendor's own location; a
+  receipt refused before sending with stock unchanged; sent, a receipt of one in four consuming a quarter with
+  the status in part, the backorder consuming the rest, two events; a cancelled order's transfer cancelled and
+  its reservation released; no subcontract for another vendor; nothing written by hand; Stockroom reads. In the
+  browser: the order on Production › Subcontracting, its components sent from their transfer, then held.
+- **Different from the design**: the vendor's location belongs to a warehouse (Stockroom's rule); returns of the
+  finished product to the vendor do not give components back; the cost — components consumed plus the vendor's
+  price — is part 3, with Stockroom's accounting.
+- **Next**: part 3, the cost of what a subcontractor made.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

@@ -75,6 +75,7 @@ import { posStock } from '@kosh/pos_stock';
 import { product } from '@kosh/product';
 import { production } from '@kosh/production';
 import { productionAccount } from '@kosh/production_account';
+import { makeSubcontracts, productionSubcontract } from '@kosh/production_subcontract';
 import { project } from '@kosh/project';
 import { projectAccount } from '@kosh/project_account';
 import { projectBilling } from '@kosh/project_billing';
@@ -292,6 +293,7 @@ const CATALOGUE = [
   marketingSale,
   elearningHr,
   saleCommissionPayroll,
+  productionSubcontract,
   repairStock,
   repairAccount,
   rentalAccount,
@@ -453,6 +455,7 @@ for (const [login, name, groups] of [
       'worktime.manager',
       'project_billing.manager',
       'stock_barcode.user',
+      'production_subcontract.user',
       'hr_accrual.user',
       'website_hiring.user',
       'subscription.manager',
@@ -789,6 +792,53 @@ const order = (await as('rahim', 'POST', '/api/v1/models/sale.order', {
   },
 })) as { id: number };
 await as('rahim', 'POST', `/api/v1/models/sale.order/${order.id}/transitions/confirm`);
+// Subcontracting (RFC 0041 item 5): a board made by Bengal Steel from copper wire we send them; 10 wires at home, and an
+// order of two boards confirmed — its subcontract order made as the subscriber would.
+const copper = (await as('dina', 'POST', '/api/v1/models/product.product', {
+  name: 'E2E Copper wire',
+  standardPrice: '15',
+})) as { id: number };
+const board = (await as('dina', 'POST', '/api/v1/models/product.product', {
+  name: 'E2E Board',
+  standardPrice: '90',
+})) as { id: number };
+const [mainStock] = (
+  await as(
+    'dina',
+    'GET',
+    `/api/v1/models/stock.location?fields=id&order=id&filter=${encodeURIComponent(JSON.stringify({ warehouse: mainWarehouse?.id, usage: 'internal' }))}`,
+  )
+)['items'] as { id: number }[];
+const copperIn = (await as('dina', 'POST', '/api/v1/models/stock.picking', {
+  kind: 'receipt',
+  warehouse: mainWarehouse?.id,
+  source: vendorsAt?.id,
+  destination: mainStock?.id,
+  moves: { create: [{ product: copper.id, quantity: '10' }] },
+})) as { id: number };
+for (const t of ['confirm', 'validate'])
+  await as('dina', 'POST', `/api/v1/models/stock.picking/${copperIn.id}/transitions/${t}`, {});
+await as('dina', 'POST', '/api/v1/models/production.bom', {
+  product: board.id,
+  lines: { create: [{ product: copper.id, quantity: '2' }] },
+  subcontractors: { set: [partners.id] },
+});
+const boards = (await as('dina', 'POST', '/api/v1/models/purchase.order', {
+  partner: partners.id,
+  currency: bdt?.id,
+  lines: { create: [{ product: board.id, name: 'E2E Board', quantity: '2', priceUnit: '40' }] },
+})) as { id: number };
+for (const t of ['submit', 'confirm'])
+  await as('dina', 'POST', `/api/v1/models/purchase.order/${boards.id}/transitions/${t}`, {});
+await server.shutro.bootstrap({ reason: 'e2e subcontract orders', company }, (env) =>
+  (
+    env as unknown as {
+      asSuperuser: (o: unknown, f: (su: unknown) => Promise<unknown>) => Promise<unknown>;
+    }
+  ).asSuperuser({ reason: 'e2e subcontract orders' }, (su) =>
+    makeSubcontracts(su as never, boards.id),
+  ),
+);
 // A product template with variants (RFC 0030): the variant grid on the order forms has something to offer.
 const size = (await as('dina', 'POST', '/api/v1/models/product.attribute', {
   name: 'Size',

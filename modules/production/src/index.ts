@@ -63,7 +63,9 @@ export {
   refreshEco,
 } from './eco.js';
 export {
+  type ComponentNeed,
   centreSchedule,
+  componentNeeds,
   ProductionBom,
   ProductionBomByproduct,
   ProductionBomLine,

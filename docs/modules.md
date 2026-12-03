@@ -2583,6 +2583,30 @@ and from **when**. Bills keep their versions, review and approval (above); a cha
 While an order waits — draft or under review — its new version is **not the bill of any day**, also in a company
 whose draft bills are otherwise used without approval. An approved order does not change.
 
+## Subcontracting
+
+`@kosh/production_subcontract` is installed by itself when Production and Purchase are. A bill of materials may
+name **subcontractors**: vendors who make the product from components we send them.
+
+- **Each subcontractor has a location of its own** in the warehouse the components leave from, under that
+  warehouse's *Subcontracting*. It is an internal location: what the vendor holds is still our stock, counted
+  and valued with that warehouse, but outside its stock, so nothing there is reserved for the warehouse's work.
+- **A confirmed purchase order** with a line for such a product, to one of its subcontractors, becomes a
+  **subcontract order** (`SUB/2026/00001`, *Production › Subcontracting*) — once per line — with the
+  components the bill asks for the quantity ordered, and a **transfer sending them** to the vendor's location,
+  confirmed and reserved. A vendor who is not on the bill gets an ordinary purchase.
+- **Receiving** the product (the purchase receipt, validated) consumes the components at the vendor's in the
+  bill's proportion for what came in: one board of four consumes a quarter of each. The consumption is a
+  transfer from the vendor's location into Production, on the order.
+- **A receipt for which the vendor does not hold the components is refused**, naming what they hold and what
+  the receipt would consume: nothing is consumed that was not sent. Receive less, or send the rest first.
+- **The order says where it stands**: components to send, sent, received in part, received — or cancelled with
+  its purchase order, whose components not sent yet stay home (their transfer is cancelled). Each component
+  shows what the order needs, what was consumed, and what **the vendor holds** now. What they hold beyond the
+  order comes back by an ordinary transfer.
+- Subcontract orders are the server's: nobody writes one by hand. Production, Purchase and Stockroom users read
+  them; the order prints as a **subcontract order** for the vendor.
+
 ## The Scanner
 
 *Stockroom › Scanner* (`@kosh/stock_barcode`, RFC 0041 item 4) is installed with Stockroom. It is one screen, made
