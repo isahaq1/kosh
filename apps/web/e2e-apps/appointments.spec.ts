@@ -78,7 +78,7 @@ test('a published type booked from its public page by a visitor, then cancelled 
 
   // In the back-office: the appointment, cancelled, with who booked it.
   await page.goto('/appointments/a/appointments.action_bookings');
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeVisible();
   const read = (await (
     await page.request.get(
       `/api/v1/models/appointment.booking?fields=state,visitorName&filter=${encodeURIComponent(JSON.stringify({ type: type.id }))}`,
