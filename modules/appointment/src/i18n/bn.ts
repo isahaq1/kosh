@@ -49,12 +49,14 @@ export const bn: Readonly<Record<string, string>> = {
   ID: 'আইডি',
   'Its public page is /api/v1/public/appointments/ followed by the key and /page. It offers its hosts’ working hours, less what they have in Agenda.':
     'এর পাবলিক পাতা /api/v1/public/appointments/ এর পরে কী এবং /page। এটি হোস্টদের কর্মঘণ্টা দেয়, এজেন্ডায় যা আছে তা বাদ দিয়ে।',
+  Language: 'ভাষা',
   'Lasts (minutes)': 'স্থায়িত্ব (মিনিট)',
   'Link (hash)': 'লিংক (হ্যাশ)',
   'Manager (types, every appointment)': 'ব্যবস্থাপক (ধরন, সব অ্যাপয়েন্টমেন্ট)',
   Marketing: 'মার্কেটিং',
   Mine: 'আমার',
   Name: 'নাম',
+  'New contact': 'নতুন পরিচিতি',
   'Notice (hours)': 'নোটিশ (ঘণ্টা)',
   'On the page': 'পাতায়',
   'Open for booking on its public page; off, the page says it is not taking bookings.':
@@ -65,18 +67,29 @@ export const bn: Readonly<Record<string, string>> = {
   'Public key': 'পাবলিক কী',
   Published: 'প্রকাশিত',
   Reference: 'রেফারেন্স',
+  'Remind (hours before)': 'স্মরণ করানো (কত ঘণ্টা আগে)',
+  Reminded: 'স্মরণ করানো হয়েছে',
   Room: 'কক্ষ',
   'Said on the page and the invitation: an address, or “By phone”.':
     'পাতা ও আমন্ত্রণে যা বলা হয়: একটি ঠিকানা, অথবা “ফোনে”।',
   Starts: 'শুরু',
   State: 'অবস্থা',
   Status: 'অবস্থা',
+  'The booking made its contact: nobody with this email was known before.':
+    'বুকিংটিই এর পরিচিতি তৈরি করেছে: এই ইমেইলের কাউকে আগে চেনা ছিল না।',
+  'The language of the page they booked on: their emails are written in it.':
+    'যে পাতায় তাঁরা বুক করেছেন তার ভাষা: তাঁদের ইমেইল এই ভাষায় লেখা হয়।',
   'The soonest an appointment can start from the moment it is booked.':
     'বুক করার মুহূর্ত থেকে অ্যাপয়েন্টমেন্ট সবচেয়ে তাড়াতাড়ি কখন শুরু হতে পারে।',
+  'The visitor is emailed a reminder this long before the appointment; 0: no reminder.':
+    'অ্যাপয়েন্টমেন্টের এত আগে দর্শনার্থীকে ইমেইলে স্মরণ করানো হয়; 0: স্মরণ করানো হয় না।',
+  'Their browser’s time zone: the times in their emails are in it.':
+    'তাঁদের ব্রাউজারের টাইম জোন: ইমেইলের সময়গুলো এই জোনে।',
   'Their note': 'তাঁদের নোট',
   Time: 'সময়',
   'Time kept free before and after each appointment, against whatever else the host has.':
     'প্রতিটি অ্যাপয়েন্টমেন্টের আগে ও পরে ফাঁকা রাখা সময়, হোস্টের অন্য যা আছে তার বিপরীতে।',
+  'Time zone': 'টাইম জোন',
   Type: 'ধরন',
   'Types published': 'প্রকাশিত ধরন',
   'Until when the visitor may cancel or move their booking with their link.':

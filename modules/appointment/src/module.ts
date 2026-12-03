@@ -77,6 +77,12 @@ export const AppointmentType = defineModel('appointment.type', {
       label: 'Cancel or move until (hours before)',
       help: 'Until when the visitor may cancel or move their booking with their link.',
     }),
+    reminderHours: f.integer({
+      required: true,
+      default: 24,
+      label: 'Remind (hours before)',
+      help: 'The visitor is emailed a reminder this long before the appointment; 0: no reminder.',
+    }),
     hosts: f.many2many('res.users', {
       relation: 'appointment_type_host',
       label: 'Hosts',
@@ -97,7 +103,7 @@ export const AppointmentType = defineModel('appointment.type', {
   },
   sqlConstraints: {
     sizes: {
-      check: orm.sql`duration > 0 AND step > 0 AND buffer >= 0 AND notice_hours >= 0 AND ahead_days > 0 AND change_hours >= 0`,
+      check: orm.sql`duration > 0 AND step > 0 AND buffer >= 0 AND notice_hours >= 0 AND ahead_days > 0 AND change_hours >= 0 AND reminder_hours >= 0`,
       message:
         'An appointment lasts some minutes and starts every few; notice, buffer and the hours to change it are not negative.',
     },
@@ -146,6 +152,25 @@ export const AppointmentBooking = defineModel('appointment.booking', {
     email: f.char({ required: true }),
     phone: f.char(),
     note: f.text({ label: 'Their note' }),
+    newContact: f.boolean({
+      default: false,
+      label: 'New contact',
+      help: 'The booking made its contact: nobody with this email was known before.',
+      groups: { write: [...SYSTEM] },
+    }),
+    language: f.char({
+      size: 5,
+      label: 'Language',
+      help: 'The language of the page they booked on: their emails are written in it.',
+      groups: { write: [...SYSTEM] },
+    }),
+    timezone: f.char({
+      size: 64,
+      label: 'Time zone',
+      help: 'Their browser’s time zone: the times in their emails are in it.',
+      groups: { write: [...SYSTEM] },
+    }),
+    remindedAt: f.datetime({ label: 'Reminded', groups: { write: [...SYSTEM] } }),
     /** SHA-256 of the visitor's secret: the secret itself is given to them once. */
     tokenHash: f.char({
       size: 64,
@@ -340,6 +365,9 @@ export interface BookingInput {
   readonly email: string;
   readonly phone?: string | null;
   readonly note?: string | null;
+  /** The page's language and the browser's time zone: what their emails are written in. */
+  readonly language?: string | null;
+  readonly timezone?: string | null;
 }
 
 const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
@@ -372,7 +400,16 @@ export async function book(
   input: BookingInput,
   now = Date.now(),
 ): Promise<
-  | { booking: number; name: string; token: string; start: Date; stop: Date; host: string }
+  | {
+      booking: number;
+      name: string;
+      token: string;
+      start: Date;
+      stop: Date;
+      host: string;
+      visitor: string;
+      email: string;
+    }
   | { refusal: BookingRefusal; reason: string }
 > {
   if (!offer.published) return { refusal: 'closed', reason: 'This page is not taking bookings.' };
@@ -433,6 +470,9 @@ export async function book(
       email,
       phone: input.phone?.trim() || null,
       note: input.note?.trim() || null,
+      newContact: known === undefined,
+      language: input.language === 'bn' ? 'bn' : 'en',
+      timezone: /^[A-Za-z0-9_+\-/]{1,64}$/.test(input.timezone ?? '') ? input.timezone : null,
       tokenHash: hashOf(token),
     } as never,
   ]);
@@ -449,6 +489,8 @@ export async function book(
     start: new Date(start),
     stop: new Date(stop),
     host: b?.host.name ?? '',
+    visitor: name,
+    email,
   };
 }
 

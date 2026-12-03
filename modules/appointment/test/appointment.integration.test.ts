@@ -5,13 +5,23 @@
  * host's own Agenda event taken into account; the fewest bookings that week going first; the visitor's secret link
  * moving and cancelling the booking, until the hours before; closed and unknown pages; who reads what.
  */
+
+import { createMemoryMailer } from '@kosh/mail';
 import { type TestInstallation, testInstallation } from '@kosh/server/testing';
 import { scheduleOfWeek, weekOf as weekHours } from '@kosh/worktime';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { appointment, chooseHost, freeStarts, isFree } from '../src/index.js';
+import {
+  appointment,
+  chooseHost,
+  configureAppointments,
+  freeStarts,
+  isFree,
+  sendReminders,
+} from '../src/index.js';
 import { renderBooking, renderManage } from '../src/page.js';
 
 let erp: TestInstallation;
+const mailer = createMemoryMailer();
 // biome-ignore lint/suspicious/noExplicitAny: test assertions read untyped JSON responses
 type Json = any;
 const call = async (method: 'GET' | 'POST' | 'PATCH', url: string, as: string, payload?: unknown) =>
@@ -63,6 +73,7 @@ const hostOf = async (reference: string) =>
 
 beforeAll(async () => {
   process.env['KOSH_SCHEDULES'] = 'off';
+  configureAppointments({ mailer, baseUrl: 'https://erp.example.test' });
   erp = await testInstallation({
     modules: [appointment],
     users: {
@@ -363,4 +374,79 @@ test('who may: a host reads their own appointments; nobody rewrites one; the sec
   expect(
     (await call('POST', '/api/v1/models/appointment.type', 'rafi', { name: 'Mine' })).status,
   ).toBe(403);
+});
+
+test('the visitor is written to: the confirmation with their own link, in their language and time zone', async () => {
+  // The first booking of this file was confirmed in English, with the link its page showed.
+  const first = mailer.sent.find((m) => m.to === 'farhana@example.com');
+  expect(first?.subject).toBe('Booked: Product demonstration');
+  expect(first?.text).toContain(
+    `https://erp.example.test/api/v1/public/appointment-bookings/${tokens['farhana']}/page`,
+  );
+  // In Bangla, from Dhaka.
+  const start = (await freeNow())[3];
+  const made = await visit('POST', `${base}/book`, {
+    start,
+    name: 'Shirin Akter',
+    email: 'shirin@example.com',
+    language: 'bn',
+    timezone: 'Asia/Dhaka',
+  });
+  expect(made.status, JSON.stringify(made.json)).toBe(200);
+  const mail = mailer.sent.find((m) => m.to === 'shirin@example.com');
+  expect(mail?.subject).toBe('বুক হয়েছে: Product demonstration');
+  expect(mail?.text).toContain('(Asia/Dhaka)');
+  expect(mail?.text).toContain('/page?lang=bn');
+  // Somebody new is marked so; the same person again is not.
+  const again = await visit('POST', `${base}/book`, {
+    start: (await freeNow())[5],
+    name: 'Shirin Akter',
+    email: 'shirin@example.com',
+  });
+  expect(again.status).toBe(200);
+  const flags = await sql<{ fresh: boolean; language: string; timezone: string | null }>(
+    "SELECT new_contact AS fresh, language, timezone FROM appointment_booking WHERE email = 'shirin@example.com' ORDER BY id",
+  );
+  expect(flags).toEqual([
+    { fresh: true, language: 'bn', timezone: 'Asia/Dhaka' },
+    { fresh: false, language: 'en', timezone: null },
+  ]);
+  ids['shirinStart'] = Date.parse(start ?? '');
+});
+
+test('a reminder so many hours before, once; none for a cancelled appointment or a type that sends none', async () => {
+  const context = { shutro: erp.host.server.shutro };
+  const reminders = () =>
+    mailer.sent.filter((m) => m.subject.startsWith('স্মরণ') || m.subject.startsWith('Reminder'));
+  // Two days before: too early for the type's 24 hours.
+  expect(await sendReminders(context, (ids['shirinStart'] ?? 0) - 48 * 3_600_000)).toBe(0);
+  const now = (ids['shirinStart'] ?? 0) - 3_600_000;
+  expect(await sendReminders(context, now)).toBeGreaterThan(0);
+  const hers = reminders().filter((m) => m.to === 'shirin@example.com');
+  expect(hers.map((m) => m.subject)).toContain('স্মরণ করিয়ে দিচ্ছি: Product demonstration');
+  // Nobody whose appointment was cancelled is reminded.
+  const cancelled = await sql<{ email: string }>(
+    "SELECT email FROM appointment_booking WHERE state = 'cancelled' AND email NOT IN (SELECT email FROM appointment_booking WHERE state = 'booked')",
+  );
+  for (const c of cancelled) expect(reminders().some((m) => m.to === c.email)).toBe(false);
+  // Asked again: nobody is reminded twice.
+  const before = reminders().length;
+  expect(await sendReminders(context, now)).toBe(0);
+  expect(reminders().length).toBe(before);
+  // A type that reminds nobody.
+  expect(
+    (
+      await call('PATCH', `/api/v1/models/appointment.type/${ids['type']}`, 'mona', {
+        reminderHours: 0,
+      })
+    ).status,
+  ).toBe(200);
+  const quiet = await visit('POST', `${base}/book`, {
+    start: (await freeNow())[7],
+    name: 'Quiet One',
+    email: 'quiet@example.com',
+  });
+  expect(quiet.status).toBe(200);
+  await sendReminders(context, Date.parse(quiet.json.start) - 3_600_000);
+  expect(reminders().some((m) => m.to === 'quiet@example.com')).toBe(false);
 });

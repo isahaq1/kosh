@@ -128,7 +128,7 @@ function input(id,label,type,auto,max){f.appendChild(el('label',{for:id},label))
 var n=input('name',W.name,'text','name','120'),m=input('email',W.email,'email','email','200'),p=D.askPhone?input('phone',W.phone,'tel','tel','40'):null,t=input('note',W.note,'textarea','','1000');
 var go=el('button',{type:'submit',class:'primary'},W.book),row=el('div',{class:'row'});row.appendChild(go);f.appendChild(row);
 f.addEventListener('submit',function(ev){ev.preventDefault();go.disabled=true;go.textContent=W.booking;
-call('POST',D.book,{start:chosen,name:n.value,email:m.value,phone:p?p.value:null,note:t.value}).then(function(r){
+call('POST',D.book,{start:chosen,name:n.value,email:m.value,phone:p?p.value:null,note:t.value,timezone:tz,language:D.language}).then(function(r){
 if(!r.ok){go.disabled=false;go.textContent=W.book;say(r.json.detail||W.failed,true);if(r.json.type&&/taken/.test(r.json.type))load();return}
 box.textContent='';box.appendChild(el('p',null,day(r.json.start)+', '+time(r.json.start)));say(W.booked);
 box.appendChild(el('p',null,W.manage));box.appendChild(el('a',{href:r.json.manage},new URL(r.json.manage,location.href).href))

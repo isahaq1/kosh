@@ -152,6 +152,7 @@ const PACKAGES = [
   'livechat',
   'livechat_helpdesk',
   'livechat_crm',
+  'appointment_crm',
   'livechat_assistant',
   'calendar_sync',
   'ui',

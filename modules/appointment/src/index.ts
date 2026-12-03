@@ -15,6 +15,7 @@
 import { randomBytes } from 'node:crypto';
 import { calendarApp } from '@kosh/calendar';
 import { contacts } from '@kosh/contacts';
+import { type Mailer, mailerFromEnv } from '@kosh/mail';
 import { messaging } from '@kosh/messaging';
 import { type DemoContext, defineModule } from '@kosh/modules-sdk';
 import { reporting } from '@kosh/reporting';
@@ -22,6 +23,7 @@ import { HttpProblem, type ModuleContext } from '@kosh/server';
 import { action, calendar, form, list, search } from '@kosh/views';
 import { worktime } from '@kosh/worktime';
 import type { Env } from './.kosh/bindings.js';
+import { confirmationMail, mailLanguage, remindersDue } from './mails.js';
 import {
   AppointmentBooking,
   AppointmentType,
@@ -36,6 +38,14 @@ import {
 import { pageLanguage, pageSecurity, renderBooking, renderManage, renderNothing } from './page.js';
 
 export {
+  confirmationMail,
+  type MailFacts,
+  mailLanguage,
+  reminderMail,
+  remindersDue,
+  whenFor,
+} from './mails.js';
+export {
   AppointmentBooking,
   AppointmentType,
   appointmentShutro,
@@ -49,6 +59,61 @@ export {
   slotsOf,
 } from './module.js';
 export { type Busy, chooseHost, freeStarts, isFree, type SlotRules, weekOf } from './slots.js';
+
+export interface AppointmentOptions {
+  /** Sends confirmations and reminders (default: from the environment; none: nothing is emailed). */
+  readonly mailer?: Mailer | undefined;
+  /** The server's public address, for the links in emails (default: `KOSH_BASE_URL`). */
+  readonly baseUrl?: string | undefined;
+}
+let configured: AppointmentOptions = {};
+/**
+ * Says how Appointments writes to its visitors, before the server starts (tests and the E2E server: a memory
+ * mailer). There is one Appointments module — its bridge depends on it —, so this is not a factory.
+ */
+export function configureAppointments(options: AppointmentOptions): void {
+  configured = options;
+}
+const transport = (): { mailer: Mailer | undefined; baseUrl: string } => ({
+  mailer: 'mailer' in configured ? configured.mailer : (mailerFromEnv() ?? undefined),
+  baseUrl: (configured.baseUrl ?? process.env['KOSH_BASE_URL'] ?? '').replace(/\/$/, ''),
+});
+
+/**
+ * The reminders due now, in every company: marked in their own transaction, then sent. Returns how many were
+ * handed to the mailer. The server runs it every ten minutes; tests call it.
+ */
+export async function sendReminders(
+  context: Pick<ModuleContext, 'shutro'>,
+  now = Date.now(),
+): Promise<number> {
+  const { mailer } = transport();
+  if (mailer === undefined) return 0;
+  const companies = await context.shutro.bootstrap(
+    { reason: 'appointment reminders' },
+    async (raw) =>
+      (
+        await (raw as unknown as Env).sql<{ id: number }>`SELECT id FROM res_company ORDER BY id`
+      ).map((r) => Number(r.id)),
+  );
+  let sent = 0;
+  for (const company of companies) {
+    const due = await context.shutro.bootstrap(
+      { reason: 'appointment reminders', company },
+      (raw) => remindersDue(raw as unknown as Env, now),
+    );
+    for (const r of due) {
+      await mailer.send({
+        to: r.to,
+        subject: r.mail.subject,
+        text: r.mail.text,
+        html: r.mail.html,
+      });
+      sent += 1;
+    }
+  }
+  return sent;
+}
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const STATUS = { closed: 410, taken: 409, invalid: 422, unknown: 404, late: 409 } as const;
@@ -181,14 +246,39 @@ function registerAppointmentRoutes(context: ModuleContext): void {
         email: body['email'] as string,
         phone: typeof body['phone'] === 'string' ? body['phone'].slice(0, 40) : null,
         note: typeof body['note'] === 'string' ? body['note'].slice(0, 1000) : null,
+        language: typeof body['language'] === 'string' ? body['language'] : null,
+        timezone: typeof body['timezone'] === 'string' ? body['timezone'] : null,
       });
       if ('refusal' in made) return refuse(made);
+      return { made, offer };
+    }).then(async ({ made, offer }) => {
+      const manage = `${BOOKINGS}/${made.token}/page`;
+      // Booked and committed: the confirmation, with the visitor's own link — the one place it is written down.
+      const { mailer, baseUrl } = transport();
+      if (mailer !== undefined) {
+        const language = mailLanguage(body['language']);
+        const mail = confirmationMail(
+          {
+            type: offer.name,
+            visitor: made.visitor,
+            host: made.host,
+            start: made.start,
+            location: offer.location,
+            language,
+            timezone: typeof body['timezone'] === 'string' ? body['timezone'] : null,
+          },
+          `${baseUrl}${manage}${language === 'bn' ? '?lang=bn' : ''}`,
+        );
+        await mailer
+          .send({ to: made.email, subject: mail.subject, text: mail.text, html: mail.html })
+          .catch((error: unknown) => app.log.error({ err: error }, 'appointment confirmation'));
+      }
       return {
         reference: made.name,
         start: made.start.toISOString(),
         stop: made.stop.toISOString(),
         with: made.host,
-        manage: `${BOOKINGS}/${made.token}/page`,
+        manage,
       };
     });
   });
@@ -360,7 +450,18 @@ export const appointment: ReturnType<typeof defineModule> = defineModule({
       implies: ['user'],
     },
   },
-  routes: (context: ModuleContext) => registerAppointmentRoutes(context),
+  routes: (context: ModuleContext) => {
+    registerAppointmentRoutes(context);
+    if (process.env['KOSH_SCHEDULES'] === 'off') return;
+    // Every ten minutes: the reminders that fell due.
+    const timer = setInterval(() => {
+      void sendReminders(context).catch((error: unknown) =>
+        context.app.log.error({ err: error }, 'appointment reminders'),
+      );
+    }, 600_000);
+    timer.unref();
+    context.app.addHook('onClose', async () => clearInterval(timer));
+  },
   events: [
     {
       topic: 'appointment.booking.made',
@@ -548,9 +649,21 @@ export const appointment: ReturnType<typeof defineModule> = defineModule({
           description:
             'Its public page is /api/v1/public/appointments/ followed by the key and /page. It offers its hosts’ working hours, less what they have in Agenda.',
         }),
-        k.group('time', ['duration', 'step', 'buffer', 'noticeHours', 'aheadDays', 'changeHours'], {
-          label: 'Time',
-        }),
+        k.group(
+          'time',
+          [
+            'duration',
+            'step',
+            'buffer',
+            'noticeHours',
+            'aheadDays',
+            'changeHours',
+            'reminderHours',
+          ],
+          {
+            label: 'Time',
+          },
+        ),
         k.group('asks', ['askPhone', 'description'], { label: 'On the page' }),
       ],
       chatter: true,

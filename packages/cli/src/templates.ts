@@ -83,6 +83,7 @@ export type AppName =
   | 'website_crm'
   | 'livechat_helpdesk'
   | 'livechat_crm'
+  | 'appointment_crm'
   | 'livechat_assistant'
   | 'calendar_sync'
   | 'sale_crm'
@@ -595,6 +596,12 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'livechatCrm',
     bridge: ['livechat', 'crm'],
+  },
+  appointment_crm: {
+    label: 'Bridge: appointments booked by somebody new become deals (Appointments ↔ Pipeline)',
+    icon: '🔗',
+    server: 'appointmentCrm',
+    bridge: ['appointment', 'crm'],
   },
   livechat_assistant: {
     label: 'Bridge: the AI assistant answers the chat from the site’s pages (Live chat ↔ Sites)',

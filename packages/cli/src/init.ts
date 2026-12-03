@@ -759,6 +759,8 @@ async function modulesFor(apps: readonly AppName[]): Promise<KoshModule[]> {
     if (app === 'livechat_helpdesk')
       modules.push((await import('@kosh/livechat_helpdesk')).livechatHelpdesk);
     if (app === 'livechat_crm') modules.push((await import('@kosh/livechat_crm')).livechatCrm);
+    if (app === 'appointment_crm')
+      modules.push((await import('@kosh/appointment_crm')).appointmentCrm);
     if (app === 'calendar_sync') modules.push((await import('@kosh/calendar_sync')).calendarSync);
     if (app === 'livechat_assistant')
       modules.push((await import('@kosh/livechat_assistant')).livechatAssistant);

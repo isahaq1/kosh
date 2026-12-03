@@ -698,6 +698,26 @@ Lunch orders stay an open question (§5, question 2): they are left out until so
   limit.
 - **Next**: part 3, `appointment_crm` and reminders before the appointment.
 
+### Implementation notes — item 7, part 3: deals and emails (2026-12-03)
+
+- **Bookings remember** whether they made their contact (`newContact`), the page's language, the browser's time
+  zone and when they were reminded — all the system's.
+- **The confirmation** is sent by the booking route once the booking has committed, with the visitor's link —
+  the secret is in that one email and nowhere in the database. A mail that fails is logged; the booking stands.
+- **Reminders**: `remindersDue` marks the bookings due (booked, not reminded, starting within their type's
+  hours) in its own transaction and returns the mails, which `sendReminders` hands to the mailer afterwards —
+  at most once each; every ten minutes on a running server. `configureAppointments({ mailer, baseUrl })` for
+  tests and the E2E server, as Campaigns has.
+- **`@kosh/appointment_crm`** adds `appointment` to deals and a subscriber on `appointment.booking.made`: a deal
+  for the intake team when the booking's contact is new, once per email and type.
+- **Tests**: the English confirmation with the link the page showed, the Bangla one in Asia/Dhaka with
+  `?lang=bn`; new and known contacts told apart; no reminder two days before, one an hour before, none twice,
+  none for cancelled bookings nor for a type that reminds nobody; a new person's deal with its team and member,
+  once; a second booking and a known customer making none; the link on a deal not written by hand.
+- **Different from the design**: a reminder goes to the visitor only (the host has Agenda's own); SMS reminders
+  are left out.
+- **Item 7 complete.** Next: item 8, deferred revenue and expenses, cheques, consolidation.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

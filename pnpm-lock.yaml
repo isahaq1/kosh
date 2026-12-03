@@ -44,6 +44,9 @@ importers:
       '@kosh/appointment':
         specifier: workspace:*
         version: link:../../modules/appointment
+      '@kosh/appointment_crm':
+        specifier: workspace:*
+        version: link:../../modules/appointment_crm
       '@kosh/approvals':
         specifier: workspace:*
         version: link:../../modules/approvals
@@ -590,6 +593,9 @@ importers:
       '@kosh/appointment':
         specifier: workspace:*
         version: link:../../modules/appointment
+      '@kosh/appointment_crm':
+        specifier: workspace:*
+        version: link:../../modules/appointment_crm
       '@kosh/approvals_purchase':
         specifier: workspace:*
         version: link:../../modules/approvals_purchase
@@ -1017,6 +1023,9 @@ importers:
       '@kosh/contacts':
         specifier: workspace:*
         version: link:../contacts
+      '@kosh/mail':
+        specifier: workspace:*
+        version: link:../../packages/mail
       '@kosh/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
@@ -1039,6 +1048,28 @@ importers:
       '@kosh/settings':
         specifier: workspace:*
         version: link:../../packages/settings
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+
+  modules/appointment_crm:
+    dependencies:
+      '@kosh/appointment':
+        specifier: workspace:*
+        version: link:../appointment
+      '@kosh/crm':
+        specifier: workspace:*
+        version: link:../crm
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+    devDependencies:
       '@testcontainers/postgresql':
         specifier: ^12.2.1
         version: 12.2.1
@@ -4892,6 +4923,9 @@ importers:
       '@kosh/appointment':
         specifier: workspace:*
         version: link:../../modules/appointment
+      '@kosh/appointment_crm':
+        specifier: workspace:*
+        version: link:../../modules/appointment_crm
       '@kosh/approvals':
         specifier: workspace:*
         version: link:../../modules/approvals

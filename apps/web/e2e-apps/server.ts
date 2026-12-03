@@ -18,7 +18,8 @@ import { accountAsset } from '@kosh/account_asset';
 import { accountBudget } from '@kosh/account_budget';
 import { accountPortal } from '@kosh/account_portal';
 import { accounting } from '@kosh/accounting';
-import { appointment } from '@kosh/appointment';
+import { appointment, configureAppointments } from '@kosh/appointment';
+import { appointmentCrm } from '@kosh/appointment_crm';
 import { approvals } from '@kosh/approvals';
 import { approvalsPurchase } from '@kosh/approvals_purchase';
 import { createAssistant, fakeClient } from '@kosh/assistant';
@@ -221,6 +222,8 @@ const assistant = createAssistant({
 const mail = mailModule({ mailer: createMemoryMailer() });
 // Campaigns are sent with a mailer that keeps them too (RFC 0038).
 configureCampaigns({ mailer: createMemoryMailer(), baseUrl: 'http://127.0.0.1:3101' });
+// Appointments' confirmations go to a memory mailer here: nothing leaves the machine.
+configureAppointments({ mailer: createMemoryMailer(), baseUrl: 'http://127.0.0.1:3101' });
 // The company's own modules in custom_modules/ (docs/custom-modules.md), served and installed when there are any.
 const CUSTOM = await loadCustomModules<typeof base>(
   fileURLToPath(new URL('../../../', import.meta.url)),
@@ -291,6 +294,7 @@ const CATALOGUE = [
   websiteCrm,
   livechatHelpdesk,
   livechatCrm,
+  appointmentCrm,
   livechatAssistant,
   calendarSync,
   websiteHiring,

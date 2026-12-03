@@ -2610,6 +2610,14 @@ into the time they really have.
   the host when they are free, and sends the updated invitation.
 - In the back-office: *Appointments* lists and shows them on a calendar; a host reads their own, managers all
   and cancel any. Nobody rewrites a booking's time or host by hand.
+- **Emails to the visitor**, in the language of the page they booked on and in their browser's time zone: the
+  **confirmation**, with their cancel-or-move link (the page shows it too; the email is where it is kept), and a
+  **reminder** so many hours before (*Remind*, 24 by default, 0 for none), once. They need a mail server
+  (`SMTP_URL`) and the server's public address (`KOSH_BASE_URL`); the calendar file comes from Agenda's own
+  invitation.
+- **With Pipeline** (`@kosh/appointment_crm`, installed by itself): a booking by **somebody new** — a contact the
+  booking itself made — becomes a **deal** for the team that takes enquiries, which gives it to a member by its
+  rule; once per person and appointment type. Somebody already known books without a deal.
 
 ```http
 GET  /api/v1/public/appointments/k3Jx9QwT2a/slots?from=2026-12-07&days=7

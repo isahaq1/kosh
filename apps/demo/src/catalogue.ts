@@ -3,6 +3,7 @@ import { accountAsset } from '@kosh/account_asset';
 import { accountBudget } from '@kosh/account_budget';
 import { accounting } from '@kosh/accounting';
 import { appointment } from '@kosh/appointment';
+import { appointmentCrm } from '@kosh/appointment_crm';
 import { approvals } from '@kosh/approvals';
 import { approvalsPurchase } from '@kosh/approvals_purchase';
 import { attendance } from '@kosh/attendance';
@@ -241,6 +242,7 @@ export function demoCatalogue(): KoshModule[] {
     websiteCrm,
     livechatHelpdesk,
     livechatCrm,
+    appointmentCrm,
     livechatAssistant,
     calendarSync,
     websiteHiring,
