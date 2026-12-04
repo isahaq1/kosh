@@ -50,6 +50,7 @@ import { maintenanceStock } from '@kosh/maintenance_stock';
 import { marketing } from '@kosh/marketing';
 import { marketingJourney } from '@kosh/marketing_journey';
 import { marketingSale } from '@kosh/marketing_sale';
+import { marketingSocial } from '@kosh/marketing_social';
 import { messaging } from '@kosh/messaging';
 import type { KoshModule } from '@kosh/modules-sdk';
 import { notify } from '@kosh/notify';
@@ -256,6 +257,7 @@ export function demoCatalogue(): KoshModule[] {
     saleCrm,
     marketingSale,
     marketingJourney,
+    marketingSocial,
     elearningHr,
     saleCommissionPayroll,
     productionSubcontract,

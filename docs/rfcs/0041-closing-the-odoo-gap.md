@@ -900,6 +900,20 @@ Built as designed, in `modules/marketing_journey` (installed with Campaigns):
 - The preview as `previewJourney` and its route, and a page of its own, *Preview a journey*, with English and
   Bangla. Not a screen drawn as a flow: the form's lines with their figures carry the same information.
 
+### Implementation notes — item 9, part 3: social posts (2026-12-04)
+
+Built as designed, in `modules/marketing_social` (installed with Campaigns), with the test network only:
+
+- Accounts naming the variable of their token, posts sent now or scheduled, a publication per post and account
+  (unique), published by a job in two halves — marked *being sent* in its transaction, the network asked after the
+  commit, the answer written in another — so a post is never on an account twice; publications left *being sent*
+  turned *unknown* every five minutes, retried only by a manager.
+- Adapters registered by network; the test adapter refuses a text with `#refuse` and takes the figures a test sets.
+- Not as designed: one picture per post, not several. Facebook, LinkedIn and X adapters wait for developer
+  accounts to certify them on (§3).
+
+Item 9 complete.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

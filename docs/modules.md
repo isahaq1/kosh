@@ -3033,3 +3033,23 @@ pause, resume and stop it.
   list's joins, or the event's occurrences and their contacts —, who would have been left out at its first
   message and why (the never-email list, no address, an event naming no contact), and for each branch how its
   message went on the journey's earlier sends.
+
+## Social posts
+
+`@kosh/marketing_social` is installed with Campaigns (*Campaigns › Social posts* and *Social accounts*).
+
+- An **account** is a page or account on a network — a Facebook page, a LinkedIn page, X — or on the **test
+  network**, which posts nowhere real. It names the id at the network and the **environment variable** that holds
+  its token (`KOSH_SOCIAL_…`): the token itself is never stored.
+- A **post** has its text, a link, a picture and the accounts it goes to. Campaigns users write posts; managers
+  send them — **Post now**, or **Schedule** for a time (*Back to draft* takes back what waited).
+- Each account gets a line, a **publication**, asked **once**: the server marks it *being sent* and commits before
+  it asks the network, then writes what the network answered — posted with its id and address, or failed with the
+  reason. A server that stops while asking leaves it *being sent*; after ten minutes it is called **unknown** — look
+  at the account before retrying, it may be there. Failed and unknown lines are retried by a Campaigns manager
+  (`POST /api/v1/marketing/social/publications/retry` `{ "ids": [12] }`).
+- **Figures** — likes, comments and shares — are read back from the network when its adapter gives them
+  (`POST /api/v1/marketing/social/posts/:id/figures`).
+- Networks are **adapters** (`registerSocialAdapter`), as payment providers are. The test network is built in;
+  Facebook, LinkedIn and X adapters come once certified on their developer accounts (RFC 0034 step 2) — until then
+  an account of theirs says *No adapter for … on this server yet.* on its lines.

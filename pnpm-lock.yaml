@@ -185,6 +185,9 @@ importers:
       '@kosh/marketing_sale':
         specifier: workspace:*
         version: link:../../modules/marketing_sale
+      '@kosh/marketing_social':
+        specifier: workspace:*
+        version: link:../../modules/marketing_social
       '@kosh/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
@@ -719,6 +722,9 @@ importers:
       '@kosh/marketing_sale':
         specifier: workspace:*
         version: link:../../modules/marketing_sale
+      '@kosh/marketing_social':
+        specifier: workspace:*
+        version: link:../../modules/marketing_social
       '@kosh/modules-sdk':
         specifier: workspace:*
         version: link:../../packages/modules-sdk
@@ -2732,6 +2738,40 @@ importers:
       '@kosh/product':
         specifier: workspace:*
         version: link:../product
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+
+  modules/marketing_social:
+    dependencies:
+      '@kosh/marketing':
+        specifier: workspace:*
+        version: link:../marketing
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+    devDependencies:
+      '@kosh/contacts':
+        specifier: workspace:*
+        version: link:../contacts
+      '@kosh/product':
+        specifier: workspace:*
+        version: link:../product
+      '@kosh/reporting':
+        specifier: workspace:*
+        version: link:../../packages/reporting
       '@kosh/settings':
         specifier: workspace:*
         version: link:../../packages/settings
@@ -5251,6 +5291,9 @@ importers:
       '@kosh/marketing_sale':
         specifier: workspace:*
         version: link:../../modules/marketing_sale
+      '@kosh/marketing_social':
+        specifier: workspace:*
+        version: link:../../modules/marketing_social
       '@kosh/messaging':
         specifier: workspace:*
         version: link:../messaging

@@ -155,6 +155,7 @@ test('every app with demo data loaded it, once', async () => {
     'maintenance_stock',
     'marketing',
     'marketing_journey',
+    'marketing_social',
     'messaging',
     'notify',
     'payment',
@@ -225,7 +226,7 @@ test('every app with demo data loaded it, once', async () => {
     text: 'SELECT count(*)::text AS n FROM kosh_module WHERE demo_at IS NOT NULL',
     params: [],
   });
-  expect(Number(marks[0]?.n)).toBe(79);
+  expect(Number(marks[0]?.n)).toBe(80);
 });
 
 test('the salesperson sees the orders and the invoices made from them; the buyer the approvals', async () => {
@@ -391,7 +392,6 @@ const EMPTY_BY_NATURE: Readonly<Record<string, string>> = {
   report_output: 'made when a scheduled report runs',
   report_output_res_users_rel: 'made when a scheduled report runs',
   shutro_dead_event: 'events the running server could not handle',
-  shutro_job: 'the running server’s job queue',
   shutro_role_field: 'a field-security override would change who may write a field for everyone',
   shutro_subscription: 'kept by the running event subscribers',
   webhook_delivery: 'deliveries to an outside system',

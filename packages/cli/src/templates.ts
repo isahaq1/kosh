@@ -91,6 +91,7 @@ export type AppName =
   | 'calendar_sync'
   | 'sale_crm'
   | 'marketing_journey'
+  | 'marketing_social'
   | 'marketing_sale'
   | 'elearning_hr'
   | 'sale_commission_payroll'
@@ -653,6 +654,13 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'marketingJourney',
     web: 'registerMarketingJourneyWeb',
+    bridge: ['marketing'],
+  },
+  marketing_social: {
+    label:
+      'Social posts: accounts through adapters, posts sent once to each account (in Campaigns)',
+    icon: '🔗',
+    server: 'marketingSocial',
     bridge: ['marketing'],
   },
   marketing_sale: {

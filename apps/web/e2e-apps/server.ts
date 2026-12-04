@@ -69,6 +69,7 @@ import { maintenanceStock } from '@kosh/maintenance_stock';
 import { configureCampaigns, marketing } from '@kosh/marketing';
 import { marketingJourney, runAllJourneys } from '@kosh/marketing_journey';
 import { marketingSale } from '@kosh/marketing_sale';
+import { marketingSocial, socialWorker } from '@kosh/marketing_social';
 import { installActivityTypes, messaging } from '@kosh/messaging';
 import { notify } from '@kosh/notify';
 import { payroll } from '@kosh/payroll';
@@ -305,6 +306,7 @@ const CATALOGUE = [
   saleCrm,
   marketingSale,
   marketingJourney,
+  marketingSocial,
   elearningHr,
   saleCommissionPayroll,
   productionSubcontract,
@@ -449,6 +451,8 @@ setInterval(
   () => void runAllJourneys({ shutro: server.shutro }).catch(() => undefined),
   2_000,
 ).unref();
+// Social posts are published by this worker, on the test network (RFC 0041 item 9).
+socialWorker({ shutro: server.shutro }).start();
 const auth = server.auth;
 if (auth === undefined) throw new Error('base is installed');
 const { company, admin } = await installBase(server.shutro, auth, {
@@ -1024,6 +1028,12 @@ await as('dina', 'POST', '/api/v1/models/marketing.journey', {
       { sequence: 20, name: 'A day', kind: 'wait', waitDays: 1 },
     ],
   },
+});
+// An account of the test network: Social posts has somewhere to post (RFC 0041 item 9).
+await as('dina', 'POST', '/api/v1/models/marketing.social.account', {
+  name: 'E2E page',
+  network: 'test',
+  target: 'e2e-page',
 });
 // A cheque book of the bank journal: Cheques has leaves to give (RFC 0041 item 8).
 const bnk = journals.find((j) => j.code === 'BNK') as { id: number };
