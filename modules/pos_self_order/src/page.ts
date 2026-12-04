@@ -31,6 +31,10 @@ const WORDS = {
       served: 'Served',
     },
     unknown: 'This code does not open a table. Ask the staff.',
+    owed: 'Still to pay',
+    pay: 'Pay at the table',
+    paying: 'Opening the payment…',
+    paid: 'Thank you: your payment is with your waiter, who closes the tab.',
   },
   bn: {
     table: 'টেবিল',
@@ -51,6 +55,10 @@ const WORDS = {
     noTab: 'এখনো কিছু নেই।',
     states: { new: 'ওয়েটারের অপেক্ষায়', sent: 'রান্নাঘরে', ready: 'তৈরি', served: 'পরিবেশিত' },
     unknown: 'এই কোড কোনো টেবিল খোলে না। কর্মীদের জিজ্ঞেস করুন।',
+    owed: 'এখনো পরিশোধ বাকি',
+    pay: 'টেবিলে পরিশোধ করুন',
+    paying: 'পরিশোধ খোলা হচ্ছে…',
+    paid: 'ধন্যবাদ: আপনার পরিশোধ ওয়েটারের কাছে আছে, তিনি ট্যাব বন্ধ করবেন।',
   },
 } as const;
 
@@ -82,7 +90,7 @@ const STYLE = `
 :root{color-scheme:light dark;--fg:#16181d;--bg:#fff;--line:#d5d9e0;--muted:#5b6472;--accent:#1f5fd0;--on:#fff;--bad:#b3261e}
 @media (prefers-color-scheme:dark){:root{--fg:#eceff4;--bg:#14161a;--line:#3a404b;--muted:#a3adbb;--accent:#8ab4ff;--on:#0b1220;--bad:#ffb4ab}}
 *{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--fg);background:var(--bg)}
-main{max-width:40rem;margin:0 auto;padding:1rem 1rem 7rem}h1{font-size:1.4rem;margin:.25rem 0}h2{font-size:1.05rem;margin:1.25rem 0 .5rem}
+main{max-width:40rem;margin:0 auto;padding:1rem 1rem 16rem}h1{font-size:1.4rem;margin:.25rem 0}h2{font-size:1.05rem;margin:1.25rem 0 .5rem}
 p{margin:.5rem 0}.hint{color:var(--muted);font-size:.9rem}.bad{color:var(--bad)}
 ul{list-style:none;padding:0;margin:0}li.dish{display:grid;grid-template-columns:1fr auto;gap:.25rem .75rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
 .price{color:var(--muted);font-variant-numeric:tabular-nums}.step{display:flex;align-items:center;gap:.4rem}
@@ -116,7 +124,11 @@ step.appendChild(minus);step.appendChild(n);step.appendChild(plus);li.appendChil
 function summary(){var total=0,count=0;D.menu.forEach(function(m){var q=cart[m.id]||0;total+=q*Number(m.price);count+=q});
 document.getElementById('total').textContent=money(total);document.getElementById('go').disabled=busy||count===0;document.getElementById('empty').hidden=count>0}
 function tab(t){var box=document.getElementById('tab');box.textContent='';if(t.lines.length===0){box.appendChild(el('p',{class:'hint'},W.noTab));return}
-var ul=el('ul');t.lines.forEach(function(l){ul.appendChild(el('li',null,l.quantity+' × '+l.name+' — '+(W.states[l.state]||l.state)))});box.appendChild(ul)}
+var ul=el('ul');t.lines.forEach(function(l){ul.appendChild(el('li',null,l.quantity+' × '+l.name+' — '+(W.states[l.state]||l.state)))});box.appendChild(ul);
+if(!t.pay||Number(t.owed)<=0)return;box.appendChild(el('p',null,W.owed+': '+money(t.owed)));
+var p=el('button',{type:'button'},W.pay);p.addEventListener('click',function(){p.disabled=true;p.textContent=W.paying;
+call('POST',D.payUrl,{}).then(function(r){if(!r.ok){p.disabled=false;p.textContent=W.pay;say(r.json.detail||W.failed,true);return}location.href=r.json.url})
+.catch(function(){p.disabled=false;p.textContent=W.pay;say(W.failed,true)})});box.appendChild(p)}
 function refresh(){call('GET',D.menuUrl).then(function(r){if(r.ok)tab(r.json.tab)}).catch(function(){})}
 document.getElementById('go').addEventListener('click',function(){if(busy)return;var lines=D.menu.filter(function(m){return cart[m.id]>0}).map(function(m){return{product:m.id,quantity:cart[m.id],note:notes[m.id]||''}});
 if(lines.length===0)return;if(key===null)key=newKey();busy=true;var go=document.getElementById('go');go.textContent=W.ordering;summary();
@@ -124,20 +136,25 @@ call('POST',D.orderUrl,{key:key,lines:lines}).then(function(r){busy=false;go.tex
 if(!r.ok){say(r.json.detail||W.failed,true);summary();return}
 key=null;cart={};notes={};menu();summary();say(r.json.sent?W.toKitchen:W.toWaiter);refresh()
 }).catch(function(){busy=false;go.textContent=W.order;summary();say(W.failed,true)})});
-menu();summary();tab(D.tab);setInterval(refresh,20000);
+menu();summary();tab(D.tab);if(D.paid)say(W.paid);setInterval(refresh,20000);
 `;
 
 export interface MenuPage {
   readonly table: string;
   readonly shop: string;
   readonly menu: readonly { id: number; name: string; category: string | null; price: string }[];
-  readonly tab: { total: string; lines: readonly unknown[] };
+  readonly tab: { total: string; owed: string; pay: boolean; lines: readonly unknown[] };
 }
 
 /** The menu and order page of a table. */
 export function renderMenu(
   page: MenuPage,
-  options: { readonly base: string; readonly language: PageLanguage; readonly nonce: string },
+  options: {
+    readonly base: string;
+    readonly language: PageLanguage;
+    readonly nonce: string;
+    readonly paid?: boolean;
+  },
 ): string {
   const w = WORDS[options.language];
   const data = {
@@ -147,6 +164,8 @@ export function renderMenu(
     tab: page.tab,
     menuUrl: `${options.base}/menu`,
     orderUrl: `${options.base}/orders`,
+    payUrl: `${options.base}/pay`,
+    paid: options.paid === true,
   };
   return `<!doctype html><html lang="${options.language}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(page.shop)} · ${escapeHtml(w.table)} ${escapeHtml(page.table)}</title>

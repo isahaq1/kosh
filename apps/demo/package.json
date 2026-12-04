@@ -72,6 +72,7 @@
     "@kosh/pos": "workspace:*",
     "@kosh/pos_loyalty": "workspace:*",
     "@kosh/pos_payment": "workspace:*",
+    "@kosh/pos_self_order_payment": "workspace:*",
     "@kosh/pos_restaurant": "workspace:*",
     "@kosh/pos_self_order": "workspace:*",
     "@kosh/pos_stock": "workspace:*",

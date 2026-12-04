@@ -221,6 +221,9 @@ importers:
       '@kosh/pos_self_order':
         specifier: workspace:*
         version: link:../../modules/pos_self_order
+      '@kosh/pos_self_order_payment':
+        specifier: workspace:*
+        version: link:../../modules/pos_self_order_payment
       '@kosh/pos_stock':
         specifier: workspace:*
         version: link:../../modules/pos_stock
@@ -568,6 +571,9 @@ importers:
       '@kosh/pos_self_order':
         specifier: workspace:*
         version: link:../../modules/pos_self_order
+      '@kosh/pos_self_order_payment':
+        specifier: workspace:*
+        version: link:../../modules/pos_self_order_payment
       '@kosh/pos_stock':
         specifier: workspace:*
         version: link:../../modules/pos_stock
@@ -3150,6 +3156,52 @@ importers:
       '@kosh/permissions':
         specifier: workspace:*
         version: link:../../packages/permissions
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+
+  modules/pos_self_order_payment:
+    dependencies:
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/payment':
+        specifier: workspace:*
+        version: link:../payment
+      '@kosh/pos':
+        specifier: workspace:*
+        version: link:../pos
+      '@kosh/pos_payment':
+        specifier: workspace:*
+        version: link:../pos_payment
+      '@kosh/pos_restaurant':
+        specifier: workspace:*
+        version: link:../pos_restaurant
+      '@kosh/pos_self_order':
+        specifier: workspace:*
+        version: link:../pos_self_order
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+    devDependencies:
+      '@kosh/accounting':
+        specifier: workspace:*
+        version: link:../accounting
+      '@kosh/contacts':
+        specifier: workspace:*
+        version: link:../contacts
+      '@kosh/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
+      '@kosh/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
+      '@kosh/product':
+        specifier: workspace:*
+        version: link:../product
       '@kosh/settings':
         specifier: workspace:*
         version: link:../../packages/settings

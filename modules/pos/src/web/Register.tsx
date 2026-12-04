@@ -902,6 +902,32 @@ export function Register({ api }: PageProps): ReactElement {
           lines: toPay.map((l) => l.id),
           label: t.table.name,
         });
+        // Paid at the table already (self-ordering with a provider): counted as that confirmed payment, which the
+        // server proves again with the sale. Without that app the address answers nothing.
+        void api
+          .call<{ prepaid: { method: number; amount: string; reference: string }[] }>(
+            'GET',
+            `/api/v1/counter/tabs/${t.id}/prepaid`,
+          )
+          .then((r) => {
+            for (const p of r.prepaid) {
+              setPayments((all) => ({ ...all, [p.method]: p.amount }));
+              setAskedOf((all) => ({
+                ...all,
+                [p.method]: {
+                  reference: p.reference,
+                  url: '',
+                  qr: null,
+                  way: 'qr',
+                  to: '',
+                  amount: p.amount,
+                  state: 'done',
+                  error: null,
+                },
+              }));
+            }
+          })
+          .catch(() => undefined);
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, [products.length, sessionId]);

@@ -161,7 +161,7 @@ test('the guest’s page and menu: the shop’s products at its prices, nothing 
     ['Kacchi biryani', '450.00'],
     ['Masala tea', '80.00'],
   ]);
-  expect(menu.json.tab).toEqual({ total: '0.00', lines: [] });
+  expect(menu.json.tab).toEqual({ total: '0.00', owed: '0.00', pay: false, lines: [] });
 });
 
 test('an order goes on the table’s tab for the waiter, once, at the server’s prices', async () => {

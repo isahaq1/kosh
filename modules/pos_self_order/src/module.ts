@@ -6,7 +6,7 @@
  */
 import { posRestaurantShutro } from '@kosh/pos_restaurant';
 import type { Module, ModuleBase } from '@kosh/server/orm';
-import { defineModel, defineModule, extendModel, f } from './.kosh/bindings.js';
+import { defineModel, defineModule, extendModel, f, method } from './.kosh/bindings.js';
 
 /** Written by the system only (Shutro request #38): Administrators are the nearest a field's groups can say. */
 const SYSTEM = ['base.admin'] as const;
@@ -28,6 +28,17 @@ export const ShopSelfOrder = extendModel('pos.shop', {
       label: 'Orders a minute per table',
       help: 'More than this from one table in a minute are refused: a guard against a page gone wrong.',
     }),
+  },
+  methods: {
+    /**
+     * Whether guests of this shop pay at their table, and what is held for an open tab: nothing here (guests pay
+     * at the register); `pos_self_order_payment` says, when the shop has a payment method with a provider. As the
+     * system.
+     */
+    selfPayment: method(
+      'pos.shop',
+      async (_tab: number | null): Promise<{ readonly held: string } | null> => null,
+    ),
   },
 });
 

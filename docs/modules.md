@@ -3074,3 +3074,19 @@ tab until the waiter sends them —, or **straight to the kitchen**.
   no open session, and more orders a minute from one table than the shop allows. Each order carries a key from its
   page: sent twice — a double tap, a retry on a bad network —, it is taken once.
 - Every guest order is on record (*Counter › Guest orders*); lines the guests ordered are marked so on the tab.
+
+### Paying at the table
+
+`@kosh/pos_self_order_payment` is installed with self-ordering and the Counter's payment providers. When the shop
+has a payment method with a provider whose customers scan a code, the table's page shows what the tab **still
+owes** and **Pay at the table**:
+
+- the payment is made **in the tab's own session**, by that method, for what is owed, on the provider's page; the
+  guest comes back to the table's page, which says the payment is with the waiter;
+- once the provider confirms it — by its callback, or asked whenever the tab is read — it is **held for the tab**:
+  nothing is owed at the table any more and a second payment is refused (as is one while another was started a
+  moment ago);
+- when the waiter pays the tab at the register, the register finds the held payment
+  (`GET /api/v1/counter/tabs/:id/prepaid`) and adds it, confirmed, to the sale; the Counter proves it there — of
+  the session, for the amount, for one sale — so it is counted **once**. Anything more the sale comes to (taxes
+  on top of the menu's prices) is paid at the register as usual.

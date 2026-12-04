@@ -971,6 +971,20 @@ Built as designed, in `modules/pos_self_order` (installed with Restaurant):
   rather than nobody's name.
 - Pictures on the menu, paying at the table and kiosks are part 2.
 
+### Implementation notes — item 10, part 2: paying at the table (2026-12-04)
+
+- A bridge, `pos_self_order_payment` (self-ordering with the Counter's providers), not part of `pos_self_order`:
+  a restaurant without online payments installs nothing of it.
+- Not as designed: the table's payment does not pay the tab by itself. It is **held** for the tab and the waiter's
+  register counts it when the tab is paid — the Counter's sale (its taxes, extras and the proof of provider
+  payments) is made in one place, the register's route, and a payment there is proven again for its session,
+  amount and single use. The register gains one call: a tab's held payments, added as confirmed ones.
+- Pending payments of a tab are asked of the provider whenever the tab is read (the guests' page every twenty
+  seconds, the register once), as the Counter does at the till.
+- Found on the way: the table page's fixed footer covered its last button; the page leaves room under it.
+- **Kiosks left out**: a kiosk's orders are one tab each, which a table — one open tab at a time — cannot hold; they
+  need a kind of tab of their own, a step to design when a restaurant asks for one.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

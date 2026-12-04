@@ -87,13 +87,38 @@ export interface TabLine {
 }
 
 /** The lines of the table's open tab, as the guests see them; none when the table has no open tab. */
-export async function tabOf(su: Env, table: number): Promise<{ total: string; lines: TabLine[] }> {
+export interface TabView {
+  readonly total: string;
+  /** What is not paid by a sale yet, less what was paid at the table and is held for the register. */
+  readonly owed: string;
+  /** Guests may pay at the table (the shop has a payment method with a provider). */
+  readonly pay: boolean;
+  readonly lines: TabLine[];
+}
+
+export async function tabOf(su: Env, table: number, shop?: number): Promise<TabView> {
   const [tab] = await (
     await su.model('pos.tab').search({ where: { table, state: 'open' } as never, limit: 1 })
   ).load({ lines: true });
-  if (tab === undefined) return { total: '0.00', lines: [] };
+  const payment =
+    shop === undefined
+      ? null
+      : await su
+          .model('pos.shop')
+          .browse([shop] as never)
+          .selfPayment(tab === undefined ? null : (tab.id as number));
+  if (tab === undefined) return { total: '0.00', owed: '0.00', pay: payment !== null, lines: [] };
+  const unpaid = [...tab.lines]
+    .filter((l) => l.order === null)
+    .reduce(
+      (sum, l) => sum.plus(orm.toDecimal(String(l.priceUnit)).times(String(l.quantity))),
+      orm.toDecimal(0),
+    );
+  const owed = unpaid.minus(orm.toDecimal(payment?.held ?? '0'));
   return {
     total: orm.toDecimal(String(tab.total ?? '0')).toFixed(2),
+    owed: (owed.isNegative() ? orm.toDecimal(0) : owed).toFixed(2),
+    pay: payment !== null,
     lines: [...tab.lines].map((l) => ({
       name: l.name,
       quantity: orm.toDecimal(String(l.quantity)).toString(),

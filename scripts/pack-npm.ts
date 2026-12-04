@@ -155,6 +155,7 @@ const PACKAGES = [
   'website_sale_loyalty',
   'pos_loyalty',
   'pos_payment',
+  'pos_self_order_payment',
   'livechat',
   'livechat_helpdesk',
   'livechat_crm',

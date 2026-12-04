@@ -80,11 +80,17 @@ function registerSelfOrderRoutes(context: ModuleContext): void {
       table: table.name,
       shop: String(table.shop.name),
       menu: await menuOf(su, table.shop.id as number),
-      tab: await tabOf(su, table.id),
+      tab: await tabOf(su, table.id, table.shop.id as number),
     }));
     if (page === null) return reply.code(404).send(renderNothing(lang));
     return reply.send(
-      renderMenu(page, { base: `${BASE}/${encodeURIComponent(key)}`, language: lang, nonce }),
+      renderMenu(page, {
+        base: `${BASE}/${encodeURIComponent(key)}`,
+        language: lang,
+        nonce,
+        // Back from the provider's page: the payment is with the waiter.
+        paid: (request.query as { paid?: unknown } | null)?.paid === '1',
+      }),
     );
   });
 
@@ -93,7 +99,7 @@ function registerSelfOrderRoutes(context: ModuleContext): void {
     const found = await atTable(keyOf(request.params), 'a table’s menu', async (su, table) => ({
       table: table.name,
       menu: await menuOf(su, table.shop.id as number),
-      tab: await tabOf(su, table.id),
+      tab: await tabOf(su, table.id, table.shop.id as number),
     }));
     if (found === null) throw unknown();
     return found;

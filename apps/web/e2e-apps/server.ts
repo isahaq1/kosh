@@ -81,6 +81,7 @@ import { posLoyalty } from '@kosh/pos_loyalty';
 import { posPayment } from '@kosh/pos_payment';
 import { posRestaurant } from '@kosh/pos_restaurant';
 import { posSelfOrder } from '@kosh/pos_self_order';
+import { posSelfOrderPayment } from '@kosh/pos_self_order_payment';
 import { posStock } from '@kosh/pos_stock';
 import { product } from '@kosh/product';
 import { production } from '@kosh/production';
@@ -324,6 +325,7 @@ const CATALOGUE = [
   posStock,
   posLoyalty,
   posPayment,
+  posSelfOrderPayment,
   posRestaurant,
   posSelfOrder,
   expense,
@@ -556,6 +558,7 @@ for (const [login, name, groups] of [
   ['karim', 'Karim Hasan', ['pos.cashier', 'messaging.user']],
   // A waiter of her own for the self-ordering spec: a cashier has one open session at a time (RFC 0041 item 10).
   ['selma', 'Selma Akter', ['pos.cashier']],
+  ['tariq', 'Tariq Hossain', ['pos.cashier']],
   [
     'rahim',
     'Rahim Uddin',
