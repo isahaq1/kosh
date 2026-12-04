@@ -68,6 +68,7 @@ export type AppName =
   | 'website_sale_loyalty'
   | 'pos_loyalty'
   | 'pos_restaurant'
+  | 'pos_self_order'
   | 'project_purchase'
   | 'approvals_purchase'
   | 'indent_purchase'
@@ -502,6 +503,13 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🍽️',
     server: 'posRestaurant',
     web: 'registerRestaurantWeb',
+  },
+  pos_self_order: {
+    label:
+      'Self-ordering: guests order from their phones with the QR code on their table (in Restaurant)',
+    icon: '🔗',
+    server: 'posSelfOrder',
+    bridge: ['pos_restaurant'],
   },
   pos_loyalty: {
     label: 'Loyalty at the Counter: the customer named by card, points earned and given back',

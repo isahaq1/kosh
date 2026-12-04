@@ -80,6 +80,7 @@ import { pos } from '@kosh/pos';
 import { posLoyalty } from '@kosh/pos_loyalty';
 import { posPayment } from '@kosh/pos_payment';
 import { posRestaurant } from '@kosh/pos_restaurant';
+import { posSelfOrder } from '@kosh/pos_self_order';
 import { posStock } from '@kosh/pos_stock';
 import { product } from '@kosh/product';
 import { production } from '@kosh/production';
@@ -324,6 +325,7 @@ const CATALOGUE = [
   posLoyalty,
   posPayment,
   posRestaurant,
+  posSelfOrder,
   expense,
   indent,
   expenseAccount,
@@ -552,6 +554,8 @@ for (const [login, name, groups] of [
   ['gate', 'Main gate kiosk', ['attendance.kiosk']],
   // A cashier and nothing else: a manager's PIN allows what they may not (RFC 0040 §6).
   ['karim', 'Karim Hasan', ['pos.cashier', 'messaging.user']],
+  // A waiter of her own for the self-ordering spec: a cashier has one open session at a time (RFC 0041 item 10).
+  ['selma', 'Selma Akter', ['pos.cashier']],
   [
     'rahim',
     'Rahim Uddin',

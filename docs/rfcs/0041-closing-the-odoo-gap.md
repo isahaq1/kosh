@@ -957,6 +957,20 @@ Item 9 complete.
 3. `device_bridge`: the local program, pairing, the register's calls, the printer, drawer and scale drivers with
    their simulated devices.
 
+### Implementation notes — item 10, part 1: self-ordering (2026-12-04)
+
+Built as designed, in `modules/pos_self_order` (installed with Restaurant):
+
+- The shop's setting (off, the waiter confirms, straight to the kitchen) and orders a minute per table; a key per
+  table (unique, written by the system), given and renewed by Counter managers, printed as QR codes per floor
+  (`qrSvg` of `@kosh/reporting`).
+- The public page, the menu at the register's prices (`pricesFor` with the shop's price list), and orders put on
+  the open tab under a lock per table, idempotent by the page's key (`pos.self.order`, unique per table and key),
+  repriced, rate-limited; straight to the kitchen they are sent and announced like the waiter's.
+- Not as designed: a tab the guests open has the open session's cashier as its waiter (a tab always has one)
+  rather than nobody's name.
+- Pictures on the menu, paying at the table and kiosks are part 2.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

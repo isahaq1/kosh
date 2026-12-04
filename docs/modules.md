@@ -3053,3 +3053,24 @@ pause, resume and stop it.
 - Networks are **adapters** (`registerSocialAdapter`), as payment providers are. The test network is built in;
   Facebook, LinkedIn and X adapters come once certified on their developer accounts (RFC 0034 step 2) — until then
   an account of theirs says *No adapter for … on this server yet.* on its lines.
+
+## Self-ordering
+
+`@kosh/pos_self_order` is installed with Restaurant. A shop says whether its **guests order from their phones**
+(*Guests order from their phones* on the shop): **off**, **the waiter confirms** — the guests' lines wait on the
+tab until the waiter sends them —, or **straight to the kitchen**.
+
+- Each **table** has a **code**: the floor's **QR sheet** (`GET /api/v1/counter/self-order/floors/:id/sheet`, for
+  Counter managers) gives the tables without one their code and prints a QR code per table, to put on it. A
+  manager **renews** a table's code when one walks away (`POST /api/v1/counter/self-order/keys`
+  `{ "tables": [7], "renew": true }`); the old one stops working.
+- The code opens the table's page without a sign-in (`/api/v1/public/self-order/:key/page`), in English or
+  Bangla: the **menu** — the products on sale at the shop's prices, by category —, a stepper per dish with a note
+  for the kitchen, and what the table has **ordered so far** and where it stands (waiting for the waiter, in the
+  kitchen, ready, served).
+- **Order** puts the lines on the table's **open tab** — the one the waiter sees on the floor plan —, opening one in
+  the shop's open session when there is none (its cashier the waiter until one takes the table). The server prices
+  every line again and refuses what is not on the menu, an empty order, more than 99 of a dish, a restaurant with
+  no open session, and more orders a minute from one table than the shop allows. Each order carries a key from its
+  page: sent twice — a double tap, a retry on a bad network —, it is taken once.
+- Every guest order is on record (*Counter › Guest orders*); lines the guests ordered are marked so on the tab.

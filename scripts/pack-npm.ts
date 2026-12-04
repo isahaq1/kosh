@@ -127,6 +127,7 @@ const PACKAGES = [
   'approvals',
   'pos_stock',
   'pos_restaurant',
+  'pos_self_order',
   'expense_account',
   'fleet_account',
   'payroll_account',
