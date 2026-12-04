@@ -87,9 +87,10 @@ export function JourneyPreview({ api }: PageProps): ReactElement {
             ))}
           </select>
         </label>
-        <label className="grid gap-1 text-sm">
-          {t('days')}
+        <div className="grid gap-1 text-sm">
+          <label htmlFor="journey-preview-days">{t('days')}</label>
           <Input
+            id="journey-preview-days"
             type="number"
             min={1}
             max={730}
@@ -97,7 +98,7 @@ export function JourneyPreview({ api }: PageProps): ReactElement {
             value={days}
             onChange={(e) => setDays(e.target.value)}
           />
-        </label>
+        </div>
         <Button type="submit" disabled={!valid}>
           {t('preview')}
         </Button>
