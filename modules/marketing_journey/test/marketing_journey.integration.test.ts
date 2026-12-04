@@ -289,9 +289,12 @@ test('paused, nobody moves; stopped, whoever is in it leaves and its campaigns f
   expect((await call('POST', '/api/v1/marketing/journeys/run', 'uma')).status).toBe(403);
 });
 
-/** The tracking pixel of the last mail to someone, opened as their mail client would. */
-const openLastMail = async (to: string) => {
-  const mail = [...memory.sent].reverse().find((m) => m.to === to);
+/** The tracking pixel of a mail to someone, opened as their mail client would — once it has gone out. */
+const openMail = async (to: string, subject: string) => {
+  await expect
+    .poll(() => memory.sent.some((m) => m.to === to && m.subject === subject), { timeout: 10_000 })
+    .toBe(true);
+  const mail = [...memory.sent].reverse().find((m) => m.to === to && m.subject === subject);
   const found = new RegExp(`${BASE}/api/v1/public/campaigns/o/[^"s]+`).exec(mail?.html ?? '');
   expect(found, `an open pixel in the mail to ${to}`).not.toBeNull();
   const res = await erp.host.server.app.inject({
@@ -373,7 +376,7 @@ test('a branch on opened: who opened is thanked at once, the others are reminded
   expect((await run()).json).toMatchObject({ entered: 4, sent: 3 });
   await drain();
   // Asha opens the offer; an hour later she is thanked and done, the others still wait.
-  await openLastMail('asha@example.com');
+  await openMail('asha@example.com', 'Our offer');
   const hour = await runAt(new Date(Date.now() + 61 * 60_000));
   expect(hour).toMatchObject({ moved: 3, sent: 1 });
   await drain();
