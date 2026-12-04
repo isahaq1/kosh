@@ -914,6 +914,49 @@ Built as designed, in `modules/marketing_social` (installed with Campaigns), wit
 
 Item 9 complete.
 
+## Item 10 — self-ordering and the device bridge (design, 2026-12-04)
+
+### Self-ordering (`pos_self_order`, on Restaurant)
+
+- Each **table** has a **QR code** (printed from the floor plan, one sheet per floor) holding a secret of the
+  table; a **kiosk** is a table of its own marked as one. The code opens a public page without a sign-in, in
+  English or Bangla, served like the booking and survey pages.
+- The page shows the shop's **menu** — its products for sale with their pictures, priced by the shop as the
+  register prices them, grouped by category — and the lines of the table's **open tab**, so the guests at a table
+  see what was ordered from it, by whom on their phones or by the waiter.
+- Guests add lines with a note for the kitchen; **Order** sends them into the table's tab — opening one in the
+  shop's open session when the table has none (with nobody's name as the waiter until one takes it). What the
+  shop says decides the next step: the lines go **to the kitchen at once**, or wait for the **waiter to confirm**
+  them on the tab, which is how most places start.
+- The server reprices every line and refuses what is not on the menu, an empty order, a table whose shop has no
+  open session, and more than a set number of orders a minute from one table; each order is idempotent by a key
+  the page sends, so a double tap orders once.
+- **Paid** at the register as any tab — whole or split —, or **at the table** through the shop's payment provider
+  (RFC 0017, the Counter's `pos_payment`): the page asks for the tab's amount still owed, the provider confirms,
+  the tab is paid once by the provider's callback.
+- A table's secret can be **changed** by a manager (a code that walked away stops working); a kiosk's page starts
+  a fresh order after each one.
+
+### The device bridge (`device_bridge`)
+
+- A small **local program** (`npx shutro-erp bridge`) on the till's computer, serving `http://127.0.0.1:<port>` to
+  the register's page only (the server's address as the allowed origin, a pairing code typed once, then a token).
+- **Devices** behind drivers: a **receipt printer** (ESC/POS over USB or the network: the receipt as text with
+  the cut and the drawer kick), a **cash drawer** (through the printer, or its own port), a **scale** (serial,
+  the common protocols read for a stable weight), a **customer display** (a second window, already there).
+- The register asks the bridge when the shop says it has one: print the receipt, open the drawer, read the
+  weight into the line being weighed; without it, the browser's print dialog and typed weights as today.
+- Each driver has a **simulated** device for tests and development; real devices are certified with the kit
+  (RFC 0034 step 2) — §3's real scale, drawer and printer — before they are called done.
+
+### Parts
+
+1. `pos_self_order`: table secrets and QR sheets, the public menu and order page, orders into the tab (to the
+   kitchen or for the waiter to confirm), the guards, idempotent orders.
+2. Paying at the table through the provider; kiosks.
+3. `device_bridge`: the local program, pairing, the register's calls, the printer, drawer and scale drivers with
+   their simulated devices.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?
