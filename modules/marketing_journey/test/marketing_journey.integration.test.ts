@@ -295,7 +295,7 @@ const openMail = async (to: string, subject: string) => {
     .poll(() => memory.sent.some((m) => m.to === to && m.subject === subject), { timeout: 10_000 })
     .toBe(true);
   const mail = [...memory.sent].reverse().find((m) => m.to === to && m.subject === subject);
-  const found = new RegExp(`${BASE}/api/v1/public/campaigns/o/[^"s]+`).exec(mail?.html ?? '');
+  const found = new RegExp(`${BASE}/api/v1/public/campaigns/o/[^"\\s]+`).exec(mail?.html ?? '');
   expect(found, `an open pixel in the mail to ${to}`).not.toBeNull();
   const res = await erp.host.server.app.inject({
     method: 'GET',
