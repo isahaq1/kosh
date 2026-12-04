@@ -209,6 +209,25 @@ const wordless = (c: {
     ? (c.subject ?? '').trim() === '' || (c.body ?? '').trim() === ''
     : (c.text ?? '').trim() === '';
 
+/** Refuses campaigns whose channel this server cannot send yet, saying what to set up. */
+async function transportFor(campaigns: {
+  load(fields: readonly ['channel']): Promise<Iterable<{ readonly channel: Channel }>>;
+}): Promise<void> {
+  for (const c of await campaigns.load(['channel'])) {
+    if (transportReady[c.channel]) continue;
+    throw new orm.ValidationError(
+      'marketing.campaign',
+      ['state'],
+      c.channel === 'email'
+        ? 'This server cannot send email yet.'
+        : `This server cannot send ${CHANNELS[c.channel]} messages yet.`,
+      c.channel === 'email'
+        ? 'Set SMTP_URL and KOSH_BASE_URL (the address people reach the server at), then start it again.'
+        : 'Set the text provider (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and the sender number of the channel), then start it again.',
+    );
+  }
+}
+
 /** The campaigns among these that cannot go out: nothing to say, or nobody to write to. */
 const notReady = records('marketing.campaign', async (campaigns) =>
   [...(await campaigns.load({ lists: true, tags: true }))]
@@ -299,6 +318,12 @@ export const MarketingCampaign = defineModel('marketing.campaign', {
       help: 'Where a reply goes; empty: the sender’s address.',
     }),
     scheduledAt: f.datetime({ label: 'Send at' }),
+    journey: f.boolean({
+      default: false,
+      label: 'A journey’s step',
+      help: 'Sent by a journey to each person reaching its step: it goes on sending until the journey stops.',
+      groups: { write: [...SYSTEM] },
+    }),
     startedAt: f.datetime({ label: 'Started at', groups: { write: [...SYSTEM] } }),
     sentAt: f.datetime({ label: 'Finished at', groups: { write: [...SYSTEM] } }),
     recipients: counter('Recipients', 'Addresses the campaign writes to, each once.'),
@@ -404,19 +429,7 @@ export const MarketingCampaign = defineModel('marketing.campaign', {
           guard: notReady,
           message: NOT_READY,
           before: records('marketing.campaign', async (campaigns): Promise<void> => {
-            for (const c of await campaigns.load(['channel'])) {
-              if (transportReady[c.channel]) continue;
-              throw new orm.ValidationError(
-                'marketing.campaign',
-                ['state'],
-                c.channel === 'email'
-                  ? 'This server cannot send email yet.'
-                  : `This server cannot send ${CHANNELS[c.channel]} messages yet.`,
-                c.channel === 'email'
-                  ? 'Set SMTP_URL and KOSH_BASE_URL (the address people reach the server at), then start it again.'
-                  : 'Set the text provider (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and the sender number of the channel), then start it again.',
-              );
-            }
+            await transportFor(campaigns);
           }),
           after: records('marketing.campaign', async (campaigns) => {
             const env = campaigns.env as unknown as Env;
@@ -425,6 +438,48 @@ export const MarketingCampaign = defineModel('marketing.campaign', {
               await addressCampaign(env, id as number);
               await env.enqueue(SEND_JOB, { campaign: id }, { key: `${SEND_JOB}:${id}:0` });
             }
+          }),
+        }),
+        // A journey's step (RFC 0041 item 9): sending from now on, each person queued as they reach the step.
+        run: emitting('marketing.campaign.sending', {
+          from: ['draft'],
+          to: 'sending',
+          requires: 'marketing.send',
+          guard: records('marketing.campaign', async (campaigns) =>
+            [...(await campaigns.load(['journey', 'channel', 'subject', 'body', 'text']))]
+              .filter((c) => c.journey !== true || wordless(c))
+              .map((c) => c.id),
+          ),
+          message:
+            'Only a journey’s step runs this way, once it has its subject and message (an email) or its text.',
+          before: records('marketing.campaign', async (campaigns): Promise<void> => {
+            await transportFor(campaigns);
+          }),
+          after: records('marketing.campaign', async (campaigns) => {
+            const env = campaigns.env as unknown as Env;
+            await env.flush();
+            await env.asSuperuser({ reason: 'journey step started' }, async (su) => {
+              for (const c of await (su as unknown as Env)
+                .model('marketing.campaign')
+                .browse(campaigns.ids)
+                .load({ company: true })) {
+                const links = c.channel === 'email' ? linksOf(c.body ?? '') : [];
+                if (links.length > 0)
+                  await su.model('marketing.link').create(
+                    links.map((url, n) => ({
+                      campaign: c.id,
+                      company: c.company.id,
+                      position: n,
+                      url,
+                    })) as never,
+                  );
+                await su
+                  .model('marketing.campaign')
+                  .browse([c.id])
+                  .write({ startedAt: new Date() } as never);
+              }
+              await su.flush();
+            });
           }),
         }),
         // The server's own step: every message went out or was refused.
@@ -823,7 +878,8 @@ export async function takeBatch(
   await su.flush();
   const more = waiting.length > size;
   await refreshStats(su, id);
-  if (!more) {
+  // A journey's step waits for the next person to reach it; the journey finishes it when it stops.
+  if (!more && c.journey !== true) {
     await su
       .model('marketing.campaign')
       .browse([id] as never)

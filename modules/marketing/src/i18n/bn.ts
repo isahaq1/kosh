@@ -5,6 +5,7 @@ export const bn: Readonly<Record<string, string>> = {
   A: 'A',
   'A campaign that has started is not rewritten: copy it to send something else.':
     'শুরু হয়ে যাওয়া ক্যাম্পেইন নতুন করে লেখা যায় না: অন্য কিছু পাঠাতে এটি কপি করুন।',
+  'A journey’s step': 'জার্নির ধাপ',
   'A link has one place in its campaign.': 'একটি লিংকের তার ক্যাম্পেইনে একটিই স্থান থাকে।',
   'A second subject to try: every other recipient gets it, and the figures show which was opened more.':
     'পরীক্ষার জন্য দ্বিতীয় বিষয়: প্রতি দ্বিতীয় প্রাপক এটি পান, আর পরিসংখ্যান দেখায় কোনটি বেশি খোলা হয়েছে।',
@@ -99,6 +100,8 @@ export const bn: Readonly<Record<string, string>> = {
     'কোড ছাড়া লেখা নম্বর (01711…) শুরুর শূন্যের জায়গায় এটি পায়: +880। খালি: এমন নম্বর বাদ পড়ে।',
   'Of the recipients who got subject A.': 'যেসব প্রাপক বিষয় A পেয়েছেন তাদের মধ্যে।',
   'Of the recipients who got subject B.': 'যেসব প্রাপক বিষয় B পেয়েছেন তাদের মধ্যে।',
+  'Only a journey’s step runs this way, once it has its subject and message (an email) or its text.':
+    'কেবল জার্নির ধাপ এভাবে চলে, যখন এর বিষয় ও বার্তা (ইমেইল) বা টেক্সট থাকে।',
   'Only subscribed addresses are written to. Unsubscribed: they asked out. Bounced: the address does not take mail.':
     'শুধু সদস্য ঠিকানায় লেখা হয়। সদস্যতা ত্যাগ: তারা বাদ পড়তে চেয়েছেন। ফেরত এসেছে: ঠিকানাটি মেইল নেয় না।',
   Opened: 'খুলেছেন',
@@ -136,6 +139,8 @@ export const bn: Readonly<Record<string, string>> = {
   Sent: 'পাঠানো হয়েছে',
   'Sent at': 'পাঠানোর সময়',
   'Sent by': 'যেভাবে পাঠানো হয়',
+  'Sent by a journey to each person reaching its step: it goes on sending until the journey stops.':
+    'জার্নি তার ধাপে পৌঁছানো প্রতিজনকে পাঠায়: জার্নি না থামা পর্যন্ত পাঠাতে থাকে।',
   'Sent with A': 'A দিয়ে পাঠানো',
   'Sent with B': 'B দিয়ে পাঠানো',
   SMS: 'এসএমএস',
