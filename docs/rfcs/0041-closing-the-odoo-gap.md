@@ -985,6 +985,18 @@ Built as designed, in `modules/pos_self_order` (installed with Restaurant):
 - **Kiosks left out**: a kiosk's orders are one tab each, which a table — one open tab at a time — cannot hold; they
   need a kind of tab of their own, a step to design when a restaurant asks for one.
 
+### Implementation notes — item 10, part 3a: the device bridge's program (2026-12-04)
+
+- `packages/device-bridge`: the ESC/POS encoder (initialise, align, bold, feed and cut, the drawer kick; text as
+  ASCII with `?` for the rest — Bangla on paper needs the printer's code page or a picture, a step of its own), a
+  network receipt printer over raw TCP, the drawer through the printer, simulated printer, drawer and scale, and the
+  local server — 127.0.0.1, the origins it is told with Private Network Access answered, pairing by a six-digit
+  code then a token, five wrong codes locking pairing.
+- `shutro-erp bridge` starts it (`--origin`, `--port`, `--printer tcp://…`, `--drawer printer`, `--simulate`) and
+  shows the pairing code.
+- Next (part 3b): the register pairs with it, prints receipts and opens the drawer through it, and reads weighed
+  goods from its scale; without it, the browser's print dialog and typed weights as today.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

@@ -164,7 +164,8 @@
     "@kosh/website_sale": "workspace:*",
     "@kosh/website_sale_loyalty": "workspace:*",
     "@kosh/website_sale_stock": "workspace:*",
-    "@kosh/sale_crm": "workspace:*"
+    "@kosh/sale_crm": "workspace:*",
+    "@kosh/device-bridge": "workspace:*"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.1"

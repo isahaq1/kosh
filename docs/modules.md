@@ -3090,3 +3090,24 @@ owes** and **Pay at the table**:
   (`GET /api/v1/counter/tabs/:id/prepaid`) and adds it, confirmed, to the sale; the Counter proves it there — of
   the session, for the amount, for one sale — so it is counted **once**. Anything more the sale comes to (taxes
   on top of the menu's prices) is paid at the register as usual.
+
+## The device bridge
+
+`@kosh/device-bridge` is a small program for the till's computer: the register reaches the till's **receipt
+printer**, **cash drawer** and **scale** through it, instead of a box to buy.
+
+```sh
+npx shutro-erp bridge --origin https://erp.example.com --printer tcp://192.168.1.50:9100 --drawer printer
+npx shutro-erp bridge --origin http://localhost:5173 --simulate     # a printer, drawer and scale that are not there
+```
+
+- It listens on **127.0.0.1** only (port 8790 by default) and answers only the addresses given with `--origin`
+  (default `KOSH_BASE_URL`) — the Shutro ERP the register is opened at.
+- It shows a **pairing code** when it starts; typed once at a register, it gives that browser a token, and every
+  request needs it. Five wrong codes lock pairing until the bridge is started again.
+- `POST /print` `{ lines: [{ text, bold?, center? }], cut?, kick? }` prints a receipt in **ESC/POS** on a network
+  receipt printer (raw TCP, port 9100), cuts it, and opens the drawer with it for a cash sale; `POST /drawer`
+  opens the drawer on the printer's drawer port; `GET /weight` reads the scale — a stable weight in kilograms, or
+  why there is none; `GET /status` names the devices.
+- Every driver has a **simulated** twin. Real devices are certified with the kit (RFC 0034 step 2) on the scale,
+  drawer and printer RFC 0041 §3 asks for; scales on a serial port wait for that, with a serial library.

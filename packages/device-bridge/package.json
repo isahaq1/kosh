@@ -1,0 +1,26 @@
+{
+  "name": "@kosh/device-bridge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The device bridge: a local program the register talks to for its receipt printer, cash drawer and scale (RFC 0041)",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@kosh/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

@@ -47,6 +47,7 @@ const PACKAGES = [
   'studio',
   'assistant',
   'import',
+  'device-bridge',
   'mail',
   'contacts',
   'product',

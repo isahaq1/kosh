@@ -5278,6 +5278,9 @@ importers:
       '@kosh/crm':
         specifier: workspace:*
         version: link:../../modules/crm
+      '@kosh/device-bridge':
+        specifier: workspace:*
+        version: link:../device-bridge
       '@kosh/documents':
         specifier: workspace:*
         version: link:../../modules/documents
@@ -5594,6 +5597,8 @@ importers:
       '@testcontainers/postgresql':
         specifier: ^12.2.1
         version: 12.2.1
+
+  packages/device-bridge: {}
 
   packages/import:
     dependencies:
