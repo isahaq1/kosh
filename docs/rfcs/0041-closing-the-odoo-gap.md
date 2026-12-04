@@ -827,6 +827,51 @@ Built as designed, in `modules/account_consolidation` (a bridge installed with A
 
 Item 8 complete.
 
+## Item 9 — marketing journeys and social posts (design, 2026-12-04)
+
+### Journeys (`marketing_journey`, on Campaigns)
+
+- A **journey** says who enters and when: everyone on a mailing list (and whoever joins it later), or each contact
+  named by a **named event** of any app (an order confirmed, a ticket solved, an event attended) — the catalogue of
+  events modules declare —, or the list as it is today, once.
+- Its **steps** run in order, each after the one before: **send** an email or a text (written like a campaign:
+  subject, body, links, {{name}}), **wait** so many hours or days, **branch** on whether the person opened or
+  clicked the message of an earlier step — or **bought** (a confirmed order since that message, through
+  `marketing_sale`) — within so many days, each branch its own steps, **tag** the contact, **end**.
+- A **participant** per person and journey: **never twice** (a unique key; re-entering is refused, said in the
+  log), with the step they are at, when they move on, and every step they passed with its time. Those on the
+  never-email list, without an address for the channel, or who unsubscribed leave at the next send, said why.
+- The server moves participants in batches every minute, as the system, each move once (a participant's next step
+  is taken under a lock and written in the same transaction as what it does).
+- A send step owns a **campaign of its own** marked as a journey's: it never finishes, each person reaching the step
+  is queued on it, and Campaigns sends, tracks opens and clicks, honours unsubscribes and bounces, and credits
+  orders exactly as for a campaign — nothing of that is written twice.
+- **Preview before it runs** (as promotions are): over a past window, who would have entered — by the list's
+  joins or the event's past occurrences —, who would have been left out and why, and for each branch the share
+  that went each way on the journey's own earlier sends when there are some.
+- Running, a journey can be **paused** (participants wait where they are) and **stopped** (they leave); a step
+  with participants on it is not deleted.
+- Better than Odoo's because a person is never in a journey twice, every move is on record with its time, and a
+  journey is tried on the past before it reaches anyone.
+
+### Social posts (`marketing_social`)
+
+- **Accounts** of networks — Facebook pages, LinkedIn pages, X — through **adapters** like payment providers', with
+  a **test adapter**; credentials only from environment variables named on the account.
+- A **post**: its text, images (attachments), the accounts it goes to, now or at a time; posted **once per
+  account** (a unique key per post and account, the network's id and link kept), failures said per account and
+  retried by hand.
+- The network's figures (likes, comments, shares) pulled by the adapter when it can, shown on the post.
+- Real networks are certified with the kit (RFC 0034 step 2) on their developer accounts before they are called
+  done.
+
+### Parts
+
+1. `marketing_journey`: journeys with entry by list, event or once; send, wait, tag and end steps; participants
+   never twice; the runner; the journey campaigns in Campaigns.
+2. Branches on opened, clicked and bought; pause and stop; the preview on past data; the journey's screen.
+3. `marketing_social`: accounts, adapters with the test adapter, posts scheduled and posted once per account.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?
