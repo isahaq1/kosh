@@ -48,6 +48,7 @@ export type AppName =
   | 'account_asset'
   | 'account_deferral'
   | 'account_cheque'
+  | 'account_consolidation'
   | 'account_budget'
   | 'website_sale'
   | 'documents'
@@ -374,6 +375,13 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
       'Cheques: books, issued and received cheques, post-dated ones held, deposit slips, clearing (in Accounting)',
     icon: '🔗',
     server: 'accountCheque',
+    bridge: ['accounting'],
+  },
+  account_consolidation: {
+    label:
+      'Consolidation: the group’s trial balance translated, inter-company eliminated, the minority (in Accounting)',
+    icon: '🔗',
+    server: 'accountConsolidation',
     bridge: ['accounting'],
   },
   account_budget: {

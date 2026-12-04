@@ -809,6 +809,24 @@ Built as designed, in `modules/account_cheque` (a bridge installed with Accounti
   required star) on every form — Shutro reports to-many relations as required because a set is never null. The
   form now counts only fields that can be empty, unless their view node says `requiredWhen`.
 
+### Implementation notes — item 8, part 3: consolidation (2026-12-04)
+
+Built as designed, in `modules/account_consolidation` (a bridge installed with Accounting):
+
+- `account.consolidation` with its members (share, closing and average rates, the contacts each company is known
+  as), mappings, rows and pairs; *Compute* is a transition from Draft to Draft (form buttons run transitions),
+  *Close* keeps the figures.
+- `books.ts`, as the system after the caller is checked for every company: the balances summed by PostgreSQL per
+  company and account (balance sheet to the period's end, income and expenses over the period, earlier results as
+  equity), mapped, translated, inter-company parts found by the partners and eliminated, the reserve, the
+  minority, each pair's two sides with what does not agree.
+- Not as designed: equity is translated at the closing rate, not at historical rates; the reserve so comes from
+  profit and loss alone. Historical rates for equity can follow when a group asks for them.
+- Proved with two companies in BDT and USD: Padma's sale to Meghna eliminated on both sides, the balances agreeing
+  and the transactions differing by the exchange difference, Meghna's reserve, 20 % minority.
+
+Item 8 complete.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

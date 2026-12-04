@@ -41,6 +41,9 @@ importers:
       '@kosh/account_cheque':
         specifier: workspace:*
         version: link:../../modules/account_cheque
+      '@kosh/account_consolidation':
+        specifier: workspace:*
+        version: link:../../modules/account_consolidation
       '@kosh/account_deferral':
         specifier: workspace:*
         version: link:../../modules/account_deferral
@@ -472,6 +475,9 @@ importers:
       '@kosh/account_cheque':
         specifier: workspace:*
         version: link:../../modules/account_cheque
+      '@kosh/account_consolidation':
+        specifier: workspace:*
+        version: link:../../modules/account_consolidation
       '@kosh/account_deferral':
         specifier: workspace:*
         version: link:../../modules/account_deferral
@@ -946,6 +952,37 @@ importers:
       '@kosh/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+    devDependencies:
+      '@kosh/contacts':
+        specifier: workspace:*
+        version: link:../contacts
+      '@kosh/product':
+        specifier: workspace:*
+        version: link:../product
+      '@kosh/reporting':
+        specifier: workspace:*
+        version: link:../../packages/reporting
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+
+  modules/account_consolidation:
+    dependencies:
+      '@kosh/accounting':
+        specifier: workspace:*
+        version: link:../accounting
       '@kosh/modules-sdk':
         specifier: workspace:*
         version: link:../../packages/modules-sdk
@@ -4997,6 +5034,9 @@ importers:
       '@kosh/account_cheque':
         specifier: workspace:*
         version: link:../../modules/account_cheque
+      '@kosh/account_consolidation':
+        specifier: workspace:*
+        version: link:../../modules/account_consolidation
       '@kosh/account_deferral':
         specifier: workspace:*
         version: link:../../modules/account_deferral

@@ -2947,3 +2947,46 @@ what each month recognises. Schedules and their months are the system's: nobody 
 (post-dated)* and *Not cleared yet* as filters, exported as XLSX like any list —, the cheques issued and received,
 and the deposit slips. Every cheque prints on the bank's leaf with the amount in words; the layout is placed in the
 document designer for the bank's paper.
+
+## Consolidation
+
+`@kosh/account_consolidation` is installed with Accounting. A **consolidation** (*Accounting › Reporting ›
+Consolidations*, for Accounting managers) names:
+
+- the **reporting currency** and the **period**;
+- its **companies**, each with the **share held** (the rest is the minority's), its **closing rate** and **average
+  rate** to the reporting currency (reporting currency per unit of its own; not needed in the same currency), and
+  the contacts it is **known as** in the other companies' books;
+- the **account mapping**: accounts are matched by code across the charts, and a code that differs is mapped to a
+  group code, for one company or all.
+
+**Compute** has the server write the figures from the companies' posted books — nothing is posted, and it can be
+computed as often as needed:
+
+- balance sheet accounts are taken at the period's end and translated at the **closing rate**; income and expenses
+  over the period at the **average rate**; income and expenses of earlier periods (not closed into equity) are
+  reported as *Results of earlier periods* (`EARLIER`), in equity;
+- entries with a contact another company is known as are **inter-company**: eliminated on both sides. Each pair of
+  companies' balances and transactions are set side by side under *Inter-company balances*, with what they do not
+  agree by — an exchange difference, an invoice one side has not booked —;
+- what translating at two rates leaves over is each company's **translation reserve**, in equity;
+- the **minority's share** of each company's translated profit and net assets.
+
+The **consolidated trial balance** (*Reporting › Consolidated trial balance*) is a pivot of group codes by company,
+each figure opened into its rows — in the company's currency, the rate, translated, eliminated, consolidated —, and
+exported as XLSX; the consolidation prints as a PDF with its figures and pairs. The posted lines behind a figure:
+
+```http
+GET /api/v1/accounting/consolidations/4/entries?company=2&code=GROUP-COST
+```
+
+```json
+{ "consolidation": 4, "company": 2, "code": "GROUP-COST",
+  "entries": [{ "move": "MISC/2026/00003", "date": "2026-01-15", "account": "6000", "partner": "Padma Traders",
+                "label": "Purchase", "balance": "100.00" }] }
+```
+
+**Close** keeps the figures; a closed consolidation is not computed again. Computing and reading entries is for an
+Administrator, or an Accounting manager allowed in **every** company of the consolidation — a company's books are
+never shown through the group to someone not allowed in it. Equity is translated at the closing rate, so the
+reserve comes from income and expenses alone.

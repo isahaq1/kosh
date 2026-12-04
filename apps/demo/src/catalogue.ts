@@ -2,6 +2,7 @@
 import { accountAsset } from '@kosh/account_asset';
 import { accountBudget } from '@kosh/account_budget';
 import { accountCheque } from '@kosh/account_cheque';
+import { accountConsolidation } from '@kosh/account_consolidation';
 import { accountDeferral } from '@kosh/account_deferral';
 import { accounting } from '@kosh/accounting';
 import { appointment } from '@kosh/appointment';
@@ -221,6 +222,7 @@ export function demoCatalogue(): KoshModule[] {
     accountAsset,
     accountDeferral,
     accountCheque,
+    accountConsolidation,
     saleAccount,
     purchaseAccount,
     accountBudget,

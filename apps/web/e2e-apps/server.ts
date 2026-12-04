@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { accountAsset } from '@kosh/account_asset';
 import { accountBudget } from '@kosh/account_budget';
 import { accountCheque } from '@kosh/account_cheque';
+import { accountConsolidation } from '@kosh/account_consolidation';
 import { accountDeferral, deferralWorker } from '@kosh/account_deferral';
 import { accountPortal } from '@kosh/account_portal';
 import { accounting } from '@kosh/accounting';
@@ -339,6 +340,7 @@ const CATALOGUE = [
   accountAsset,
   accountDeferral,
   accountCheque,
+  accountConsolidation,
   accountBudget,
   l10nBdPayroll,
   l10nBdPos,
@@ -980,6 +982,15 @@ const support = (await as('rahim', 'POST', '/api/v1/models/account.move', {
   },
 })) as { id: number };
 await as('rahim', 'POST', `/api/v1/models/account.move/${support.id}/transitions/post`);
+// A consolidation of the company on its own, this year: Consolidations has something to compute (RFC 0041 item 8).
+const thisYear = new Date().getFullYear();
+await as('dina', 'POST', '/api/v1/models/account.consolidation', {
+  name: 'E2E group',
+  currency: bdt?.id,
+  dateFrom: `${thisYear}-01-01`,
+  dateTo: `${thisYear}-12-31`,
+  members: { create: [{ company, share: '100' }] },
+});
 // A cheque book of the bank journal: Cheques has leaves to give (RFC 0041 item 8).
 const bnk = journals.find((j) => j.code === 'BNK') as { id: number };
 await as('dina', 'POST', '/api/v1/models/account.cheque.book', {

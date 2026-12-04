@@ -121,6 +121,7 @@ test('every app with demo data loaded it, once', async () => {
     'account_asset',
     'account_budget',
     'account_cheque',
+    'account_consolidation',
     'account_deferral',
     'accounting',
     'appointment',
@@ -223,7 +224,7 @@ test('every app with demo data loaded it, once', async () => {
     text: 'SELECT count(*)::text AS n FROM kosh_module WHERE demo_at IS NOT NULL',
     params: [],
   });
-  expect(Number(marks[0]?.n)).toBe(77);
+  expect(Number(marks[0]?.n)).toBe(78);
 });
 
 test('the salesperson sees the orders and the invoices made from them; the buyer the approvals', async () => {
@@ -334,6 +335,10 @@ test('projects, tasks and the timesheets of their authors; the service products 
  * anyone who opens the demo.
  */
 const EMPTY_BY_NATURE: Readonly<Record<string, string>> = {
+  account_consolidation_pair:
+    'inter-company balances need a group of companies; the demo is one company',
+  consolidation_partner:
+    'contacts standing for another company need a group of companies; the demo is one',
   stock_scan: 'a scan is what a device sends from the Scanner',
   account_followup_sent: 'a reminder sent needs email or texts configured',
   account_followup_sent_move_rel: 'a reminder sent needs email or texts configured',
