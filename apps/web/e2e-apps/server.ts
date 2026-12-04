@@ -993,6 +993,11 @@ const support = (await as('rahim', 'POST', '/api/v1/models/account.move', {
   },
 })) as { id: number };
 await as('rahim', 'POST', `/api/v1/models/account.move/${support.id}/transitions/post`);
+// Paid at once: Accounting's tests expect Bengal Steel's invoice to be the only one open.
+await as('rahim', 'POST', '/api/v1/accounting/payments/register', {
+  moves: [support.id],
+  journal: (journals.find((j) => j.code === 'BNK') as { id: number }).id,
+});
 // A consolidation of the company on its own, this year: Consolidations has something to compute (RFC 0041 item 8).
 const thisYear = new Date().getFullYear();
 await as('dina', 'POST', '/api/v1/models/account.consolidation', {
