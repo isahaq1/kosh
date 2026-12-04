@@ -350,6 +350,14 @@ function Lines({
 }
 
 /** Every field node of a sheet, in order (groups, pages and loose fields; not line columns). */
+/**
+ * A field the person must fill. Shutro reports every to-many relation as required — a set is never null, only
+ * empty —, so an empty one is not missing unless its view node says so (`requiredWhen`).
+ */
+function mustFill(field: ViewField): boolean {
+  return field.required && field.kind !== 'many2many' && field.kind !== 'one2many';
+}
+
 function flatFieldNodes(nodes: readonly FormNode[]): FieldNode[] {
   return nodes.flatMap((n) =>
     n.kind === 'field'
@@ -810,7 +818,7 @@ export function FormView({
           <Explain model={model} target={{ field: node.field }}>
             {node.label ?? field.label}
           </Explain>
-          {(field.required || holds(node.requiredWhen, values, env)) && !readonly ? (
+          {(mustFill(field) || holds(node.requiredWhen, values, env)) && !readonly ? (
             <span aria-hidden className="text-danger">
               {' '}
               *
@@ -1003,7 +1011,7 @@ export function FormView({
           return (
             meta !== undefined &&
             !meta.readonly &&
-            (meta.required || holds(n.requiredWhen, values, env)) &&
+            (mustFill(meta) || holds(n.requiredWhen, values, env)) &&
             (v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0))
           );
         })
