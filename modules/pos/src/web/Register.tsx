@@ -359,6 +359,24 @@ const MULTIPLY = /^(\d+(?:[.,]\d+)?)\*(.*)$/;
 const SET_QUANTITY = /^\*(\d+(?:[.,]\d+)?)$/;
 const numberOf = (text: string): number => Number(text.replace(',', '.'));
 
+/**
+ * The scan box takes the focus back a moment later (after a dialog closed, a line chosen) — never from another box
+ * the cashier went to meanwhile, such as a refund's reason or the customer: what they type stays where they type it.
+ */
+function focusScan(search: { readonly current: HTMLInputElement | null }): void {
+  setTimeout(() => {
+    const typing = document.activeElement;
+    if (
+      typing instanceof HTMLElement &&
+      typing !== search.current &&
+      ['INPUT', 'TEXTAREA', 'SELECT'].includes(typing.tagName) &&
+      typing.closest('[role="dialog"]') === null
+    )
+      return;
+    search.current?.focus();
+  }, 60);
+}
+
 export function Register({ api }: PageProps): ReactElement {
   const { t } = useTranslation('pos');
   const { format, offline } = useKosh();
@@ -524,9 +542,7 @@ export function Register({ api }: PageProps): ReactElement {
   const [category, setCategory] = useState<string | null>(null);
   const customerBox = useRef<HTMLInputElement>(null);
   // After a dialog closed (it gives the focus back to what had it before): the scan box again.
-  const backToScan = (): void => {
-    setTimeout(() => search.current?.focus(), 60);
-  };
+  const backToScan = (): void => focusScan(search);
   // The same item scanned again adds to its line; the line becomes the selected one.
   const add = (p: Product, quantity = 1): void => {
     setCart((lines) => {
@@ -551,7 +567,7 @@ export function Register({ api }: PageProps): ReactElement {
     () => ({
       select: (id) => {
         setSelected(id);
-        setTimeout(() => search.current?.focus(), 60);
+        focusScan(search);
       },
       setQuantity: (id, quantity) =>
         setCart((lines) => lines.map((l) => (l.product.id === id ? { ...l, quantity } : l))),
@@ -559,9 +575,7 @@ export function Register({ api }: PageProps): ReactElement {
         setCart((lines) => lines.filter((l) => l.product.id !== id));
         setSelected((s) => (s === id ? null : s));
       },
-      backToScan: () => {
-        setTimeout(() => search.current?.focus(), 60);
-      },
+      backToScan: () => focusScan(search),
     }),
     [],
   );

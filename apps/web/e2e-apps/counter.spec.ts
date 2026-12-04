@@ -66,6 +66,9 @@ test('a shop, a session, a sale paid in cash, the session closed', async ({ page
   const soldAs = (await sold(page).textContent()) ?? '';
   // The sale taken back, with its reason: a negative sale in the same session.
   await page.getByLabel('Why it comes back').fill('Wrong item');
+  // What is typed stays in the box typed into: the scan box does not take the focus back from it.
+  await expect(page.getByLabel('Why it comes back')).toHaveValue('Wrong item');
+  await expect(page.getByRole('combobox', { name: 'Search or scan' })).toHaveValue('');
   await page.getByRole('button', { name: 'Refund', exact: true }).click();
   await expect(sold(page)).toContainText(/-|−/);
   await expect(sold(page)).not.toHaveText(soldAs);
