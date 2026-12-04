@@ -82,6 +82,7 @@ const PACKAGES = [
   'helpdesk',
   'account_asset',
   'account_deferral',
+  'account_cheque',
   'account_budget',
   'sale_project',
   'project_account',

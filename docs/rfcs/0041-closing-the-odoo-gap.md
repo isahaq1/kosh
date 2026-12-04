@@ -793,6 +793,22 @@ Built as designed, in `modules/account_deferral` (a bridge installed with Accoun
 - Found on the way: a new customer invoice opened in the browser failed on the server — the payment details
   were computed before the invoice had a currency. Fixed in Accounting, with a test.
 
+### Implementation notes — item 8, part 2: cheques (2026-12-04)
+
+Built as designed, in `modules/account_cheque` (a bridge installed with Accounting):
+
+- `account.cheque.book` (of a bank journal, numbers and digits), `account.cheque` (issued or received, a state per
+  step: draft, issued, handed over, in hand, deposited, cleared, bounced, cancelled), `account.cheque.deposit`.
+- `books.ts`, as the system: `takeNumbers` (the lowest free leaf, or a typed free one; numbers typed on drafts are
+  not taken), `settle` (a payment per cheque whose date has come, in its bank journal, matched with what it pays,
+  once), `undo` (the payment unmatched, reversed and matched with its reversal), `noteBounce`,
+  `chequeProposals` / `clearByLine` / `clearStatement` (the statement line matched with the cheque's own payment).
+- The register is the cheque list with its calendar and filters, exported like any list, rather than a report of
+  its own.
+- Found on the way: the record rail listed every empty to-many relation as "to fill in" (and its label had the
+  required star) on every form — Shutro reports to-many relations as required because a set is never null. The
+  form now counts only fields that can be empty, unless their view node says `requiredWhen`.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

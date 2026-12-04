@@ -1,6 +1,7 @@
 /** The demo's catalogue: every framework app and business app, with the bridges the planner proposes. */
 import { accountAsset } from '@kosh/account_asset';
 import { accountBudget } from '@kosh/account_budget';
+import { accountCheque } from '@kosh/account_cheque';
 import { accountDeferral } from '@kosh/account_deferral';
 import { accounting } from '@kosh/accounting';
 import { appointment } from '@kosh/appointment';
@@ -219,6 +220,7 @@ export function demoCatalogue(): KoshModule[] {
     approvals,
     accountAsset,
     accountDeferral,
+    accountCheque,
     saleAccount,
     purchaseAccount,
     accountBudget,

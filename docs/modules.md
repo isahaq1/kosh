@@ -2907,3 +2907,43 @@ months of insurance. Nothing else is asked.
 *Accounting › Deferrals* lists the schedules — the amount, what is recognised, what is still deferred, running,
 recognised in full or stopped — with their months and entries; *Reporting › Deferred by month* is the pivot of
 what each month recognises. Schedules and their months are the system's: nobody types or imports one.
+
+## Cheques
+
+`@kosh/account_cheque` is installed with Accounting. A cheque has a life, and the books follow it at each step.
+
+- **Cheque books** (*Accounting › Configuration › Cheque books*) belong to a bank journal and run from a first number
+  to a last one, printed with so many digits. An issued cheque takes the book's **lowest free leaf**, or the number
+  typed if it is a free leaf of the book; a leaf is used once, also by a cancelled cheque. A finished book says so.
+- **Issued cheques** (to a vendor): written as a draft with the partner, the amount and the bills they pay; *Issue*
+  takes the leaf, writes the partner's name as the payee unless another was typed, and the server makes the
+  **payment** in the book's bank journal, matched with the bills. Then *Handed over*, and *Cleared* when the bank
+  has paid it.
+- **Received cheques** (from a customer): the number printed on them, the bank they are drawn on, the invoices they
+  pay; *Receive* makes the payment. A **deposit slip** (*Accounting › Cheques › Deposit slips*) collects cheques
+  in hand for one bank journal; *Deposit* deposits each of them, and the slip prints with its total.
+- **Post-dated cheques**: a cheque dated later is **held**. Its payment is made on its own date, by the daily run
+  (or by an Accounting manager with `POST /api/v1/accounting/cheques/run` `{ "date": "2027-01-15" }`), never
+  twice; a bank takes no cheque before its date, so it is not deposited before either.
+- **Bounced or cancelled**, with the reason: the payment is unmatched from what it paid, **reversed** by a posted
+  entry and matched with it, so the bills or invoices are owed again. A bounce is noted on each invoice's chatter.
+- **Clearing from the bank statement**: a statement line of the bank journal proposes the cheques it may clear —
+  the ones whose number it names and whose amount it has are *certain* —
+
+  ```http
+  GET /api/v1/accounting/cheques/proposals?line=41
+  ```
+
+  ```json
+  { "line": 41, "proposals": [{ "cheque": 7, "number": "000501", "amount": "4000.00", "certain": true,
+    "reasons": ["cheque 000501 in the label", "the same amount", "the same partner"] }] }
+  ```
+
+  `POST …/clear-line` `{ "line": 41, "cheque": 7 }` matches the line with the cheque's **own payment** — no second
+  one is made — and clears the cheque on the line's date; `POST …/clear-statement` `{ "statement": 9 }` does that
+  for every line with exactly one certain cheque. Both need the reconcile permission.
+
+*Accounting › Cheques* holds the **register** — every cheque, where it stands, by day on the calendar, *Held
+(post-dated)* and *Not cleared yet* as filters, exported as XLSX like any list —, the cheques issued and received,
+and the deposit slips. Every cheque prints on the bank's leaf with the amount in words; the layout is placed in the
+document designer for the bank's paper.

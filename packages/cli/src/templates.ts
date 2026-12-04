@@ -47,6 +47,7 @@ export type AppName =
   | 'helpdesk'
   | 'account_asset'
   | 'account_deferral'
+  | 'account_cheque'
   | 'account_budget'
   | 'website_sale'
   | 'documents'
@@ -366,6 +367,13 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
       'Deferrals: a line for a period recognised month by month, to the day and the cent (in Accounting)',
     icon: '🔗',
     server: 'accountDeferral',
+    bridge: ['accounting'],
+  },
+  account_cheque: {
+    label:
+      'Cheques: books, issued and received cheques, post-dated ones held, deposit slips, clearing (in Accounting)',
+    icon: '🔗',
+    server: 'accountCheque',
     bridge: ['accounting'],
   },
   account_budget: {

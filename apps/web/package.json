@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@kosh/account_asset": "workspace:*",
+    "@kosh/account_cheque": "workspace:*",
     "@kosh/account_deferral": "workspace:*",
     "@kosh/account_budget": "workspace:*",
     "@kosh/accounting": "workspace:*",
