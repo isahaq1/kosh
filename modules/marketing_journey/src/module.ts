@@ -8,8 +8,16 @@
 import { marketingShutro } from '@kosh/marketing';
 import { emitting, HttpProblem } from '@kosh/server';
 import type { Module, ModuleBase } from '@kosh/server/orm';
-import { check, defineModel, defineModule, type Env, f, records } from './.kosh/bindings.js';
-import { startJourneys, stopJourneys } from './engine.js';
+import {
+  check,
+  compute,
+  defineModel,
+  defineModule,
+  type Env,
+  f,
+  records,
+} from './.kosh/bindings.js';
+import { startJourneys, stepCounts, stopJourneys } from './engine.js';
 
 const ALL = ['read', 'write', 'create', 'unlink'] as const;
 const READ = ['read'] as const;
@@ -84,13 +92,17 @@ export const MarketingJourney = defineModel('marketing.journey', {
               .filter(
                 (j) =>
                   [...j.steps].length === 0 ||
+                  // A branch names its message once both exist: by the start, it must.
+                  [...j.steps].some(
+                    (s) => s.kind === 'branch' && (s.condition === null || s.about === null),
+                  ) ||
                   (j.entry !== 'event' && j.list === null) ||
                   (j.entry === 'event' && (j.topic ?? '').trim() === ''),
               )
               .map((j) => j.id),
           ),
           message:
-            'A journey needs its steps, and its mailing list (who enters by a list) or its event (who enters by an event).',
+            'A journey needs its steps — each branch with what it looks for and in which message —, and its mailing list (who enters by a list) or its event (who enters by an event).',
           // The step campaigns started, the event checked against the catalogue — refused whole if one cannot be.
           after: records('marketing.journey', async (all): Promise<void> => {
             const env = all.env as unknown as Env;
@@ -128,14 +140,46 @@ export const MarketingJourneyStep = defineModel('marketing.journey.step', {
     sequence: f.integer({ default: 10, label: 'Order' }),
     name: f.char({ required: true, label: 'Step' }),
     kind: f.selection(
-      { send: 'Send', wait: 'Wait', tag: 'Tag the contact', end: 'End' },
+      { send: 'Send', wait: 'Wait', branch: 'Branch', tag: 'Tag the contact', end: 'End' },
       {
         required: true,
         default: 'send',
         label: 'Does',
-        help: 'Send a message, wait so long, give the contact a tag, or end the journey for the person. The next step follows by its order.',
+        help: 'Send a message, wait so long, branch on what the person did with an earlier message, give the contact a tag, or end the journey for the person. The next step follows by its order, or the one named under Then go to.',
       },
     ),
+    condition: f.selection(
+      { opened: 'Opened it', clicked: 'Clicked a link in it', bought: 'Bought since' },
+      {
+        label: 'If the person',
+        help: 'Of a branch: opened the message, clicked one of its links, or confirmed an order credited to its campaign (with Sales and Campaigns’ bridge).',
+      },
+    ),
+    about: f.many2one('marketing.journey.step', {
+      ondelete: 'restrict',
+      label: 'Of the message',
+      help: 'Of a branch: an earlier send step of this journey.',
+    }),
+    withinDays: f.integer({
+      default: 3,
+      label: 'Within days',
+      help: 'Of a branch: how long after that message the person has; they wait at the branch until they do it or the days are over.',
+    }),
+    ifYes: f.many2one('marketing.journey.step', {
+      ondelete: 'restrict',
+      label: 'If so, go to',
+      help: 'A later step; the next one when empty.',
+    }),
+    ifNo: f.many2one('marketing.journey.step', {
+      ondelete: 'restrict',
+      label: 'If not, go to',
+      help: 'A later step; the next one when empty.',
+    }),
+    goTo: f.many2one('marketing.journey.step', {
+      ondelete: 'restrict',
+      label: 'Then go to',
+      help: 'A later step to continue at instead of the next one: how a branch’s two ways meet again or one ends early.',
+    }),
     channel: f.selection(
       { email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp' },
       { default: 'email', label: 'Sent by', help: 'Of a send step: an email, or a text message.' },
@@ -159,12 +203,91 @@ export const MarketingJourneyStep = defineModel('marketing.journey.step', {
       help: 'The campaign that sends this step’s message and counts its opens and clicks, made when the journey starts.',
       ...system,
     }),
+    // What the step has seen so far, counted when read.
+    waiting: f.integer({
+      label: 'There now',
+      help: 'People whose next step this is.',
+      ...compute('marketing.journey.step', 'waiting', [], async (steps) => {
+        const counts = await stepCounts(steps.env as unknown as Env, steps.ids.map(Number));
+        for (const s of steps) s.waiting = counts.get(Number(s.id))?.waiting ?? 0;
+      }),
+    }),
+    reached: f.integer({
+      label: 'Reached',
+      help: 'People who passed this step.',
+      ...compute('marketing.journey.step', 'reached', [], async (steps) => {
+        const counts = await stepCounts(steps.env as unknown as Env, steps.ids.map(Number));
+        for (const s of steps) s.reached = counts.get(Number(s.id))?.reached ?? 0;
+      }),
+    }),
+    opened: f.integer({
+      label: 'Opened',
+      help: 'Of a send step: people who opened its message (or clicked in it).',
+      ...compute('marketing.journey.step', 'opened', [], async (steps) => {
+        const counts = await stepCounts(steps.env as unknown as Env, steps.ids.map(Number));
+        for (const s of steps) s.opened = counts.get(Number(s.id))?.opened ?? 0;
+      }),
+    }),
+    clicked: f.integer({
+      label: 'Clicked',
+      help: 'Of a send step: people who clicked a link in its message.',
+      ...compute('marketing.journey.step', 'clicked', [], async (steps) => {
+        const counts = await stepCounts(steps.env as unknown as Env, steps.ids.map(Number));
+        for (const s of steps) s.clicked = counts.get(Number(s.id))?.clicked ?? 0;
+      }),
+    }),
   },
   constraints: {
+    // Only forward: a journey has no loops, so every person reaches its end.
+    forward: {
+      ...check(
+        'marketing.journey.step',
+        ['about', 'ifYes', 'ifNo', 'goTo', 'sequence', 'journey'],
+        async (steps) => {
+          const loaded = [
+            ...(await steps.load({ about: true, ifYes: true, ifNo: true, goTo: true })),
+          ];
+          const place = (s: { sequence: number | null; id: unknown }) =>
+            [s.sequence ?? 0, Number(s.id)] as const;
+          const after = (a: readonly [number, number], b: readonly [number, number]) =>
+            a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
+          return loaded
+            .filter((s) => {
+              const here = place(s);
+              const later = [s.ifYes, s.ifNo, s.goTo].filter((t) => t !== null);
+              if (
+                later.some((t) => t?.journey.id !== s.journey.id || !after(place(t as never), here))
+              )
+                return true;
+              if (s.about === null) return false;
+              return (
+                s.about.journey.id !== s.journey.id ||
+                s.about.kind !== 'send' ||
+                !after(here, place(s.about as never))
+              );
+            })
+            .map((s) => s.id);
+        },
+      ),
+      message:
+        'Then go to, If so and If not name later steps of the same journey; a branch is about an earlier send step.',
+    },
     complete: {
       ...check(
         'marketing.journey.step',
-        ['kind', 'waitDays', 'waitHours', 'tags', 'channel', 'subject', 'body', 'text'],
+        [
+          'kind',
+          'waitDays',
+          'waitHours',
+          'tags',
+          'channel',
+          'subject',
+          'body',
+          'text',
+          'condition',
+          'about',
+          'withinDays',
+        ],
         async (steps) =>
           [...(await steps.load({ tags: true }))]
             .filter((s) =>
@@ -172,18 +295,20 @@ export const MarketingJourneyStep = defineModel('marketing.journey.step', {
                 ? (s.waitDays ?? 0) < 0 ||
                   (s.waitHours ?? 0) < 0 ||
                   (s.waitDays ?? 0) * 24 + (s.waitHours ?? 0) <= 0
-                : s.kind === 'tag'
-                  ? [...s.tags].length === 0
-                  : s.kind === 'send'
-                    ? s.channel === 'email'
-                      ? (s.subject ?? '').trim() === '' || (s.body ?? '').trim() === ''
-                      : (s.text ?? '').trim() === ''
-                    : false,
+                : s.kind === 'branch'
+                  ? (s.withinDays ?? 0) < 1
+                  : s.kind === 'tag'
+                    ? [...s.tags].length === 0
+                    : s.kind === 'send'
+                      ? s.channel === 'email'
+                        ? (s.subject ?? '').trim() === '' || (s.body ?? '').trim() === ''
+                        : (s.text ?? '').trim() === ''
+                      : false,
             )
             .map((s) => s.id),
       ),
       message:
-        'A send step has its subject and message (an email) or its text; a wait step waits some time; a tag step names its tags.',
+        'A send step has its subject and message (an email) or its text; a wait step waits some time; a branch gives at least a day; a tag step names its tags.',
     },
   },
 });
@@ -250,6 +375,12 @@ export const MarketingJourneyMove = defineModel('marketing.journey.move', {
       ...system,
     }),
     step: f.many2one('marketing.journey.step', { ondelete: 'set null', label: 'Step', ...system }),
+    delivery: f.many2one('marketing.delivery', {
+      ondelete: 'set null',
+      label: 'Message',
+      help: 'The message a send step queued: a branch looks at whether it was opened or clicked.',
+      ...system,
+    }),
     at: f.datetime({ required: true, label: 'At', ...system }),
     what: f.char({ required: true, size: 500, label: 'What happened', ...system }),
   },

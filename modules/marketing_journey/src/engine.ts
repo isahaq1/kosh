@@ -31,13 +31,19 @@ const at = (d: Date): string => d.toISOString();
 interface StepRow {
   readonly id: number;
   readonly name: string;
-  readonly kind: 'send' | 'wait' | 'tag' | 'end';
+  readonly kind: 'send' | 'wait' | 'branch' | 'tag' | 'end';
   readonly channel: string | null;
   readonly waitDays: number;
   readonly waitHours: number;
   readonly tags: readonly number[];
   readonly tagNames: string;
   readonly campaign: number | null;
+  readonly condition: 'opened' | 'clicked' | 'bought' | null;
+  readonly about: number | null;
+  readonly withinDays: number;
+  readonly ifYes: number | null;
+  readonly ifNo: number | null;
+  readonly goTo: number | null;
 }
 
 /** A journey's steps in their order. */
@@ -47,7 +53,7 @@ async function stepsOf(su: Env, journey: number): Promise<StepRow[]> {
       where: { journey } as never,
       order: ['sequence asc', 'id asc'],
     })
-  ).load({ tags: true, campaign: true });
+  ).load({ tags: true, campaign: true, about: true, ifYes: true, ifNo: true, goTo: true });
   return [...steps].map((s) => ({
     id: s.id as number,
     name: s.name,
@@ -58,6 +64,12 @@ async function stepsOf(su: Env, journey: number): Promise<StepRow[]> {
     tags: [...s.tags].map((t) => t.id as number),
     tagNames: [...s.tags].map((t) => String(t.name)).join(', '),
     campaign: (s.campaign?.id as number | undefined) ?? null,
+    condition: (s.condition ?? null) as StepRow['condition'],
+    about: (s.about?.id as number | undefined) ?? null,
+    withinDays: s.withinDays ?? 0,
+    ifYes: (s.ifYes?.id as number | undefined) ?? null,
+    ifNo: (s.ifNo?.id as number | undefined) ?? null,
+    goTo: (s.goTo?.id as number | undefined) ?? null,
   }));
 }
 
@@ -90,7 +102,15 @@ export async function startJourneys(env: Env, ids: readonly number[]): Promise<v
             `${j.topic} is not an event of an installed app.`,
           );
       }
-      for (const s of await stepsOf(su, j.id as number)) {
+      const steps = await stepsOf(su, j.id as number);
+      if (steps.some((x) => x.condition === 'bought') && !(await ordersCredited(su)))
+        throw new HttpProblem(
+          409,
+          'orders-not-credited',
+          'Orders are not credited to campaigns',
+          'A branch on what was bought needs Sales and the bridge that credits orders to campaigns (marketing_sale).',
+        );
+      for (const s of steps) {
         if (s.kind !== 'send' || s.campaign !== null) continue;
         const [step] = await su
           .model('marketing.journey.step')
@@ -306,6 +326,40 @@ async function enterFromLists(su: Env, company: number, now: Date): Promise<numb
   return entered;
 }
 
+/** The contact of each record: the record itself when it is a contact, else the value of its contact field. */
+async function contactsOf(
+  su: Env,
+  model: string,
+  contactField: string | null,
+  records: readonly number[],
+): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  if (records.length === 0) return out;
+  if (model === 'res.partner') {
+    for (const r of records) out.set(r, r);
+    return out;
+  }
+  const field = (contactField ?? 'partner').trim() || 'partner';
+  const rows = await (
+    su as unknown as {
+      model(name: string): {
+        browse(ids: readonly number[]): {
+          load(fields: readonly string[]): Promise<Iterable<Record<string, unknown>>>;
+        };
+      };
+    }
+  )
+    .model(model)
+    .browse(records)
+    .load([field]);
+  for (const r of rows) {
+    const value = r[field] as { id?: unknown } | number | null | undefined;
+    const contact = Number(typeof value === 'object' && value !== null ? value.id : value);
+    if (Number.isSafeInteger(contact) && contact > 0) out.set(Number(r['id']), contact);
+  }
+  return out;
+}
+
 /** The events of each running event journey past its position: the contact of each record, once. */
 async function enterFromEvents(su: Env, company: number, now: Date): Promise<number> {
   let entered = 0;
@@ -334,29 +388,7 @@ async function enterFromEvents(su: Env, company: number, now: Date): Promise<num
       const record = Number(payload?.id);
       if (Number.isSafeInteger(record) && record > 0) records.set(record, e.id);
     }
-    // The contact of each record: the record itself when it is a contact, else its contact field.
-    const field = (j.contactField ?? 'partner').trim() || 'partner';
-    const contactOf = new Map<number, number>();
-    if (j.eventModel === 'res.partner') for (const r of records.keys()) contactOf.set(r, r);
-    else {
-      const rows = await (
-        su as unknown as {
-          model(name: string): {
-            browse(ids: readonly number[]): {
-              load(fields: readonly string[]): Promise<Iterable<Record<string, unknown>>>;
-            };
-          };
-        }
-      )
-        .model(j.eventModel)
-        .browse([...records.keys()])
-        .load([field]);
-      for (const r of rows) {
-        const value = r[field] as { id?: unknown } | number | null | undefined;
-        const contact = Number(typeof value === 'object' && value !== null ? value.id : value);
-        if (Number.isSafeInteger(contact) && contact > 0) contactOf.set(Number(r['id']), contact);
-      }
-    }
+    const contactOf = await contactsOf(su, j.eventModel, j.contactField, [...records.keys()]);
     const contacts = new Map(
       [
         ...(await su
@@ -391,10 +423,44 @@ async function enterFromEvents(su: Env, company: number, now: Date): Promise<num
   return entered;
 }
 
+/** Whether orders can be credited to campaigns here: Sales with Campaigns' bridge installed. */
+export async function ordersCredited(su: Env): Promise<boolean> {
+  const [row] = await su.sql<{ there: boolean }>`
+    SELECT EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_name = 'sale_order' AND column_name = 'campaign_id') AS there`;
+  return row?.there === true;
+}
+
+/** What a person did with a message: opened it, clicked in it, or confirmed an order credited to its campaign. */
+async function didIt(
+  su: Env,
+  condition: 'opened' | 'clicked' | 'bought',
+  sent: { readonly delivery: number | null; readonly campaign: number | null; readonly at: Date },
+  partner: number | null,
+): Promise<boolean> {
+  if (condition === 'bought') {
+    if (partner === null || sent.campaign === null) return false;
+    const [row] = await su.sql<{ n: number }>`
+      SELECT count(*)::int AS n FROM sale_order
+       WHERE campaign_id = ${sent.campaign} AND partner_id = ${partner}
+         AND state IN ('sale', 'done') AND date_order >= ${sent.at}::date`;
+    return Number(row?.n ?? 0) > 0;
+  }
+  if (sent.delivery === null) return false;
+  const [d] = await su.sql<{ opened: boolean; clicked: boolean }>`
+    SELECT opened_at IS NOT NULL AS opened, clicked_at IS NOT NULL AS clicked
+      FROM marketing_delivery WHERE id = ${sent.delivery}`;
+  // A click is also an opening: the image that counts opens may be blocked.
+  return condition === 'opened' ? d?.opened === true || d?.clicked === true : d?.clicked === true;
+}
+
+/** How often a person waiting at a branch is looked at again. */
+const LOOK_AGAIN_MS = 3_600_000;
+
 /**
  * The participants whose time has come, moved on: a batch under a lock (another server takes others), each
- * running its steps until one waits or the journey ends for it. Returns how many moved and how many messages were
- * queued.
+ * running its steps until one waits — a wait, or a branch whose answer is not in yet — or the journey ends for it.
+ * Returns how many moved and how many messages were queued.
  */
 async function moveOn(
   su: Env,
@@ -417,26 +483,61 @@ async function moveOn(
       }>`SELECT key FROM marketing_suppression WHERE company_id = ${company}`
     ).map((r) => r.key),
   );
+  const ids = due.map((r) => Number(r.id));
   const participants = await su
     .model('marketing.journey.participant')
-    .browse(due.map((r) => Number(r.id)) as never)
+    .browse(ids as never)
     .load({ subscriber: true, step: true });
+  // The last message each send step queued for each of them: what a branch looks at.
+  const sentBefore = new Map<
+    string,
+    { delivery: number | null; campaign: number | null; at: Date }
+  >();
+  for (const r of await su.sql<{
+    participant: number;
+    step: number;
+    delivery: number | null;
+    campaign: number | null;
+    at: Date;
+  }>`
+    SELECT DISTINCT ON (m.participant_id, m.step_id)
+           m.participant_id AS participant, m.step_id AS step, m.delivery_id AS delivery,
+           d.campaign_id AS campaign, coalesce(d.sent_at, m.at) AS at
+      FROM marketing_journey_move m
+      JOIN marketing_delivery d ON d.id = m.delivery_id
+     WHERE m.participant_id = ANY(${ids}::bigint[])
+     ORDER BY m.participant_id, m.step_id, m.id DESC`)
+    sentBefore.set(`${r.participant}:${r.step}`, {
+      delivery: r.delivery === null ? null : Number(r.delivery),
+      campaign: r.campaign === null ? null : Number(r.campaign),
+      at: new Date(r.at),
+    });
   const stepsByJourney = new Map<number, StepRow[]>();
   const moves: Record<string, unknown>[] = [];
-  const deliveries: Record<string, unknown>[] = [];
+  const deliveries: { row: Record<string, unknown>; move: Record<string, unknown> }[] = [];
   const campaigns = new Set<number>();
   for (const p of participants) {
     const journey = p.journey.id as number;
     if (!stepsByJourney.has(journey)) stepsByJourney.set(journey, await stepsOf(su, journey));
     const steps = stepsByJourney.get(journey) ?? [];
-    let index = p.step === null ? steps.length : steps.findIndex((s) => s.id === p.step?.id);
+    const indexOf = (id: number | null, otherwise: number) => {
+      if (id === null) return otherwise;
+      const found = steps.findIndex((x) => x.id === id);
+      return found < 0 ? otherwise : found;
+    };
+    let index = p.step === null ? steps.length : steps.findIndex((x) => x.id === p.step?.id);
     if (index < 0) index = steps.length;
+    // Where the person was waiting when this move began: a branch says so once, not at every look.
+    const waitingAt = p.step?.id ?? null;
     let state: 'active' | 'done' | 'left' = 'active';
     let reason: string | null = null;
     let nextAt: Date | null = now;
-    const said = (step: StepRow | undefined, what: string) =>
-      moves.push({ participant: p.id, company, step: step?.id ?? null, at: now, what });
-    // At most every step once in one move: a journey has no loops.
+    const said = (step: StepRow | undefined, what: string): Record<string, unknown> => {
+      const move = { participant: p.id, company, step: step?.id ?? null, at: now, what };
+      moves.push(move);
+      return move;
+    };
+    // At most every step once in one move: steps only lead forward.
     for (let guard = 0; guard <= steps.length; guard += 1) {
       const step = steps[index];
       if (step === undefined) {
@@ -445,6 +546,7 @@ async function moveOn(
         said(undefined, 'Finished the journey.');
         break;
       }
+      const after = indexOf(step.goTo, index + 1);
       if (step.kind === 'end') {
         state = 'done';
         nextAt = null;
@@ -454,9 +556,40 @@ async function moveOn(
       if (step.kind === 'wait') {
         const hours = step.waitDays * 24 + step.waitHours;
         nextAt = new Date(now.getTime() + hours * 3_600_000);
-        index += 1;
+        index = after;
         said(step, `Waits until ${at(nextAt)}.`);
         break;
+      }
+      if (step.kind === 'branch') {
+        const about = steps.find((x) => x.id === step.about);
+        const sent = sentBefore.get(`${p.id}:${step.about}`);
+        const what =
+          step.condition === 'opened'
+            ? 'Opened'
+            : step.condition === 'clicked'
+              ? 'Clicked in'
+              : 'Bought after';
+        if (sent === undefined || step.condition === null) {
+          // Never sent that message (they joined after it, or it was skipped): the answer is no.
+          said(step, `No “${about?.name ?? ''}” was sent: not so.`);
+          index = indexOf(step.ifNo, index + 1);
+          continue;
+        }
+        if (await didIt(su, step.condition, sent, (p.partner?.id as number | undefined) ?? null)) {
+          said(step, `${what} “${about?.name ?? ''}”: so.`);
+          index = indexOf(step.ifYes, index + 1);
+          continue;
+        }
+        const deadline = new Date(sent.at.getTime() + step.withinDays * 86_400_000);
+        if (now < deadline) {
+          if (waitingAt !== step.id || guard > 0)
+            said(step, `Waits to see, until ${at(deadline)}.`);
+          nextAt = new Date(Math.min(deadline.getTime(), now.getTime() + LOOK_AGAIN_MS));
+          break;
+        }
+        said(step, `Not within ${step.withinDays} days: not so.`);
+        index = indexOf(step.ifNo, index + 1);
+        continue;
       }
       if (step.kind === 'tag') {
         if (p.partner !== null && step.tags.length > 0) {
@@ -466,7 +599,7 @@ async function moveOn(
             .write({ tags: { link: [...step.tags] } } as never);
           said(step, `Tagged “${step.tagNames}”.`);
         } else said(step, 'No contact to tag.');
-        index += 1;
+        index = after;
         continue;
       }
       // Send: to an address for the channel, unless the person said stop.
@@ -491,21 +624,26 @@ async function moveOn(
         said(step, `Left: ${why}`);
         break;
       }
+      const move = said(step, `Sent “${step.name}”.`);
       deliveries.push({
-        campaign: step.campaign,
-        company,
-        email: p.email,
-        phone: byText ? key : p.phone,
-        name: p.name,
-        language: p.language === 'bn' ? 'bn' : 'en',
-        subscriber: p.subscriber?.id ?? null,
-        partner: p.partner?.id ?? null,
-        variant: 'a',
-        state: 'queued',
+        move,
+        row: {
+          campaign: step.campaign,
+          company,
+          email: p.email,
+          phone: byText ? key : p.phone,
+          name: p.name,
+          language: p.language === 'bn' ? 'bn' : 'en',
+          subscriber: p.subscriber?.id ?? null,
+          partner: p.partner?.id ?? null,
+          variant: 'a',
+          state: 'queued',
+        },
       });
+      // A branch later in this same move sees it as just sent.
+      sentBefore.set(`${p.id}:${step.id}`, { delivery: null, campaign: step.campaign, at: now });
       campaigns.add(step.campaign as number);
-      said(step, `Sent “${step.name}”.`);
-      index += 1;
+      index = after;
     }
     await su
       .model('marketing.journey.participant')
@@ -517,13 +655,56 @@ async function moveOn(
         step: state === 'active' ? (steps[index]?.id ?? null) : (p.step?.id ?? null),
       } as never);
   }
-  if (deliveries.length > 0) await su.model('marketing.delivery').create(deliveries as never);
+  if (deliveries.length > 0) {
+    const made = await su.model('marketing.delivery').create(deliveries.map((d) => d.row) as never);
+    (made.ids as unknown as number[]).forEach((id, n) => {
+      const move = deliveries[n]?.move;
+      if (move !== undefined) move['delivery'] = id;
+    });
+  }
   if (moves.length > 0) await su.model('marketing.journey.move').create(moves as never);
   await su.flush();
   // Each campaign with people queued sends them, a job per run.
   for (const c of campaigns)
     await su.enqueue(SEND_JOB, { campaign: c }, { key: `${SEND_JOB}:${c}:j${now.getTime()}` });
   return { moved: participants.length, sent: deliveries.length };
+}
+
+/** For each step: people there now, people who passed it, and of its message who opened and who clicked. */
+export async function stepCounts(
+  env: Env,
+  ids: readonly number[],
+): Promise<Map<number, { waiting: number; reached: number; opened: number; clicked: number }>> {
+  const out = new Map<
+    number,
+    { waiting: number; reached: number; opened: number; clicked: number }
+  >();
+  if (ids.length === 0) return out;
+  const rows = await env.sql<{
+    id: number;
+    waiting: number;
+    reached: number;
+    opened: number;
+    clicked: number;
+  }>`
+    SELECT s.id,
+           (SELECT count(*)::int FROM marketing_journey_participant p
+             WHERE p.step_id = s.id AND p.state = 'active') AS waiting,
+           (SELECT count(DISTINCT m.participant_id)::int FROM marketing_journey_move m
+             WHERE m.step_id = s.id) AS reached,
+           (SELECT count(*)::int FROM marketing_delivery d
+             WHERE d.campaign_id = s.campaign_id AND (d.opened_at IS NOT NULL OR d.clicked_at IS NOT NULL)) AS opened,
+           (SELECT count(*)::int FROM marketing_delivery d
+             WHERE d.campaign_id = s.campaign_id AND d.clicked_at IS NOT NULL) AS clicked
+      FROM marketing_journey_step s WHERE s.id = ANY(${ids as number[]}::bigint[])`;
+  for (const r of rows)
+    out.set(Number(r.id), {
+      waiting: Number(r.waiting),
+      reached: Number(r.reached),
+      opened: Number(r.opened),
+      clicked: Number(r.clicked),
+    });
+  return out;
 }
 
 export interface Run {
@@ -538,4 +719,136 @@ export async function runJourneys(su: Env, company: number, now: Date = new Date
   const fromEvents = await enterFromEvents(su, company, now);
   const { moved, sent } = await moveOn(su, company, now);
   return { entered: fromLists + fromEvents, moved, sent };
+}
+
+export interface Preview {
+  readonly from: string;
+  readonly to: string;
+  /** Who would have entered in the window: people for a list, contacts for an event. */
+  readonly entered: number;
+  /** Events in the window (an event journey). */
+  readonly events: number;
+  readonly leftOut: {
+    readonly neverEmail: number;
+    readonly noAddress: number;
+    readonly noContact: number;
+  };
+  /** For each branch, how its message's earlier sends went: of those sent, how many did it. */
+  readonly branches: readonly {
+    readonly step: string;
+    readonly condition: string;
+    readonly sent: number;
+    readonly did: number;
+    readonly share: string | null;
+  }[];
+}
+
+/**
+ * What a journey would have done over the past `days`, sending nothing (RFC 0041 item 9): who would have entered —
+ * the list's joins, or the event's occurrences and their contacts —, who would have been left out at its first
+ * message and why, and for each branch how its message's earlier sends went, when it has some.
+ */
+export async function previewJourney(
+  su: Env,
+  id: number,
+  days: number,
+  now: Date = new Date(),
+): Promise<Preview> {
+  const [j] = await su
+    .model('marketing.journey')
+    .browse([id] as never)
+    .load({ list: true, company: true });
+  if (j === undefined) throw new HttpProblem(404, 'not-found', 'Not found', 'No such journey.');
+  const company = j.company.id as number;
+  const from = new Date(now.getTime() - days * 86_400_000);
+  const steps = await stepsOf(su, id);
+  const first = steps.find((x) => x.kind === 'send');
+  const byText = first !== undefined && first.channel !== 'email';
+  const never = new Set(
+    (
+      await su.sql<{
+        key: string;
+      }>`SELECT key FROM marketing_suppression WHERE company_id = ${company}`
+    ).map((r) => r.key),
+  );
+  let people: readonly { email: string | null; phone: string | null }[] = [];
+  let events = 0;
+  let noContact = 0;
+  if (j.entry !== 'event') {
+    if (j.list !== null)
+      people = await su.sql<{ email: string | null; phone: string | null }>`
+        SELECT email, phone FROM marketing_subscriber
+         WHERE list_id = ${j.list.id} AND state = 'subscribed'
+           AND (${j.entry === 'once'}::boolean OR created_at >= ${from})`;
+  } else {
+    const model = catalogue.get((j.topic ?? '').trim());
+    if (model !== undefined && (await outboxExists(su))) {
+      const rows = await su.sql<{ payload: unknown }>`
+        SELECT payload FROM shutro_outbox
+         WHERE topic = ${j.topic ?? ''} AND company_id = ${company} AND created_at >= ${from}`;
+      events = rows.length;
+      const records = new Set<number>();
+      for (const r of rows) {
+        const payload = (typeof r.payload === 'string' ? JSON.parse(r.payload) : r.payload) as {
+          id?: unknown;
+        } | null;
+        const record = Number(payload?.id);
+        if (Number.isSafeInteger(record) && record > 0) records.add(record);
+      }
+      const contactOf = await contactsOf(su, model, j.contactField, [...records]);
+      noContact = records.size - contactOf.size;
+      people = [
+        ...(await su
+          .model('res.partner')
+          .browse([...new Set(contactOf.values())] as never)
+          .load(['email', 'mobile', 'phone'])),
+      ].map((p) => ({ email: p.email ?? null, phone: p.mobile ?? p.phone ?? null }));
+    }
+  }
+  let neverEmail = 0;
+  let noAddress = 0;
+  for (const person of people) {
+    if (first === undefined) break;
+    const key = byText ? phoneKey(person.phone, null) : emailKey(person.email);
+    if (key === null) noAddress += 1;
+    else if (never.has(key) || (byText && never.has(emailKey(person.email) ?? ''))) neverEmail += 1;
+  }
+  const branches: Preview['branches'][number][] = [];
+  const credited = await ordersCredited(su);
+  for (const b of steps.filter((x) => x.kind === 'branch' && x.condition !== null)) {
+    const about = steps.find((x) => x.id === b.about);
+    if (about?.campaign === null || about === undefined) continue;
+    const [sent] = await su.sql<{ sent: number; opened: number; clicked: number }>`
+      SELECT count(*) FILTER (WHERE state = 'sent')::int AS sent,
+             count(*) FILTER (WHERE state = 'sent' AND (opened_at IS NOT NULL OR clicked_at IS NOT NULL))::int AS opened,
+             count(*) FILTER (WHERE state = 'sent' AND clicked_at IS NOT NULL)::int AS clicked
+        FROM marketing_delivery WHERE campaign_id = ${about.campaign}`;
+    let did = b.condition === 'opened' ? Number(sent?.opened ?? 0) : Number(sent?.clicked ?? 0);
+    if (b.condition === 'bought')
+      did = credited
+        ? Number(
+            (
+              await su.sql<{ n: number }>`
+                SELECT count(DISTINCT partner_id)::int AS n FROM sale_order
+                 WHERE campaign_id = ${about.campaign} AND state IN ('sale', 'done')`
+            )[0]?.n ?? 0,
+          )
+        : 0;
+    const total = Number(sent?.sent ?? 0);
+    branches.push({
+      step: b.name,
+      condition: b.condition as string,
+      sent: total,
+      did,
+      share: total === 0 ? null : ((did * 100) / total).toFixed(1),
+    });
+  }
+  return {
+    from: at(from),
+    to: at(now),
+    entered: people.length - neverEmail - noAddress,
+    events,
+    leftOut: { neverEmail, noAddress, noContact },
+    branches,
+  };
 }

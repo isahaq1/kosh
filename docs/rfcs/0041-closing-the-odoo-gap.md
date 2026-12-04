@@ -888,6 +888,18 @@ Built as designed, in `modules/marketing_journey` (installed with Campaigns):
   master data with an import template of their own.
 - Branches on opened, clicked and bought, the preview on past data and the journey's own screen are part 2.
 
+### Implementation notes — item 9, part 2: branches and the preview (2026-12-04)
+
+- Branch steps (opened, clicked, bought, within days, if so / if not) and *Then go to* on any step, forward only —
+  a constraint on save; a branch's message and condition are checked when the journey starts, since a branch and
+  the step it looks at are written together.
+- A send move keeps the message it queued; a branch reads its opening and clicks, or orders credited to its
+  campaign since the day it was sent (`sale_order.campaign_id`, looked for when the journey starts).
+- A person waiting at a branch is looked at again every hour until the days are over; the move says so once.
+- Per-step figures (there now, reached, opened, clicked) as fields computed when read.
+- The preview as `previewJourney` and its route, and a page of its own, *Preview a journey*, with English and
+  Bangla. Not a screen drawn as a flow: the form's lines with their figures carry the same information.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

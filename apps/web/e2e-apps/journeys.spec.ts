@@ -38,3 +38,16 @@ test('a journey started: the reader enters, is welcomed and waits', async ({ pag
   await expect(page.getByText('Sent “Welcome”.')).toBeVisible();
   await expect(page.getByText(/^Waits until /)).toBeVisible();
 });
+
+test('a journey previewed on the past: who would have entered', async ({ page }) => {
+  await signIn(page, 'dina');
+  await page.goto('/campaigns/a/marketing.action_journey_preview');
+  await expect(page.getByRole('heading', { name: 'Preview a journey' })).toBeVisible();
+  await page.getByLabel('Journey').selectOption({ label: 'E2E welcome' });
+  await page.getByLabel('Past days').fill('30');
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  const result = page.getByRole('region', { name: 'What it would have done' });
+  // The list's reader joined today: one person would have entered, nobody left out.
+  await expect(result.getByText('Would have entered')).toBeVisible();
+  await expect(result.locator('dd').first()).toHaveText('1');
+});

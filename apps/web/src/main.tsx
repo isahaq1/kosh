@@ -19,6 +19,7 @@ import { l10n_bdMessages, registerL10nBdWeb } from '@kosh/l10n_bd/web';
 import { l10n_inMessages, registerL10nInWeb } from '@kosh/l10n_in/web';
 import { livechatMessages, registerLivechatWeb } from '@kosh/livechat/web';
 import { mailMessages, registerMailWeb } from '@kosh/mail/web';
+import { marketingJourneyMessages, registerMarketingJourneyWeb } from '@kosh/marketing_journey/web';
 import { messagingMessages, registerMessagingWeb } from '@kosh/messaging/web';
 import { notifyMessages, registerNotifyWeb } from '@kosh/notify/web';
 import { payrollMessages, registerPayrollWeb } from '@kosh/payroll/web';
@@ -62,6 +63,7 @@ registerProjectWeb(registry);
 registerRecruitmentWeb(registry);
 registerStockWeb(registry);
 registerStockBarcodeWeb(registry);
+registerMarketingJourneyWeb(registry);
 registerPurchaseStockWeb(registry);
 registerStockAccountWeb(registry);
 registerEventWeb(registry);
@@ -92,6 +94,7 @@ const messages = {
   recruitment: recruitmentMessages,
   stock: stockMessages,
   stock_barcode: stockBarcodeMessages,
+  marketing_journey: marketingJourneyMessages,
   purchase_stock: purchaseStockMessages,
   stock_account: stockAccountMessages,
   event: eventMessages,

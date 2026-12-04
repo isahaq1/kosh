@@ -3016,3 +3016,20 @@ pause, resume and stop it.
   with the reason.
 - **Paused**, people wait where they are; **stopped**, they leave, nobody enters again, and the step campaigns
   finish once what was queued has gone out.
+
+### Branches and the preview
+
+- A **branch** step looks at an earlier send step's message: whether the person **opened** it, **clicked** one
+  of its links, or **bought** since — a confirmed order credited to its campaign, which needs Sales and Campaigns'
+  bridge (`marketing_sale`; a journey branching on it is refused at start without it). They have so many days:
+  done, they go to *If so, go to* at once; still not done, they **wait at the branch** (looked at again every
+  hour) until the days are over and go to *If not, go to*. Empty, either is the next step.
+- Any step may say **Then go to**: how a branch's two ways meet again, or one ends early. Every jump leads to a
+  later step of the same journey, so nobody goes round in circles.
+- Each step on the journey's form says who is **there now**, who **reached** it, and of its message who
+  **opened** and who **clicked**.
+- **Preview a journey** (*Campaigns › Preview a journey*, or `GET /api/v1/marketing/journeys/:id/preview?days=30`)
+  works out, sending nothing, what the journey would have done over the past days: who would have entered — the
+  list's joins, or the event's occurrences and their contacts —, who would have been left out at its first
+  message and why (the never-email list, no address, an event naming no contact), and for each branch how its
+  message went on the journey's earlier sends.

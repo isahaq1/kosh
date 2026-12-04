@@ -1,16 +1,23 @@
 /** Bangla for the module's labels, keyed by their English text (RFC 0023 §3.1; `pnpm i18n:extract`). */
 export const bn: Readonly<Record<string, string>> = {
-  'A journey needs its steps, and its mailing list (who enters by a list) or its event (who enters by an event).':
-    'জার্নির ধাপ লাগে, এবং তার মেইলিং তালিকা (তালিকা দিয়ে প্রবেশ হলে) বা তার ইভেন্ট (ইভেন্ট দিয়ে প্রবেশ হলে)।',
+  'A journey needs its steps — each branch with what it looks for and in which message —, and its mailing list (who enters by a list) or its event (who enters by an event).':
+    'জার্নির ধাপ লাগে — প্রতিটি শাখায় সে কী খোঁজে এবং কোন বার্তায় —, এবং তার মেইলিং তালিকা (তালিকা দিয়ে প্রবেশ হলে) বা তার ইভেন্ট (ইভেন্ট দিয়ে প্রবেশ হলে)।',
+  'A later step to continue at instead of the next one: how a branch’s two ways meet again or one ends early.':
+    'পরের ধাপের বদলে যে পরবর্তী ধাপে চলবে: এভাবে শাখার দুই পথ আবার মেলে বা একটি আগে শেষ হয়।',
+  'A later step; the next one when empty.': 'একটি পরবর্তী ধাপ; খালি থাকলে ঠিক পরেরটি।',
   'A list: its subscribers now and those who join later, or only those on it when the journey starts. An event: the contact of each record the event announces (an order confirmed, a ticket solved).':
     'তালিকা: এর বর্তমান গ্রাহক ও পরে যোগ দেওয়ারা, অথবা জার্নি শুরুর সময় যারা তালিকায় আছে কেবল তারা। ইভেন্ট: ইভেন্ট যে রেকর্ডের ঘোষণা দেয় তার প্রতিটির যোগাযোগ (একটি অর্ডার নিশ্চিত, একটি টিকিট সমাধান)।',
   'A named event of an installed app, such as sale.order.confirmed or helpdesk.ticket.solved.':
     'ইনস্টল করা অ্যাপের একটি নামযুক্ত ইভেন্ট, যেমন sale.order.confirmed বা helpdesk.ticket.solved।',
   'A person is in a journey once.': 'একজন ব্যক্তি একটি জার্নিতে একবারই থাকেন।',
-  'A send step has its subject and message (an email) or its text; a wait step waits some time; a tag step names its tags.':
-    'পাঠানোর ধাপে বিষয় ও বার্তা (ইমেইল) বা টেক্সট থাকে; অপেক্ষার ধাপ কিছু সময় অপেক্ষা করে; ট্যাগের ধাপ তার ট্যাগগুলো বলে।',
+  'A send step has its subject and message (an email) or its text; a wait step waits some time; a branch gives at least a day; a tag step names its tags.':
+    'পাঠানোর ধাপে বিষয় ও বার্তা (ইমেইল) বা টেক্সট থাকে; অপেক্ষার ধাপ কিছু সময় অপেক্ষা করে; শাখা অন্তত একদিন দেয়; ট্যাগের ধাপ তার ট্যাগগুলো বলে।',
   At: 'সময়',
+  'Bought since': 'এরপর কিনেছেন',
+  Branch: 'শাখা',
   Campaign: 'ক্যাম্পেইন',
+  Clicked: 'ক্লিক করেছেন',
+  'Clicked a link in it': 'এর লিংকে ক্লিক করেছেন',
   Company: 'কোম্পানি',
   Contact: 'যোগাযোগ',
   'Contact field': 'যোগাযোগের ঘর',
@@ -34,6 +41,9 @@ export const bn: Readonly<Record<string, string>> = {
   Finished: 'শেষ হয়েছে',
   Hours: 'ঘণ্টা',
   ID: 'আইডি',
+  'If not, go to': 'না হলে, যান',
+  'If so, go to': 'হলে, যান',
+  'If the person': 'যদি ব্যক্তি',
   'In the journey': 'জার্নিতে আছেন',
   'In the journey until its last step; left when the journey stopped or the person cannot be written to, with the reason.':
     'শেষ ধাপ পর্যন্ত জার্নিতে; জার্নি থামলে বা ব্যক্তিকে লেখা না গেলে কারণসহ বেরিয়ে যান।',
@@ -57,18 +67,34 @@ export const bn: Readonly<Record<string, string>> = {
   'Next step': 'পরের ধাপ',
   'Nobody is in a journey twice. A list journey takes its subscribers; an event journey the contact of each record the event announces, from the moment it starts.':
     'কেউ একটি জার্নিতে দুবার থাকেন না। তালিকার জার্নি তার গ্রাহকদের নেয়; ইভেন্টের জার্নি শুরুর মুহূর্ত থেকে ইভেন্ট যে রেকর্ডের ঘোষণা দেয় তার প্রতিটির যোগাযোগ নেয়।',
+  'Of a branch: an earlier send step of this journey.': 'শাখার: এই জার্নির আগের একটি পাঠানোর ধাপ।',
+  'Of a branch: how long after that message the person has; they wait at the branch until they do it or the days are over.':
+    'শাখার: সেই বার্তার পরে ব্যক্তি কতদিন পান; তা না করা বা দিন শেষ না হওয়া পর্যন্ত তারা শাখায় অপেক্ষা করেন।',
+  'Of a branch: opened the message, clicked one of its links, or confirmed an order credited to its campaign (with Sales and Campaigns’ bridge).':
+    'শাখার: বার্তা খুলেছেন, এর একটি লিংকে ক্লিক করেছেন, বা এর ক্যাম্পেইনে গণ্য একটি অর্ডার নিশ্চিত করেছেন (বিক্রয় ও ক্যাম্পেইনের সংযোগসহ)।',
   'Of a send step: an email, or a text message.': 'পাঠানোর ধাপের: ইমেইল, বা টেক্সট বার্তা।',
+  'Of a send step: people who clicked a link in its message.':
+    'পাঠানোর ধাপের: যারা এর বার্তার লিংকে ক্লিক করেছেন।',
+  'Of a send step: people who opened its message (or clicked in it).':
+    'পাঠানোর ধাপের: যারা এর বার্তা খুলেছেন (বা এতে ক্লিক করেছেন)।',
   'Of a tag step: the tags the contact is given.': 'ট্যাগের ধাপের: যোগাযোগকে যে ট্যাগগুলো দেওয়া হয়।',
   'Of an email: {{name}} and {{first_name}} are filled per person; links are counted when clicked.':
     'ইমেইলের: {{name}} ও {{first_name}} প্রতিজনের জন্য পূরণ হয়; লিংক ক্লিক হলে গণনা হয়।',
   'Of an SMS or WhatsApp step.': 'এসএমএস বা হোয়াটসঅ্যাপ ধাপের।',
+  'Of the message': 'যে বার্তার',
+  Opened: 'খুলেছেন',
+  'Opened it': 'এটি খুলেছেন',
   Order: 'ক্রম',
   'Page {{page}} of {{pages}}': 'পৃষ্ঠা {{page}} / {{pages}}',
   Participant: 'অংশগ্রহণকারী',
   Participants: 'অংশগ্রহণকারী',
   Pause: 'বিরতি দিন',
   Paused: 'বিরতিতে',
+  'People who passed this step.': 'যারা এই ধাপ পেরিয়েছেন।',
+  'People whose next step this is.': 'যাদের পরের ধাপ এটি।',
   Phone: 'ফোন',
+  'Preview a journey': 'জার্নির পূর্বদর্শন',
+  Reached: 'পৌঁছেছেন',
   'Records must reference shared records or records of their own company.':
     'রেকর্ডকে শেয়ার করা রেকর্ড বা নিজের কোম্পানির রেকর্ড উল্লেখ করতে হবে।',
   Resume: 'আবার চালু করুন',
@@ -76,8 +102,8 @@ export const bn: Readonly<Record<string, string>> = {
   'Running: people enter and move on every minute. Paused: they wait where they are. Stopped: they leave, and nobody enters again.':
     'চলমান: প্রতি মিনিটে মানুষ প্রবেশ করে ও এগিয়ে যায়। বিরতিতে: তারা যেখানে আছে সেখানে অপেক্ষা করে। থেমেছে: তারা বেরিয়ে যায়, আর কেউ প্রবেশ করে না।',
   Send: 'পাঠান',
-  'Send a message, wait so long, give the contact a tag, or end the journey for the person. The next step follows by its order.':
-    'একটি বার্তা পাঠান, এতক্ষণ অপেক্ষা করুন, যোগাযোগকে একটি ট্যাগ দিন, বা ব্যক্তির জন্য জার্নি শেষ করুন। পরের ধাপ তার ক্রম অনুযায়ী আসে।',
+  'Send a message, wait so long, branch on what the person did with an earlier message, give the contact a tag, or end the journey for the person. The next step follows by its order, or the one named under Then go to.':
+    'একটি বার্তা পাঠান, এতক্ষণ অপেক্ষা করুন, আগের বার্তায় ব্যক্তি কী করেছেন তা দেখে শাখায় যান, যোগাযোগকে ট্যাগ দিন, বা ব্যক্তির জন্য জার্নি শেষ করুন। পরের ধাপ তার ক্রম অনুযায়ী আসে, বা তারপর যান-এ লেখা ধাপটি।',
   'Sent by': 'যেভাবে পাঠানো',
   SMS: 'এসএমএস',
   Start: 'শুরু করুন',
@@ -103,8 +129,14 @@ export const bn: Readonly<Record<string, string>> = {
     'ইভেন্টের রেকর্ডের যে ঘর যোগাযোগের নাম দেয়: বেশিরভাগ নথিতে partner।',
   'The last event looked at: events from before the journey started never count, and none counts twice.':
     'সর্বশেষ দেখা ইভেন্ট: জার্নি শুরুর আগের ইভেন্ট কখনো গণনা হয় না, এবং কোনোটি দুবার নয়।',
+  'The message a send step queued: a branch looks at whether it was opened or clicked.':
+    'পাঠানোর ধাপ যে বার্তা সারিতে রেখেছে: শাখা দেখে এটি খোলা বা ক্লিক হয়েছে কি না।',
   'The person, once per journey: their address on a list, or their contact.':
     'ব্যক্তি, প্রতি জার্নিতে একবার: তালিকায় তার ঠিকানা, বা তার যোগাযোগ।',
+  'Then go to': 'তারপর যান',
+  'Then go to, If so and If not name later steps of the same journey; a branch is about an earlier send step.':
+    'তারপর যান, হলে ও না হলে একই জার্নির পরের ধাপ বলে; শাখা আগের একটি পাঠানোর ধাপ নিয়ে।',
+  'There now': 'এখন সেখানে',
   'Updated At': 'হালনাগাদের সময়',
   'Updated By': 'হালনাগাদ করেছেন',
   Wait: 'অপেক্ষা',
@@ -113,4 +145,5 @@ export const bn: Readonly<Record<string, string>> = {
   Who: 'কে',
   'Who enters': 'কে প্রবেশ করে',
   'Why they left': 'কেন বেরিয়ে গেছেন',
+  'Within days': 'দিনের মধ্যে',
 };

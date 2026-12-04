@@ -652,6 +652,7 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     label: 'Journeys: who enters, then send, wait and tag, nobody twice (in Campaigns)',
     icon: '🔗',
     server: 'marketingJourney',
+    web: 'registerMarketingJourneyWeb',
     bridge: ['marketing'],
   },
   marketing_sale: {

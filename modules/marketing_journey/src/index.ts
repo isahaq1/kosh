@@ -7,6 +7,7 @@
  *
  * - `POST /api/v1/marketing/journeys/run`  Campaigns managers: the company's journeys moved on now
  * - `GET  /api/v1/marketing/journeys/events`  the named events a journey can start from, with their records
+ * - `GET  /api/v1/marketing/journeys/:id/preview?days=30`  what it would have done over the past days, sending nothing
  */
 
 import { marketing } from '@kosh/marketing';
@@ -14,7 +15,7 @@ import { type DemoContext, defineModule } from '@kosh/modules-sdk';
 import { HttpProblem, type ModuleContext } from '@kosh/server';
 import { action, form, list, search } from '@kosh/views';
 import type { Env } from './.kosh/bindings.js';
-import { eventCatalogue, runJourneys, setEventCatalogue } from './engine.js';
+import { eventCatalogue, previewJourney, runJourneys, setEventCatalogue } from './engine.js';
 import {
   MarketingJourney,
   MarketingJourneyMove,
@@ -24,10 +25,14 @@ import {
 
 export {
   eventCatalogue,
+  ordersCredited,
+  type Preview,
+  previewJourney,
   type Run,
   runJourneys,
   setEventCatalogue,
   startJourneys,
+  stepCounts,
   stopJourneys,
 } from './engine.js';
 export {
@@ -84,6 +89,40 @@ function registerJourneyRoutes(context: ModuleContext): void {
       };
     }),
   );
+  app.get('/api/v1/marketing/journeys/:id/preview', async (request) => {
+    const id = Number((request.params as { id?: unknown }).id);
+    const asked = Number((request.query as { days?: unknown } | null)?.days ?? 30);
+    if (
+      !Number.isSafeInteger(id) ||
+      id <= 0 ||
+      !Number.isSafeInteger(asked) ||
+      asked < 1 ||
+      asked > 730
+    )
+      throw new HttpProblem(
+        400,
+        'invalid-query',
+        'Invalid request',
+        'A journey id, and days from 1 to 730.',
+      );
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        // The journey as the caller sees it: its rules decide whether it is theirs to preview.
+        const [mine] = await env
+          .model('marketing.journey')
+          .browse([id] as never)
+          .load({});
+        if (mine === undefined)
+          throw new HttpProblem(404, 'not-found', 'Not found', 'No such journey.');
+        return env.asSuperuser({ reason: 'journey previewed' }, (su) =>
+          previewJourney(su as unknown as Env, id, asked),
+        );
+      },
+      // Read-write: reading past the record rules as the system is itself audited.
+      { write: true },
+    );
+  });
   app.post('/api/v1/marketing/journeys/run', async (request) =>
     request.env(
       async (raw) => {
@@ -256,6 +295,11 @@ export const marketingJourney: ReturnType<typeof defineModule> = defineModule({
       label: 'Journey participants',
       views: ['list', 'form'],
     }),
+    'marketing.action_journey_preview': {
+      type: 'client',
+      page: 'marketing.JourneyPreview',
+      label: 'Preview a journey',
+    },
     'marketing.action_journey_moves': action(MarketingJourneyMove, {
       label: 'Journey moves',
       views: ['list'],
@@ -268,6 +312,13 @@ export const marketingJourney: ReturnType<typeof defineModule> = defineModule({
       label: 'Journeys',
       action: 'marketing.action_journeys',
       sequence: 15,
+    },
+    {
+      id: 'marketing.journey_preview',
+      parent: 'marketing.root',
+      label: 'Preview a journey',
+      action: 'marketing.action_journey_preview',
+      sequence: 15.5,
     },
     {
       id: 'marketing.journey_participants',
@@ -316,7 +367,17 @@ export const marketingJourney: ReturnType<typeof defineModule> = defineModule({
           { field: 'waitDays', id: 'step_days' },
           { field: 'waitHours', id: 'step_hours' },
           { field: 'tags', id: 'step_tags' },
+          { field: 'condition', id: 'step_condition' },
+          { field: 'about', id: 'step_about' },
+          { field: 'withinDays', id: 'step_within' },
+          { field: 'ifYes', id: 'step_if_yes' },
+          { field: 'ifNo', id: 'step_if_no' },
+          { field: 'goTo', id: 'step_go_to' },
           { field: 'campaign', id: 'step_campaign' },
+          { field: 'waiting', id: 'step_waiting' },
+          { field: 'reached', id: 'step_reached' },
+          { field: 'opened', id: 'step_opened' },
+          { field: 'clicked', id: 'step_clicked' },
         ]),
         k.group('run', ['startedAt', 'eventModel', 'position']),
       ],
@@ -347,6 +408,7 @@ export const marketingJourney: ReturnType<typeof defineModule> = defineModule({
           { field: 'at', id: 'move_at' },
           { field: 'step', id: 'move_step' },
           { field: 'what', id: 'move_what' },
+          { field: 'delivery', id: 'move_delivery' },
         ]),
       ],
     })),

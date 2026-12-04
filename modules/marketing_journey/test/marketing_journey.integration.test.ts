@@ -288,3 +288,195 @@ test('paused, nobody moves; stopped, whoever is in it leaves and its campaigns f
   expect((await call('GET', `${J}/${slow}?fields=name`, 'uma')).status).toBe(200);
   expect((await call('POST', '/api/v1/marketing/journeys/run', 'uma')).status).toBe(403);
 });
+
+/** The tracking pixel of the last mail to someone, opened as their mail client would. */
+const openLastMail = async (to: string) => {
+  const mail = [...memory.sent].reverse().find((m) => m.to === to);
+  const found = new RegExp(`${BASE}/api/v1/public/campaigns/o/[^"s]+`).exec(mail?.html ?? '');
+  expect(found, `an open pixel in the mail to ${to}`).not.toBeNull();
+  const res = await erp.host.server.app.inject({
+    method: 'GET',
+    url: (found as RegExpExecArray)[0].replace(BASE, ''),
+  });
+  expect(res.statusCode).toBeLessThan(400);
+};
+
+test('a branch on opened: who opened is thanked at once, the others are reminded when the days are over', async () => {
+  const made = await call('POST', J, 'mia', {
+    name: 'Offer',
+    entry: 'list',
+    list: ids['list'],
+    steps: {
+      create: [
+        {
+          sequence: 10,
+          name: 'Offer',
+          kind: 'send',
+          channel: 'email',
+          subject: 'Our offer',
+          body: '<p>Dear {{name}}, <a href="https://shop.test/offer">see it</a>.</p>',
+        },
+        { sequence: 20, name: 'Opened?', kind: 'branch', condition: 'opened', withinDays: 2 },
+        {
+          sequence: 30,
+          name: 'Thanks',
+          kind: 'send',
+          channel: 'email',
+          subject: 'Thanks for reading',
+          body: '<p>Dear {{name}}, thank you.</p>',
+        },
+        {
+          sequence: 40,
+          name: 'Reminder',
+          kind: 'send',
+          channel: 'email',
+          subject: 'Did you see it?',
+          body: '<p>Dear {{name}}, in case you missed it.</p>',
+        },
+        { sequence: 50, name: 'Done', kind: 'end' },
+      ],
+    },
+  });
+  expect(made.status, JSON.stringify(made.json)).toBe(201);
+  const offer = made.json.id as number;
+  const steps = Object.fromEntries(
+    (
+      await sql<{ id: number; name: string }>(
+        'SELECT id, name FROM marketing_journey_step WHERE journey_id = $1',
+        [offer],
+      )
+    ).map((s) => [s.name, Number(s.id)]),
+  ) as Record<string, number>;
+  const S = '/api/v1/models/marketing.journey.step';
+  // A jump only leads forward: back to the offer is refused.
+  expect(
+    (
+      await call('PATCH', `${S}/${steps['Opened?']}`, 'mia', {
+        about: steps['Offer'],
+        ifNo: steps['Offer'],
+      })
+    ).status,
+  ).toBeGreaterThanOrEqual(400);
+  // Opened: thanks, then straight to the end; not: the reminder.
+  expect(
+    (
+      await call('PATCH', `${S}/${steps['Opened?']}`, 'mia', {
+        about: steps['Offer'],
+        ifNo: steps['Reminder'],
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (await call('PATCH', `${S}/${steps['Thanks']}`, 'mia', { goTo: steps['Done'] })).status,
+  ).toBe(200);
+  expect((await call('POST', `${J}/${offer}/transitions/start`, 'mia')).status).toBe(200);
+  expect((await run()).json).toMatchObject({ entered: 4, sent: 3 });
+  await drain();
+  // Asha opens the offer; an hour later she is thanked and done, the others still wait.
+  await openLastMail('asha@example.com');
+  const hour = await runAt(new Date(Date.now() + 61 * 60_000));
+  expect(hour).toMatchObject({ moved: 3, sent: 1 });
+  await drain();
+  expect(memory.sent.filter((m) => m.subject === 'Thanks for reading').map((m) => m.to)).toEqual([
+    'asha@example.com',
+  ]);
+  // The days are over: the others are reminded.
+  const later = await runAt(new Date(Date.now() + 3 * 86_400_000));
+  expect(later).toMatchObject({ moved: 2, sent: 2 });
+  await drain();
+  expect(
+    mailsWith('Did you see it?')
+      .map((m) => m.to)
+      .sort(),
+  ).toEqual(['babul@example.com', 'dipu@example.com']);
+  const asha = await sql<{ what: string }>(
+    `SELECT m.what FROM marketing_journey_move m JOIN marketing_journey_participant p ON p.id = m.participant_id
+      WHERE p.journey_id = $1 AND p.email = 'asha@example.com' ORDER BY m.id`,
+    [offer],
+  );
+  expect(asha.map((m) => m.what)).toEqual([
+    'Entered: on the list Newsletter.',
+    'Sent “Offer”.',
+    expect.stringMatching(/^Waits to see, until /),
+    'Opened “Offer”: so.',
+    'Sent “Thanks”.',
+    'Ended at “Done”.',
+  ]);
+  // What each step has seen, on the form.
+  const counts = await call(
+    'GET',
+    `${S}?filter=${encodeURIComponent(JSON.stringify({ journey: offer }))}&fields=name,reached,waiting,opened&order=sequence+asc`,
+    'mia',
+  );
+  expect(counts.json.items.map((s: Json) => [s.name, s.reached, s.opened])).toEqual([
+    ['Offer', 4, 1],
+    ['Opened?', 3, 0],
+    ['Thanks', 1, 0],
+    ['Reminder', 2, 0],
+    ['Done', 3, 0],
+  ]);
+  ids['offer'] = offer;
+});
+
+test('a branch on what was bought needs Sales and its bridge to Campaigns', async () => {
+  const made = await call('POST', J, 'mia', {
+    name: 'Bought?',
+    entry: 'list',
+    list: ids['list'],
+    steps: {
+      create: [
+        {
+          sequence: 10,
+          name: 'Offer',
+          kind: 'send',
+          channel: 'email',
+          subject: 'Buy',
+          body: '<p>Buy.</p>',
+        },
+      ],
+    },
+  });
+  const [offer] = await sql<{ id: number }>(
+    'SELECT id FROM marketing_journey_step WHERE journey_id = $1',
+    [made.json.id],
+  );
+  expect(
+    (
+      await call('POST', '/api/v1/models/marketing.journey.step', 'mia', {
+        journey: made.json.id,
+        sequence: 20,
+        name: 'Bought?',
+        kind: 'branch',
+        condition: 'bought',
+        about: offer?.id,
+        withinDays: 7,
+      })
+    ).status,
+  ).toBe(201);
+  const refused = await call('POST', `${J}/${made.json.id}/transitions/start`, 'mia');
+  expect(refused.status).toBe(409);
+  expect(JSON.stringify(refused.json)).toContain('marketing_sale');
+});
+
+test('the preview: who would have entered, who would have been left out, how each branch went', async () => {
+  const welcome = await call(
+    'GET',
+    `/api/v1/marketing/journeys/${ids['welcome']}/preview?days=30`,
+    'uma',
+  );
+  expect(welcome.status, JSON.stringify(welcome.json)).toBe(200);
+  expect(welcome.json).toMatchObject({ entered: 3, leftOut: { neverEmail: 1, noAddress: 0 } });
+  const met = await call('GET', `/api/v1/marketing/journeys/${ids['met']}/preview?days=30`, 'mia');
+  expect(met.json).toMatchObject({ events: 4, entered: 1 });
+  const offer = await call(
+    'GET',
+    `/api/v1/marketing/journeys/${ids['offer']}/preview?days=30`,
+    'mia',
+  );
+  expect(offer.json.branches).toEqual([
+    { step: 'Opened?', condition: 'opened', sent: 3, did: 1, share: '33.3' },
+  ]);
+  expect(
+    (await call('GET', `/api/v1/marketing/journeys/${ids['offer']}/preview?days=0`, 'mia')).status,
+  ).toBe(400);
+});
