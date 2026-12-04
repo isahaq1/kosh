@@ -123,6 +123,8 @@ test('the designer keeps what is typed while a save is on its way', async ({ pag
   await expect(text).toHaveValue('Second thought');
   await page.unroute(template);
   await save.click();
+  // Saved, not merely on its way: a button busy with a save is disabled too.
+  await expect(save).not.toHaveAttribute('aria-busy', 'true');
   await expect(save).toBeDisabled();
   await page.reload();
   await page.getByRole('button', { name: 'Purchase order', exact: true }).click();
