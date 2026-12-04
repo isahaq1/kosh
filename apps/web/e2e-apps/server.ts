@@ -67,6 +67,7 @@ import { createMemoryMailer, mailModule } from '@kosh/mail';
 import { maintenance } from '@kosh/maintenance';
 import { maintenanceStock } from '@kosh/maintenance_stock';
 import { configureCampaigns, marketing } from '@kosh/marketing';
+import { marketingJourney, runAllJourneys } from '@kosh/marketing_journey';
 import { marketingSale } from '@kosh/marketing_sale';
 import { installActivityTypes, messaging } from '@kosh/messaging';
 import { notify } from '@kosh/notify';
@@ -303,6 +304,7 @@ const CATALOGUE = [
   websiteHiring,
   saleCrm,
   marketingSale,
+  marketingJourney,
   elearningHr,
   saleCommissionPayroll,
   productionSubcontract,
@@ -442,6 +444,11 @@ crmWorker({ shutro: server.shutro }).start();
 hrReferralWorker({ shutro: server.shutro }).start();
 // A posted document's lines with a period get their schedules by this subscriber (RFC 0041 item 8).
 deferralWorker({ shutro: server.shutro }).start();
+// Journeys move on every two seconds here (the server's minute; schedules are off) (RFC 0041 item 9).
+setInterval(
+  () => void runAllJourneys({ shutro: server.shutro }).catch(() => undefined),
+  2_000,
+).unref();
 const auth = server.auth;
 if (auth === undefined) throw new Error('base is installed');
 const { company, admin } = await installBase(server.shutro, auth, {
@@ -990,6 +997,33 @@ await as('dina', 'POST', '/api/v1/models/account.consolidation', {
   dateFrom: `${thisYear}-01-01`,
   dateTo: `${thisYear}-12-31`,
   members: { create: [{ company, share: '100' }] },
+});
+// A list with a reader and a welcome journey drafted for it: Journeys has something to start (RFC 0041 item 9).
+const readers = (await as('dina', 'POST', '/api/v1/models/marketing.list', {
+  name: 'Journey readers',
+})) as { id: number };
+await as('dina', 'POST', '/api/v1/models/marketing.subscriber', {
+  list: readers.id,
+  email: 'journey.reader@example.test',
+  name: 'Journey Reader',
+});
+await as('dina', 'POST', '/api/v1/models/marketing.journey', {
+  name: 'E2E welcome',
+  entry: 'list',
+  list: readers.id,
+  steps: {
+    create: [
+      {
+        sequence: 10,
+        name: 'Welcome',
+        kind: 'send',
+        channel: 'email',
+        subject: 'Welcome',
+        body: '<p>Dear {{name}}, welcome.</p>',
+      },
+      { sequence: 20, name: 'A day', kind: 'wait', waitDays: 1 },
+    ],
+  },
 });
 // A cheque book of the bank journal: Cheques has leaves to give (RFC 0041 item 8).
 const bnk = journals.find((j) => j.code === 'BNK') as { id: number };

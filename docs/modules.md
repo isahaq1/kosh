@@ -2990,3 +2990,29 @@ GET /api/v1/accounting/consolidations/4/entries?company=2&code=GROUP-COST
 Administrator, or an Accounting manager allowed in **every** company of the consolidation — a company's books are
 never shown through the group to someone not allowed in it. Equity is translated at the closing rate, so the
 reserve comes from income and expenses alone.
+
+## Journeys
+
+`@kosh/marketing_journey` is installed with Campaigns (*Campaigns › Journeys*). A **journey** says who enters:
+
+- **everyone on a mailing list, and whoever joins it** later;
+- **everyone on a list when it starts**, once;
+- **each contact an event is about**: a named event of any installed app (`sale.order.confirmed`,
+  `helpdesk.ticket.solved`, …; `GET /api/v1/marketing/journeys/events` lists them) and the field of its record
+  that names the contact (`partner` on most documents). Only events after the journey started count.
+
+Its **steps** run in their order: **send** an email (subject and message, `{{name}}` and `{{first_name}}` filled
+per person) or a text, **wait** so many days and hours, **tag** the contact, **end**. Campaigns managers start,
+pause, resume and stop it.
+
+- A person is in a journey **once**: a list journey knows them by their address, an event journey by their
+  contact. Coming again is said on their record, not entered twice.
+- The server moves people on **every minute** (`POST /api/v1/marketing/journeys/run` does it now, for Campaigns
+  managers), a batch at a time under a lock; every move is on the participant's record with its time — entered,
+  sent, waits until, tagged, ended, left and why.
+- Each send step is a **campaign of its own**, made when the journey starts and marked as a journey's: Campaigns
+  sends it, counts its opens and clicks, honours unsubscribes and bounces and credits orders, as for any campaign.
+  Someone on the never-email list, unsubscribed, or without an address for the channel **leaves** at the step,
+  with the reason.
+- **Paused**, people wait where they are; **stopped**, they leave, nobody enters again, and the step campaigns
+  finish once what was queued has gone out.

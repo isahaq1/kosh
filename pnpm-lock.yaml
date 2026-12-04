@@ -179,6 +179,9 @@ importers:
       '@kosh/marketing':
         specifier: workspace:*
         version: link:../../modules/marketing
+      '@kosh/marketing_journey':
+        specifier: workspace:*
+        version: link:../../modules/marketing_journey
       '@kosh/marketing_sale':
         specifier: workspace:*
         version: link:../../modules/marketing_sale
@@ -710,6 +713,9 @@ importers:
       '@kosh/marketing':
         specifier: workspace:*
         version: link:../../modules/marketing
+      '@kosh/marketing_journey':
+        specifier: workspace:*
+        version: link:../../modules/marketing_journey
       '@kosh/marketing_sale':
         specifier: workspace:*
         version: link:../../modules/marketing_sale
@@ -2634,6 +2640,46 @@ importers:
         specifier: workspace:*
         version: link:../../packages/views
     devDependencies:
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+
+  modules/marketing_journey:
+    dependencies:
+      '@kosh/marketing':
+        specifier: workspace:*
+        version: link:../marketing
+      '@kosh/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+    devDependencies:
+      '@kosh/contacts':
+        specifier: workspace:*
+        version: link:../contacts
+      '@kosh/mail':
+        specifier: workspace:*
+        version: link:../../packages/mail
+      '@kosh/notify':
+        specifier: workspace:*
+        version: link:../../packages/notify
+      '@kosh/product':
+        specifier: workspace:*
+        version: link:../product
+      '@kosh/reporting':
+        specifier: workspace:*
+        version: link:../../packages/reporting
       '@kosh/settings':
         specifier: workspace:*
         version: link:../../packages/settings
@@ -5181,6 +5227,9 @@ importers:
       '@kosh/marketing':
         specifier: workspace:*
         version: link:../../modules/marketing
+      '@kosh/marketing_journey':
+        specifier: workspace:*
+        version: link:../../modules/marketing_journey
       '@kosh/marketing_sale':
         specifier: workspace:*
         version: link:../../modules/marketing_sale

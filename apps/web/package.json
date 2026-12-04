@@ -102,6 +102,7 @@
     "@kosh/fleet": "workspace:*",
     "@kosh/fleet_account": "workspace:*",
     "@kosh/marketing": "workspace:*",
+    "@kosh/marketing_journey": "workspace:*",
     "@kosh/marketing_sale": "workspace:*",
     "@kosh/repair": "workspace:*",
     "@kosh/repair_account": "workspace:*",

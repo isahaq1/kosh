@@ -154,6 +154,7 @@ test('every app with demo data loaded it, once', async () => {
     'maintenance',
     'maintenance_stock',
     'marketing',
+    'marketing_journey',
     'messaging',
     'notify',
     'payment',
@@ -224,7 +225,7 @@ test('every app with demo data loaded it, once', async () => {
     text: 'SELECT count(*)::text AS n FROM kosh_module WHERE demo_at IS NOT NULL',
     params: [],
   });
-  expect(Number(marks[0]?.n)).toBe(78);
+  expect(Number(marks[0]?.n)).toBe(79);
 });
 
 test('the salesperson sees the orders and the invoices made from them; the buyer the approvals', async () => {
@@ -335,6 +336,8 @@ test('projects, tasks and the timesheets of their authors; the service products 
  * anyone who opens the demo.
  */
 const EMPTY_BY_NATURE: Readonly<Record<string, string>> = {
+  marketing_journey_participant: 'a journey takes people once it runs, which needs a mail server',
+  marketing_journey_move: 'a journey takes people once it runs, which needs a mail server',
   account_consolidation_pair:
     'inter-company balances need a group of companies; the demo is one company',
   consolidation_partner:

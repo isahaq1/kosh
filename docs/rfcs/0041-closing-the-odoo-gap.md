@@ -872,6 +872,22 @@ Item 8 complete.
 2. Branches on opened, clicked and bought; pause and stop; the preview on past data; the journey's screen.
 3. `marketing_social`: accounts, adapters with the test adapter, posts scheduled and posted once per account.
 
+### Implementation notes — item 9, part 1: journeys (2026-12-04)
+
+Built as designed, in `modules/marketing_journey` (installed with Campaigns):
+
+- `marketing.journey` (entry by list, list once, or event; draft, running, paused, stopped), its steps (send,
+  wait, tag, end), participants unique per journey and key, and their moves.
+- `engine.ts`, as the system: list entrants found by SQL past those already in; event entrants read from Shutro's
+  outbox past the journey's own position (set when it starts, so earlier events never count), under a lock per
+  journey; participants due moved on in batches `FOR UPDATE SKIP LOCKED`, each send queued as a delivery on the
+  step's campaign and the campaign's send job enqueued.
+- In Campaigns: `journey` on campaigns and the `run` transition (Draft to Sending, a journey's step only, with the
+  same check of the channel's transport); a journey's campaign does not finish when its queue is empty.
+- Not as designed: a tag step gives tags as a many-to-many (several at once), so that contact tags need not be
+  master data with an import template of their own.
+- Branches on opened, clicked and bought, the preview on past data and the journey's own screen are part 2.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

@@ -90,6 +90,7 @@ export type AppName =
   | 'livechat_assistant'
   | 'calendar_sync'
   | 'sale_crm'
+  | 'marketing_journey'
   | 'marketing_sale'
   | 'elearning_hr'
   | 'sale_commission_payroll'
@@ -646,6 +647,12 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'saleCrm',
     bridge: ['sales', 'crm'],
+  },
+  marketing_journey: {
+    label: 'Journeys: who enters, then send, wait and tag, nobody twice (in Campaigns)',
+    icon: '🔗',
+    server: 'marketingJourney',
+    bridge: ['marketing'],
   },
   marketing_sale: {
     label: 'Bridge: orders credited to the campaign the customer clicked (Campaigns ↔ Sales)',
