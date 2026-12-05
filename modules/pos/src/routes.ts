@@ -20,6 +20,7 @@
  * - `POST /api/v1/counter/approvals`               `{ session, pin, action, reason }`: a manager allows, once
  * - `POST /api/v1/counter/sessions/:id/cash`       `{ kind, amount, reason, approval? }`: cash in or out
  * - `GET  /api/v1/counter/sessions/:id/report`     the X report while open, the Z report once closed (§7)
+ * - `GET  /api/v1/counter/orders/:id/receipt-lines` the receipt as text for the roll (the device bridge)
  */
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -32,6 +33,7 @@ import { HttpProblem, type ModuleContext, publicApiModels } from '@kosh/server';
 import { type Id, orm } from '@kosh/server/orm';
 import type { Env } from './.kosh/bindings.js';
 import type { SaleExtras } from './module.js';
+import { receiptLines } from './receipt-lines.js';
 
 const idOf = (value: unknown, what: string): number => {
   const id = Number(value);
@@ -173,6 +175,69 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
     return request.env(async (raw) => {
       const template = await receiptTemplateOf(raw as unknown as Env, id);
       return { id: template['id'], name: template['name'] };
+    });
+  });
+
+  // `GET /api/v1/counter/orders/:id/receipt-lines?width=42` (RFC 0041 item 10, part 3b): the receipt as lines of
+  // text for the till's roll, printed through the device bridge, and whether cash was paid (the drawer opens with
+  // it). A shop whose receipt is a template of its own (a Mushak 6.3 receipt) prints that template instead: 409.
+  app.get('/api/v1/counter/orders/:id/receipt-lines', async (request) => {
+    const id = idOf((request.params as { id?: unknown }).id, 'id');
+    const width = Number((request.query as { width?: unknown }).width ?? 42);
+    if (!Number.isInteger(width) || width < 32 || width > 64)
+      throw new HttpProblem(400, 'invalid-input', 'Roll width', 'width: 32 to 64 characters.');
+    return request.env(async (raw) => {
+      const env = raw as unknown as Env;
+      const template = await receiptTemplateOf(env, id);
+      const [o] = await env
+        .model('pos.order')
+        .browse([id as never])
+        .load({
+          lines: true,
+          payments: { method: ['name'] },
+          session: { shop: ['name', 'receiptFooter'] },
+        });
+      if (o === undefined)
+        throw new HttpProblem(404, 'missing-record', 'Not found', 'No such sale.');
+      const [own] = await (
+        await env.model('report.template').search({ where: { key: 'pos.receipt' }, limit: 1 })
+      ).load([]);
+      if (own === undefined || template['id'] !== own.id)
+        throw new HttpProblem(
+          409,
+          'receipt-template',
+          'The receipt prints from its template',
+          'This shop prints its own receipt (such as a Mushak 6.3 receipt): it goes to the browser’s printer.',
+        );
+      const date = new Intl.DateTimeFormat('en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        ...(env.tz === undefined ? {} : { timeZone: env.tz }),
+      }).format(o.date);
+      const payments = [...o.payments];
+      return {
+        lines: receiptLines(
+          {
+            shop: o.session?.shop?.name ?? '',
+            name: o.name,
+            date,
+            refund: o.refundOf !== null && o.refundOf !== undefined,
+            lines: [...o.lines].map((l) => ({
+              name: l.name,
+              quantity: l.quantity.toString(),
+              priceUnit: l.priceUnit.toFixed(2),
+              subtotal: (l.subtotal ?? orm.toDecimal(0)).toFixed(2),
+            })),
+            total: (o.total ?? orm.toDecimal(0)).toFixed(2),
+            tax: (o.amountTax ?? orm.toDecimal(0)).toFixed(2),
+            payments: payments.map((p) => ({ method: p.method.name, amount: p.amount.toFixed(2) })),
+            change: (o.change ?? orm.toDecimal(0)).toFixed(2),
+            footer: o.session?.shop?.receiptFooter ?? null,
+          },
+          width,
+        ),
+        cash: payments.some((p) => p.kind === 'cash' && !p.amount.isZero()),
+      };
     });
   });
 

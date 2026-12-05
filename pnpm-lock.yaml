@@ -653,6 +653,9 @@ importers:
       '@kosh/crm':
         specifier: workspace:*
         version: link:../../modules/crm
+      '@kosh/device-bridge':
+        specifier: workspace:*
+        version: link:../../packages/device-bridge
       '@kosh/event':
         specifier: workspace:*
         version: link:../../modules/event

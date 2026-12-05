@@ -1,8 +1,15 @@
 /**
  * Counter end to end (RFC 0021): a manager makes a shop with a cash method; at the register a session opens with
  * the drawer's cash, a product is found, its quantity typed and sold, the cash prefilled and the sale confirmed,
- * then refunded with a reason; the session closes with the count.
+ * then refunded with a reason; the session closes with the count. The register paired with a simulated device
+ * bridge prints on its roll, opens its drawer for cash and reads its scale.
  */
+import {
+  simulatedDrawer,
+  simulatedPrinter,
+  simulatedScale,
+  startBridge,
+} from '@kosh/device-bridge';
 import { expect, type Page, test } from '@playwright/test';
 
 const PASSWORD = 'correct horse battery';
@@ -796,4 +803,108 @@ test('a method paid through a provider: the till shows a code, the customer pays
   await closing.getByLabel('If it differs, why').fill('E2E');
   await closing.getByRole('button', { name: 'Close the session' }).click();
   await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
+});
+
+test('the device bridge: paired once, a weight from the scale, the drawer for cash, the receipt on the roll (RFC 0041 item 10)', async ({
+  page,
+  baseURL,
+}) => {
+  // The bridge on "the till": simulated devices this test reads back.
+  const printer = simulatedPrinter();
+  const drawer = simulatedDrawer();
+  const scale = simulatedScale();
+  const bridge = await startBridge({
+    devices: { printer, drawer, scale },
+    origins: [new URL(baseURL ?? 'http://localhost:4174').origin],
+    port: 0,
+    pairingCode: '135790',
+  });
+  try {
+    await signIn(page, 'dina');
+    await page.goto('/counter/a/counter.action_register');
+    const shopButton = page.getByRole('button', { name: 'E2E Shop' });
+    await expect(shopButton.or(page.getByLabel('Cash in the drawer'))).toBeVisible();
+    if (await shopButton.isVisible()) await shopButton.click();
+    await page.getByLabel('Cash in the drawer').fill('500');
+    await page.getByRole('button', { name: 'Open the session' }).click();
+
+    // Paired with the code the bridge shows; a wrong one said in words.
+    await page.getByRole('button', { name: /^Device bridge/ }).click();
+    const pairing = page.getByRole('dialog', { name: 'Device bridge' });
+    await pairing.getByLabel('Bridge address').fill(bridge.url);
+    await pairing.getByLabel('Pairing code').fill('000000');
+    await pairing.getByRole('button', { name: 'Pair' }).click();
+    await expect(pairing.getByText('That is not the code the bridge shows.')).toBeVisible();
+    await pairing.getByLabel('Pairing code').fill('135790');
+    await pairing.getByRole('button', { name: 'Pair' }).click();
+    const devices = pairing.getByRole('list', { name: 'Devices' });
+    await expect(devices).toContainText('Simulated printer');
+    await expect(devices).toContainText('Simulated scale');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Device bridge · on' })).toBeVisible();
+
+    // F1: the selected line's quantity from the scale — refused while it moves, read once steady.
+    const scan = page.getByRole('combobox', { name: 'Search or scan' });
+    await scan.fill('Steel beam');
+    await scan.press('Enter');
+    const quantity = page.getByRole('textbox', { name: /Quantity of Steel beam/ });
+    await expect(quantity).toHaveValue('1');
+    await page.keyboard.press('F1');
+    await expect(page.getByText(/Nothing on the scale/)).toBeVisible();
+    scale.set({ kg: '1.250' });
+    await page.getByRole('button', { name: /^Weigh/ }).click();
+    await expect(quantity).toHaveValue('1.25');
+
+    // Paid in cash: the drawer opens; the receipt printed with the button goes to the roll.
+    await page.keyboard.press('F9');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Cash').focus();
+    await page.keyboard.press('Enter');
+    await expect(sold(page)).toContainText(/R\//);
+    await expect.poll(() => drawer.opened).toBe(1);
+    // This shop's receipts are Mushak 6.3 receipts: they print from their template through the browser.
+    const browserPrint = page.context().waitForEvent('page');
+    await page.getByRole('button', { name: 'Print the receipt' }).click();
+    await (await browserPrint).close();
+    expect(printer.printed).toHaveLength(0);
+    // The plain receipt goes to the roll.
+    const [shop] = (
+      (await (
+        await page.request.get(
+          `/api/v1/models/pos.shop?fields=name&filter=${encodeURIComponent(JSON.stringify({ name: 'E2E Shop' }))}`,
+        )
+      ).json()) as { items: { id: number }[] }
+    ).items;
+    const mushak = async (on: boolean) => {
+      const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+      const saved = await page.request.patch(`/api/v1/models/pos.shop/${shop?.id}`, {
+        headers: { 'x-csrf-token': csrf ?? '' },
+        data: { mushakReceipt: on },
+      });
+      expect(saved.status(), await saved.text()).toBeLessThan(300);
+    };
+    await mushak(false);
+    await page.getByRole('button', { name: 'Print the receipt' }).click();
+    await expect.poll(() => printer.printed.length).toBe(1);
+    await mushak(true);
+    const roll = Buffer.from(printer.printed[0] ?? new Uint8Array()).toString('latin1');
+    expect(roll).toContain('Steel beam');
+    expect(roll).toMatch(/TOTAL +[\d.]+/);
+    expect(roll).toContain('Receipt R/');
+
+    // Paired for good in this browser: still on after a reload.
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Device bridge · on' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close the session' }).click();
+    const closing = page.getByRole('dialog');
+    const expected = (await closing.getByText(/Cash expected in the drawer/).textContent()) ?? '';
+    await closing
+      .getByLabel('Cash counted')
+      .fill(expected.replace(/[^0-9.]/g, '').replace(/\.$/, ''));
+    await closing.getByLabel('If it differs, why').fill('E2E');
+    await closing.getByRole('button', { name: 'Close the session' }).click();
+    await expect(page.getByText(/closed: .* sold, difference/)).toBeVisible();
+  } finally {
+    await bridge.close();
+  }
 });

@@ -380,6 +380,30 @@ test('step 2: a closed session books one posted entry; the receipt goes by email
   expect(mailer.sent[0]?.html).toContain('Tea 500 g');
   expect(messenger.sent).toHaveLength(1);
   expect(messenger.sent[0]?.text).toContain('Total 500');
+  // The receipt for the till's roll (RFC 0041 item 10, part 3b): text lines the device bridge prints, and the
+  // drawer opened with it as cash was paid; a width beyond what a roll holds is refused.
+  const roll = await call(
+    'sam',
+    'GET',
+    `/api/v1/counter/orders/${sale.json.order.id}/receipt-lines`,
+  );
+  expect(roll.status, JSON.stringify(roll.json)).toBe(200);
+  expect(roll.json.cash).toBe(true);
+  const texts = (roll.json.lines as { text: string }[]).map((l) => l.text);
+  expect(texts[1]).toMatch(/^Receipt R/);
+  expect(texts.some((t) => t.startsWith('Tea 500 g'))).toBe(true);
+  expect(texts.find((t) => t.startsWith('TOTAL'))).toMatch(/ 500\.00$/);
+  expect(texts.every((t) => t.length <= 42)).toBe(true);
+  expect(roll.json.lines[0]).toMatchObject({ bold: true, center: true });
+  expect(
+    (
+      await call(
+        'sam',
+        'GET',
+        `/api/v1/counter/orders/${sale.json.order.id}/receipt-lines?width=90`,
+      )
+    ).status,
+  ).toBe(400);
 });
 
 test('step 3: a refund with its reason is a negative sale paid back, linked; only the own open session or a manager; the entry nets it', async () => {

@@ -38,6 +38,7 @@ export {
   PosShop,
   posShutro,
 } from './module.js';
+export { type ReceiptOnRoll, type RollLine, receiptLines } from './receipt-lines.js';
 export { type CounterOptions, registerCounterRoutes, type SaleInput } from './routes.js';
 
 /** Counter with explicit options (tests: a memory mailer and messenger for receipts). */

@@ -997,6 +997,24 @@ Built as designed, in `modules/pos_self_order` (installed with Restaurant):
 - Next (part 3b): the register pairs with it, prints receipts and opens the drawer through it, and reads weighed
   goods from its scale; without it, the browser's print dialog and typed weights as today.
 
+### Implementation notes — item 10, part 3b: the register through the device bridge (2026-12-05)
+
+- The register pairs this browser with the bridge (*Device bridge*: its address and the code it shows), the token
+  in the browser; the bridge keeps its tokens' hashes in a file so a till stays paired across restarts, and
+  forgets one on *Unpair*.
+- `GET /api/v1/counter/orders/:id/receipt-lines?width=` lays the receipt out on the server for a roll 32 to 64
+  characters wide — the shop, the reference and date, lines, total, taxes, payments, change and footer — and says
+  whether cash was paid; a shop with a receipt template of its own (Mushak 6.3) gets 409 and prints its template
+  through the browser.
+- Receipts go to the roll by the button or by themselves, the drawer kicked with the receipt for cash; the drawer
+  opens alone for cash sales, refunds and cash moves when no receipt prints; F1 weighs the selected line.
+- A browser test pairs the register with a simulated bridge (a wrong code refused), weighs, sells for cash, prints,
+  and stays paired after a reload. Real printers, drawers and scales still to certify; the bridge's text is ASCII.
+- Left over: the Mushak 6.3 receipt on the roll — `l10n_bd_pos` shops (Mushak by default) print through the
+  browser while the drawer and the scale already work through the bridge; it needs the BIN, each line's VAT and the
+  amount in words laid out for the roll by the localization.
+- Item 10 complete but for kiosks and the real devices' certification; next item 11 (carrier labels).
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

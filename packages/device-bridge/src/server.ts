@@ -2,17 +2,21 @@
  * The device bridge's local server (RFC 0041 item 10, part 3): on the till's computer, listening on 127.0.0.1 only.
  * The register's page reaches it from the browser: only the origins it is told (the Shutro ERP server's address)
  * are answered, and only after **pairing** — the code the bridge shows when it starts, typed once at the register,
- * gives that browser a token; a few wrong codes lock pairing until the bridge is started again.
+ * gives that browser a token; a few wrong codes lock pairing until the bridge is started again. With a token file,
+ * the tokens' SHA-256 hashes are kept there, so a register stays paired when the bridge starts again.
  *
  * - `POST /pair`    `{ code }` → `{ token }`
+ * - `POST /unpair`  this register's token forgotten
  * - `GET  /status`  the devices there
  * - `POST /print`   `{ lines: [{ text, bold?, center? }], cut?, kick? }` a receipt (and the drawer, for cash)
  * - `POST /drawer`  the cash drawer opened
  * - `GET  /weight`  `{ kg }` a stable weight, or `{ unstable }` why there is none
  */
-import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { dirname } from 'node:path';
 import type { Devices } from './devices.js';
 import { encodeReceipt, type ReceiptLine } from './escpos.js';
 
@@ -26,6 +30,8 @@ export interface BridgeOptions {
   readonly pairingCode?: string;
   /** Wrong codes before pairing is locked. */
   readonly attempts?: number;
+  /** Where the paired registers' token hashes are kept across restarts; in memory only without it. */
+  readonly tokenFile?: string;
 }
 
 export interface Bridge {
@@ -54,6 +60,22 @@ async function bodyOf(request: IncomingMessage): Promise<unknown> {
   return text === '' ? {} : JSON.parse(text);
 }
 
+const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex');
+
+/** The token hashes a token file keeps; none when there is no file yet. */
+async function savedTokens(file: string | undefined): Promise<string[]> {
+  if (file === undefined) return [];
+  try {
+    const saved = JSON.parse(await readFile(file, 'utf8')) as { tokens?: unknown };
+    return Array.isArray(saved.tokens)
+      ? saved.tokens.filter((t): t is string => typeof t === 'string' && /^[0-9a-f]{64}$/.test(t))
+      : [];
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ENOENT') return [];
+    throw e;
+  }
+}
+
 /** Lines as a receipt has them: text up to 64 characters, at most 200 lines. */
 function linesOf(value: unknown): ReceiptLine[] | null {
   if (!Array.isArray(value) || value.length === 0 || value.length > 200) return null;
@@ -69,7 +91,13 @@ function linesOf(value: unknown): ReceiptLine[] | null {
 /** Starts the bridge; resolves once it listens. */
 export async function startBridge(options: BridgeOptions): Promise<Bridge> {
   const pairingCode = options.pairingCode ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
-  const tokens = new Set<string>();
+  // The tokens' SHA-256 hashes: a token file read by somebody else pairs nobody.
+  const tokens = new Set<string>(await savedTokens(options.tokenFile));
+  const save = async (): Promise<void> => {
+    if (options.tokenFile === undefined) return;
+    await mkdir(dirname(options.tokenFile), { recursive: true });
+    await writeFile(options.tokenFile, JSON.stringify({ tokens: [...tokens] }), { mode: 0o600 });
+  };
   let wrong = 0;
   const allowedWrong = options.attempts ?? 5;
   const origins = new Set(options.origins.map((o) => o.replace(/\/+$/, '')));
@@ -132,12 +160,19 @@ export async function startBridge(options: BridgeOptions): Promise<Bridge> {
         return send(response, 401, { error: 'That is not the code the bridge shows.' }, origin);
       }
       const token = randomBytes(24).toString('base64url');
-      tokens.add(token);
+      tokens.add(hashOf(token));
+      await save();
       return send(response, 200, { token }, origin);
     }
     const bearer = String(request.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
-    if (bearer === '' || ![...tokens].some((t) => sameText(t, bearer)))
+    const hash = hashOf(bearer);
+    if (bearer === '' || ![...tokens].some((t) => sameText(t, hash)))
       return send(response, 401, { error: 'Pair this register with the bridge first.' }, origin);
+    if (path === '/unpair' && request.method === 'POST') {
+      tokens.delete(hash);
+      await save();
+      return send(response, 200, { unpaired: true }, origin);
+    }
     if (path === '/status' && request.method === 'GET')
       return send(
         response,

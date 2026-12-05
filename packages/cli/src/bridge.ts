@@ -6,6 +6,8 @@
  *   shutro-erp bridge --origin https://erp.example.com --printer tcp://192.168.1.50:9100
  *   shutro-erp bridge --origin http://localhost:5173 --simulate      a printer, drawer and scale that are not there
  */
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   type Devices,
@@ -24,6 +26,7 @@ const HELP = `shutro-erp bridge — the till's printer, drawer and scale for the
   --printer <where>   tcp://host:port of a network receipt printer (ESC/POS; port 9100 when left out)
   --drawer printer    the cash drawer on the printer's drawer port
   --simulate          a printer, drawer and scale that are not there: to try the register without them
+  --tokens <file>     where paired registers are remembered (default ~/.shutro-erp/bridge-tokens.json)
 `;
 
 /** The printer named on the command line: a network printer by its address. */
@@ -51,6 +54,7 @@ export async function runBridge(
       printer: { type: 'string' },
       drawer: { type: 'string' },
       simulate: { type: 'boolean' },
+      tokens: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -94,7 +98,8 @@ export async function runBridge(
         : {}),
     };
   }
-  const bridge = await startBridge({ devices, origins, port });
+  const tokenFile = values.tokens ?? join(homedir(), '.shutro-erp', 'bridge-tokens.json');
+  const bridge = await startBridge({ devices, origins, port, tokenFile });
   write(
     [
       `Device bridge on ${bridge.url}, for ${origins.join(', ')}`,
@@ -103,7 +108,8 @@ export async function runBridge(
       `  scale:   ${devices.scale?.name ?? 'none'}`,
       '',
       `Pairing code: ${bridge.pairingCode}`,
-      'Type it at the register (Pair the device bridge) — once per browser. Ctrl+C stops the bridge.',
+      'Type it at the register (Device bridge) — once per browser: it stays paired when the bridge starts again.',
+      'Ctrl+C stops the bridge.',
       '',
     ].join('\n'),
   );

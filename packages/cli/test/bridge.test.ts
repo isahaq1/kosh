@@ -2,17 +2,29 @@
  * `shutro-erp bridge` (RFC 0041 item 10, part 3): started with simulated devices it says where it listens and the
  * code to pair with, answers the page it was told, and stops when asked; without an origin it says what is missing.
  */
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { runBridge } from '../src/bridge.js';
 
 test('the bridge starts, shows its pairing code, answers the register’s page, and stops', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'bridge-cli-'));
   const out: string[] = [];
   let stop: () => void = () => undefined;
   const until = new Promise<void>((resolve) => {
     stop = resolve;
   });
   const running = runBridge(
-    ['--origin', 'https://erp.example.com', '--port', '18790', '--simulate'],
+    [
+      '--origin',
+      'https://erp.example.com',
+      '--port',
+      '18790',
+      '--simulate',
+      '--tokens',
+      join(dir, 'tokens.json'),
+    ],
     (text) => out.push(text),
     '.',
     until,
@@ -31,6 +43,7 @@ test('the bridge starts, shows its pairing code, answers the register’s page, 
   stop();
   expect(await running).toBe(0);
   expect(out.join('')).toContain('Device bridge stopped.');
+  await rm(dir, { recursive: true, force: true });
 });
 
 test('without the register’s address, or with a printer it cannot read, it says so', async () => {

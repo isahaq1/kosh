@@ -65,6 +65,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@kosh/cli": "workspace:*",
+    "@kosh/device-bridge": "workspace:*",
     "@playwright/test": "^1.55.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/react": "^19.1.0",

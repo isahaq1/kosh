@@ -137,3 +137,48 @@ test('too many wrong codes lock pairing until the bridge starts again', async ()
   // Three wrong in all: even the right code is refused now.
   expect((await ask('/pair', { method: 'POST', body: { code: '482913' } })).status).toBe(423);
 });
+
+test('with a token file a register stays paired when the bridge starts again, until it unpairs', async () => {
+  const { mkdtemp, readFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = await mkdtemp(join(tmpdir(), 'bridge-'));
+  const tokenFile = join(dir, 'nested', 'bridge.json');
+  const start = () =>
+    startBridge({
+      devices: { drawer },
+      origins: [ORIGIN],
+      port: 0,
+      pairingCode: '424242',
+      tokenFile,
+    });
+  const call = (b: Bridge, path: string, token: string, method = 'GET') =>
+    fetch(`${b.url}${path}`, {
+      method,
+      headers: { origin: ORIGIN, authorization: `Bearer ${token}` },
+    });
+  try {
+    const first = await start();
+    const paired = await fetch(`${first.url}/pair`, {
+      method: 'POST',
+      headers: { origin: ORIGIN, 'content-type': 'application/json' },
+      body: JSON.stringify({ code: '424242' }),
+    });
+    const { token } = (await paired.json()) as { token: string };
+    await first.close();
+    // Only the token's hash is kept.
+    const saved = await readFile(tokenFile, 'utf8');
+    expect(saved).not.toContain(token);
+    expect(JSON.parse(saved).tokens).toHaveLength(1);
+    const second = await start();
+    expect((await call(second, '/status', token)).status).toBe(200);
+    expect((await call(second, '/unpair', token, 'POST')).status).toBe(200);
+    expect((await call(second, '/status', token)).status).toBe(401);
+    await second.close();
+    const third = await start();
+    expect((await call(third, '/status', token)).status).toBe(401);
+    await third.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

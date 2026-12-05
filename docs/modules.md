@@ -3111,3 +3111,20 @@ npx shutro-erp bridge --origin http://localhost:5173 --simulate     # a printer,
   why there is none; `GET /status` names the devices.
 - Every driver has a **simulated** twin. Real devices are certified with the kit (RFC 0034 step 2) on the scale,
   drawer and printer RFC 0041 §3 asks for; scales on a serial port wait for that, with a serial library.
+- Paired registers are remembered as their tokens' SHA-256 hashes in `~/.shutro-erp/bridge-tokens.json`
+  (`--tokens` to put it elsewhere): a till stays paired when the bridge starts again; *Unpair* forgets it.
+
+**At the register.** *Device bridge* in the register's toolbar pairs this browser: the bridge's address
+(`http://127.0.0.1:8790`) and the code it shows; the token stays in this browser. Then:
+
+- receipts print on the roll — laid out by the server, `GET /api/v1/counter/orders/:id/receipt-lines?width=42`,
+  42 characters on an 80 mm roll — by the button or by themselves (*Print the receipt: By itself*), the drawer
+  opened with the receipt for a cash sale;
+- the drawer opens for every sale, refund and cash in or out paid in cash, also when no receipt is printed;
+- **F1** (*Weigh*) puts the scale's steady weight on the selected line; a moving scale is said in words;
+- a shop whose receipt is a template of its own (a Mushak 6.3 receipt, `l10n_bd_pos`) prints that template through
+  the browser, the drawer still opened through the bridge; text on the roll is ASCII until printers' code pages
+  are certified.
+
+Without a bridge, or when it does not answer, the register prints through the browser and weights are typed, as
+before; what the bridge refused is said in the register.

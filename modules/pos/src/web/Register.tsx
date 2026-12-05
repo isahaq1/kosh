@@ -19,6 +19,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { codeMatches, readScaleBarcode, type ScaleLayout } from '../barcodes.js';
+import { BridgeDialog, bridgeProblem, type RollLine, useBridge } from './Bridge.js';
 import { keptCatalogue, loadCatalogue } from './catalogue.js';
 import { type Figures, printFigures, ReportView } from './Report.js';
 
@@ -197,6 +198,7 @@ interface Sale {
   readonly change: string;
   /** A return (a negative sale), not a sale. */
   readonly refund?: boolean;
+  readonly payments?: readonly { readonly method: number; readonly amount: string }[];
   readonly lines?: readonly {
     readonly product: number;
     readonly name: string;
@@ -687,6 +689,22 @@ export function Register({ api }: PageProps): ReactElement {
     }, 150);
     return () => clearTimeout(timer);
   }, [sessionId]);
+  // The device bridge (RFC 0041 item 10, part 3b): the till's printer, drawer and scale, when paired.
+  const bridge = useBridge();
+  const [bridging, setBridging] = useState(false);
+  // F1: the selected line's quantity read from the scale (F8 is the notifications' key).
+  const weigh = (): void => {
+    const line = selectedLine;
+    if (line === undefined) return;
+    bridge
+      .weigh()
+      .then((kg) => {
+        setQuantity(line.product.id, kg);
+        setNotice(t('weighed', { name: line.product.name, kg: format.decimal(kg.toFixed(3)) }));
+        setError(null);
+      })
+      .catch((e: unknown) => setError(bridgeProblem(t, e)));
+  };
   // The register's keys (RFC 0040 §3): F2 customer, F3 browse, F4 quantity of the selected line, F9 pay.
   const keysRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keysRef.current = (e: KeyboardEvent) => {
@@ -701,7 +719,8 @@ export function Register({ api }: PageProps): ReactElement {
       cashMoving ||
       returning ||
       reporting ||
-      settingPin
+      settingPin ||
+      bridging
     )
       return;
     if (e.key === 'F2') {
@@ -728,6 +747,9 @@ export function Register({ api }: PageProps): ReactElement {
       setPin('');
       setPinProblem(null);
       setCashMoving(true);
+    } else if (e.key === 'F1' && selected !== null && bridge.devices?.scale) {
+      e.preventDefault();
+      weigh();
     } else if (e.key === 'F6') {
       e.preventDefault();
       setChecked(null);
@@ -987,7 +1009,10 @@ export function Register({ api }: PageProps): ReactElement {
         setOrigin(null);
         window.history.replaceState(null, '', window.location.pathname);
       }
-      if (r.order !== null && shop?.receiptPrinting === 'always') void printReceipt(r.order, true);
+      const cash = r.order !== null && paidCash(r.order);
+      if (r.order !== null && shop?.receiptPrinting === 'always')
+        void printReceipt(r.order, true, cash);
+      else if (cash) openDrawer();
       setCart([]);
       setAsked({});
       setTyped({});
@@ -1051,6 +1076,7 @@ export function Register({ api }: PageProps): ReactElement {
       }),
     onSuccess: (r) => {
       setLastSale(r.order);
+      if (paidCash(r.order)) openDrawer();
       setReturning(false);
       setBackQty({});
       setBackReason('');
@@ -1071,6 +1097,7 @@ export function Register({ api }: PageProps): ReactElement {
       }),
     onSuccess: (r) => {
       setLastSale(r.order);
+      if (paidCash(r.order)) openDrawer();
       setRefundReason('');
       setError(null);
       void queryClient.invalidateQueries({ queryKey: ['counter', 'session'] });
@@ -1090,9 +1117,36 @@ export function Register({ api }: PageProps): ReactElement {
     },
     onError: (e) => setError(e instanceof Error ? e.message : String(e)),
   });
+  // Whether a sale was paid, or paid back, in cash: the drawer opens for it.
+  const paidCash = (sale: Sale): boolean =>
+    (sale.payments ?? []).some(
+      (p) =>
+        Number(p.amount) !== 0 && shop?.methods.find((m) => m.id === p.method)?.kind === 'cash',
+    );
+  // The drawer opened through the bridge, when it has one; nothing otherwise.
+  const openDrawer = (): void => {
+    if (!bridge.devices?.drawer) return;
+    bridge.openDrawer().catch((e: unknown) => setError(bridgeProblem(t, e)));
+  };
+  // On the till's roll through the device bridge when it has a printer (`kick`: the drawer opened with it, for
+  // cash); otherwise — or when the shop prints a receipt of its own, such as a Mushak 6.3 receipt — the browser's.
   // `silent`: printed through a hidden frame on the register's printer — the browser's print dialog, or
   // none at all in kiosk printing — instead of a new tab (the shop's *Print the receipt: By itself*).
-  const printReceipt = async (sale: Sale, silent = false): Promise<void> => {
+  const printReceipt = async (sale: Sale, silent = false, kick = false): Promise<void> => {
+    if (bridge.devices?.printer) {
+      try {
+        const roll = await api.call<{ lines: RollLine[] }>(
+          'GET',
+          `/api/v1/counter/orders/${sale.id}/receipt-lines`,
+        );
+        await bridge.print(roll.lines, kick && Boolean(bridge.devices.drawer));
+        return;
+      } catch (e) {
+        const status = (e as { problem?: { status?: number } }).problem?.status;
+        if (status !== 409) setError(bridgeProblem(t, e));
+      }
+    }
+    if (kick) openDrawer();
     try {
       // The shop's receipt (a Mushak 6.3 receipt where the shop issues them).
       const template = await api.call<{ id: number; name: string }>(
@@ -1262,6 +1316,7 @@ export function Register({ api }: PageProps): ReactElement {
     },
     onSuccess: (r) => {
       if (r === null) return;
+      openDrawer();
       setNotice(
         t(cashKind === 'in' ? 'cashInNote' : 'cashOutNote', {
           amount: format.decimal(String(numberOf(cashAmount))),
@@ -2088,6 +2143,14 @@ export function Register({ api }: PageProps): ReactElement {
             </Button>
           </form>
         </Dialog>
+        <BridgeDialog
+          open={bridging}
+          onOpenChange={(o) => {
+            setBridging(o);
+            if (!o) backToScan();
+          }}
+          bridge={bridge}
+        />
         <Dialog
           open={reporting}
           onOpenChange={(o) => {
@@ -2700,8 +2763,27 @@ export function Register({ api }: PageProps): ReactElement {
             {t('cashMove')}
             {key('F10')}
           </Button>
+          {bridge.devices?.scale ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={selectedLine === undefined}
+              onClick={weigh}
+            >
+              {t('weigh')}
+              {key('F1')}
+            </Button>
+          ) : null}
           <Button variant="ghost" size="sm" aria-pressed={displayOn} onClick={openDisplay}>
             {t('customerDisplay')}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setBridging(true)}>
+            {t('bridgeTitle')}
+            {bridge.paired ? (
+              <span className="ms-1 text-xs text-muted-foreground">
+                {bridge.devices === null ? t('bridgeNotReached') : t('bridgeOn')}
+              </span>
+            ) : null}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setReporting(true)}>
             {t('xReport')}
