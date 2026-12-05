@@ -1015,6 +1015,62 @@ Built as designed, in `modules/pos_self_order` (installed with Restaurant):
   amount in words laid out for the roll by the localization.
 - Item 10 complete but for kiosks and the real devices' certification; next item 11 (carrier labels).
 
+## Item 11 — carrier labels from real couriers (design, 2026-12-05)
+
+Today the Shop drafts a shipment for each confirmed order with a courier, books it, follows it and records the cash
+collected, but only with the test courier (RFC 0024 §2.7). Item 11 adds the real couriers of Bangladesh, a parcel
+label to stick on the box, and shipments for any delivery, not only the Shop's.
+
+**What the couriers publish.** None of Steadfast, Pathao and RedX has public API documentation; the facts below come
+from their SDKs (Steadfast's own Laravel package, Codeboxr's Pathao and RedX packages, community SDKs) and are
+**to verify in a sandbox or a merchant account** before any adapter is called certified:
+
+| | Steadfast | Pathao | RedX |
+| --- | --- | --- | --- |
+| Sign-in | `Api-Key` and `Secret-Key` headers | password grant for a token (`issue-token`) | `API-ACCESS-TOKEN: Bearer …` |
+| Sandbox | none | `courier-api-sandbox.pathao.com` | `sandbox.redx.com.bd` |
+| Areas | none needed | store, city, zone (and area) ids | area id and name |
+| Our reference | `invoice`, unique, looked up by invoice | `merchant_order_id`, no lookup known | `merchant_invoice_id`, no lookup known |
+| Cancel | no API (a return request) | `orders/:id/cancel` | a status change to `cancelled` |
+| Label | none | none | none |
+| Webhooks | a bearer token we choose | a signature header, method unknown | none documented |
+
+### Decisions
+
+- **A webhook is only a nudge.** Whatever a courier's callback says, the server asks the courier about that one
+  shipment again (`track`) and believes only the answer: an unsigned or forged callback can at worst cause one extra
+  question. Callbacks come through inbound webhooks (RFC 0017), one endpoint per courier, switched on per company,
+  each with a secret in its address or its token; the five-minute refresh stays for couriers that send nothing.
+- **Booked once.** Our shipment's reference is the courier's invoice or merchant order id. A booking that failed on
+  the way (a timeout, the server stopped) is looked up by that reference before booking again where the courier
+  allows it (Steadfast); where it does not, the shipment is marked *unknown*, like a social post (item 9), and booked
+  again only by a person who has checked the merchant panel.
+- **Areas as data.** Pathao and RedX ask for their own area ids. Each company loads a courier's cities, zones and
+  areas into `delivery.courier.area` from the courier's API (*Load areas*) and maps a contact's address to an area
+  once; the shipment proposes the area from the contact's city and refuses booking without one, in words.
+- **Credentials from the environment only**, as every adapter: `KOSH_STEADFAST_API_KEY` / `…_SECRET_KEY`,
+  `KOSH_PATHAO_CLIENT_ID` / `…_CLIENT_SECRET` / `…_USERNAME` / `…_PASSWORD` / `…_STORE_ID`, `KOSH_REDX_TOKEN`;
+  `…_SANDBOX=1` for their sandboxes. Pathao's token is kept in memory and asked for again when it lapses.
+- **Our own label.** No courier returns a label, so every shipment prints Shutro ERP's: an A6 (100 × 150 mm) parcel
+  label with the sender, the recipient and phone, the cash to collect in large figures, the courier's consignment id
+  as a Code 128 barcode and a QR code (through `isahaq-barcode`), our reference, the weight and the note; printed
+  from a shipment or for many at once from the list, through the browser on a label printer.
+
+### Parts
+
+1. **Steadfast** (no areas): the adapter — booking with the reference as the invoice and looked up by it after a
+   failure, status by invoice mapped to the Shop's statuses (the partial deliveries and returns included), cancel
+   refused in words with the return request named —, the callback through inbound webhooks with its bearer token,
+   *unknown* bookings, the parcel label; tested with stubbed HTTP shaped like its SDK, ready for the certification
+   kit (RFC 0034 §2.5).
+2. **Pathao and RedX**: the areas loaded and mapped, the adapters, their callbacks as nudges, Pathao's store from the
+   environment.
+3. **Shipments for any delivery** (`stock_delivery`): the delivery method chosen on any sales order, a shipment drafted
+   when its delivery transfer is validated with the weight of what was moved and the cash to collect from a
+   cash-on-delivery order, the Shop's own path unchanged.
+4. **Certification**: each courier's contract recorded on a real account with `pnpm certify` and replayed in CI —
+   needs the company's merchant accounts; until then the adapters say *to verify* in the delivery method's form.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?
