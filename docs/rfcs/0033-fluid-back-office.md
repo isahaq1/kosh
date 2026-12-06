@@ -189,7 +189,7 @@ performance budget unchanged (a 10k-row list still under 300 ms API time; no lay
   he opened, after a reload too, until he leaves.
 - Still left from this RFC: swipe actions.
 
-## Addendum — lists on phones: cards with swipe actions (proposed 2026-12-02, to approve)
+## Addendum — lists on phones: cards with swipe actions (proposed 2026-12-02, approved)
 
 **Why.** §3.7 gives lists swipe actions, but below 640 px a list is still the desktop table, scrolled sideways to
 read its columns: a sideways swipe on a row already means "show me more columns", and a table row of eight cells
@@ -255,3 +255,13 @@ back and says why.
 2. `card` and `swipe` in the list schema with their checks; the swipe with **More**, Undo and refusals.
 3. The business apps' main lists given a `card` and a `swipe` where the defaults are not the best; E2E at a phone
    width in English and Bangla.
+
+### A.7 Implementation notes
+
+- **Step 1 done (2026-12-06).** Below 640 px `ListView` renders `ListCards` instead of the table (`useNarrow()`
+  follows the width as the phone turns): the record's name, up to three facts as a `dl`, the status as a chip —
+  the field the model's transitions move, else a `state` column —, the first monetary column in bold, the row's
+  tone as the start edge, who else has it open. `cardLayout()` picks them from the list's columns (unit-tested).
+  A tap opens the record; a long press (500 ms) selects, and while something is selected a tap adds or removes a
+  card (`aria-pressed`), the selection bar as on the desktop. E2E at 390 px in English and Bangla
+  (`e2e-apps/cards.spec.ts`). Next: step 2, `card` and `swipe` in the list schema with More, Undo and refusals.

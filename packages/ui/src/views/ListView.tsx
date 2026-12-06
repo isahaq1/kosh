@@ -71,6 +71,7 @@ import {
   rangeOf,
   toClipboard,
 } from './grid.js';
+import { type CardTone, ListCards, useNarrow } from './ListCards.js';
 import { FilterByCell, QuickAdd, SetFieldDialog, settable } from './listActs.js';
 import { rememberList } from './listMemory.js';
 import { PrefetchedNames, useRowNames } from './widgets.js';
@@ -526,12 +527,18 @@ function Rows({
     pinned.includes(id) ? 'bg-surface shadow-[1px_0_0_0_var(--border)]' : undefined;
   // Row decorations (RFC 0022 §3.3): the first tone whose condition holds on the row, danger first.
   const decorations = props.served.view.type === 'list' ? props.served.view.decorations : undefined;
-  const rowTone = (row: Readonly<Record<string, unknown>>): string | undefined => {
+  const toneOfRow = (row: Readonly<Record<string, unknown>>): CardTone | undefined => {
     if (decorations === undefined) return undefined;
     for (const tone of ['danger', 'warning', 'success', 'info', 'neutral'] as const)
-      if (holds(decorations[tone], row, { uid, companyId })) return ROW_TONES[tone];
+      if (holds(decorations[tone], row, { uid, companyId })) return tone;
     return undefined;
   };
+  const rowTone = (row: Readonly<Record<string, unknown>>): string | undefined => {
+    const tone = toneOfRow(row);
+    return tone === undefined ? undefined : ROW_TONES[tone];
+  };
+  // On a phone the rows are cards (RFC 0033 addendum).
+  const narrow = useNarrow();
   const { t } = useTranslation();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -931,6 +938,21 @@ function Rows({
     selection === undefined ? 0 : pageIds.filter((id) => selection.selected.has(id)).length;
   const span = columns.length + (selection === undefined ? 0 : 1);
   const cellPad = height <= 32 ? 'px-3 py-0.5' : 'px-3 py-1.5';
+  if (narrow)
+    return (
+      <PrefetchedNames.Provider value={names}>
+        <ListCards
+          rows={items}
+          columns={columns}
+          fields={fields}
+          transitionFields={props.served.transitions.map((tr) => tr.field)}
+          present={present}
+          rowTone={toneOfRow}
+          selection={selection}
+          onOpen={props.onOpen}
+        />
+      </PrefetchedNames.Provider>
+    );
   return (
     <PrefetchedNames.Provider value={names}>
       <div
