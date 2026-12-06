@@ -46,6 +46,11 @@ export interface Tracking {
   }[];
   /** Delivered with the cash collected. */
   readonly codCollected: boolean;
+  /**
+   * The courier keeps no history to read: `events` is only what it says now, kept when it differs from the last
+   * event the shipment has (Steadfast). Otherwise `events` is the whole history, oldest first.
+   */
+  readonly latestOnly?: boolean;
 }
 
 export interface CourierAdapter {
@@ -112,7 +117,7 @@ export function fakeCourier(): FakeCourier {
 /** The test courier every server has (the demo's and the tests'). */
 export const testCourier: FakeCourier = fakeCourier();
 
-/** The couriers of the running server, by code (Pathao, Steadfast and RedX come with their sandbox credentials). */
+/** The couriers of the running server, by code: the test courier, and the real ones whose credentials are set. */
 let couriers: ReadonlyMap<string, CourierAdapter> = new Map([['fake', testCourier]]);
 
 export function setCouriers(next: ReadonlyMap<string, CourierAdapter>): void {

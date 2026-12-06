@@ -53,3 +53,14 @@ test('the receipt PDF is one page 80 mm wide, shorter than an A4 page', async ()
   expect(Number(box?.[2])).toBeLessThan(500);
   expect(text.match(/\/Type\s*\/Page\b/g)?.length).toBe(1);
 }, 60_000);
+
+test('a parcel label is a page 100 × 150 mm (RFC 0041 item 11)', async () => {
+  const layout = { paper: 'Label100x150' as const, blocks };
+  const html = renderHtml(layout, data, fields, FORMAT);
+  expect(html).toContain('@page { size: 100mm 150mm; margin: 4mm; }');
+  const pdf = await renderPdf(html, layout);
+  const box = /MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]/.exec(pdf.toString('latin1'));
+  // 100 mm is 283.46 points, 150 mm 425.2 (Chromium rounds to whole points).
+  expect(Math.abs(Number(box?.[1]) - 283.46)).toBeLessThan(1.5);
+  expect(Math.abs(Number(box?.[2]) - 425.2)).toBeLessThan(1.5);
+}, 60_000);

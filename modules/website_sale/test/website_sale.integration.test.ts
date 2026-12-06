@@ -24,11 +24,27 @@ import { type Driver, orm, pg } from '@kosh/server/orm';
 import { type TestDatabase, testDatabase } from '@kosh/server/testing';
 import { settings } from '@kosh/settings';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { remindAbandoned, shipmentWorker, testCourier, websiteSaleModule } from '../src/index.js';
+import {
+  remindAbandoned,
+  shipmentWorker,
+  steadfastCourier,
+  testCourier,
+  websiteSaleModule,
+} from '../src/index.js';
+import { standIn } from './steadfast-stand-in.js';
 
 const PASSWORD = 'correct horse battery';
 const mailer = createMemoryMailer();
-const catalogue = [base, settings, websiteSaleModule({ mailer })];
+// Steadfast through a stand-in for its API (RFC 0041 item 11).
+const steadfastApi = standIn();
+const couriers = new Map([
+  ['fake', testCourier],
+  [
+    'steadfast',
+    steadfastCourier({ apiKey: 'key', secretKey: 'secret', fetch: steadfastApi.fetch }),
+  ],
+]);
+const catalogue = [base, settings, websiteSaleModule({ mailer, couriers })];
 const SHOP = '/api/v1/public/shop/bazar';
 
 let container: TestDatabase;
@@ -133,7 +149,13 @@ beforeAll(async () => {
     password: PASSWORD,
     company,
     companies: [company],
-    groups: ['website_sale.manager', 'product.manager', 'account.manager', 'contacts.manager'],
+    groups: [
+      'website_sale.manager',
+      'product.manager',
+      'account.manager',
+      'contacts.manager',
+      'integrations.manager',
+    ],
   });
   expect(
     (await call('POST', '/api/v1/accounting/charts/install', 'dina', { template: 'generic' }))
@@ -411,6 +433,101 @@ test('a courier: the confirmed order’s shipment drafted once, booked, tracked 
   ]);
   // Delivered: no longer cancellable.
   expect((await call('POST', `${S}/${draft.id}/transitions/cancel`, 'dina')).status).toBe(409);
+}, 30_000);
+
+test('Steadfast: booked with our reference, moved only by what it answers when its callback nudges; the parcel label (RFC 0041 item 11)', async () => {
+  const worker = shipmentWorker({ shutro: host.server.shutro });
+  await worker.drain();
+  await call('PATCH', `/api/v1/models/delivery.carrier/${ids['zone']}`, 'dina', {
+    courier: 'steadfast',
+  });
+  const cart = await newCart();
+  await put(cart, ids['Rice 5 kg'], '1');
+  const placed = await visit('POST', `${SHOP}/checkout`, cart, customer(ids['zone'], 'cod'));
+  expect(placed.json.state).toBe('sale');
+  await worker.drain();
+  const S = '/api/v1/models/delivery.shipment';
+  const q = encodeURIComponent(JSON.stringify({ 'order.name': placed.json.order }));
+  const shipment = async () =>
+    (
+      (
+        await call(
+          'GET',
+          `${S}?filter=${q}&fields=name,state,trackingRef,codCollected,courier`,
+          'dina',
+        )
+      ).json.items as Json[]
+    )[0];
+  const draft = await shipment();
+  expect(draft).toMatchObject({ state: 'draft', courier: 'steadfast' });
+  expect((await call('POST', `${S}/${draft.id}/transitions/book`, 'dina')).status).toBe(200);
+  const booked = await shipment();
+  expect(booked.state).toBe('booked');
+  expect(booked.trackingRef).toMatch(/^\d+$/);
+  const create = steadfastApi.seen.filter((c) => c.path === '/create_order').at(-1);
+  expect(create?.body).toMatchObject({ invoice: draft.name, cod_amount: '560.00' });
+
+  // The company switches the callback on: its address and the token to paste in Steadfast's panel.
+  const endpoint = await call('POST', '/api/v1/webhooks/endpoints', 'dina', {
+    hook: 'website_sale.steadfast',
+  });
+  expect(endpoint.status, JSON.stringify(endpoint.json)).toBe(201);
+  const workers = webhookWorkers({
+    shutro: host.server.shutro,
+    registry: host.server.registry,
+    auth: host.server.auth,
+  });
+  const callback = (token: string, status: string) =>
+    host.server.app.inject({
+      method: 'POST',
+      url: endpoint.json.path,
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      payload: {
+        consignment_id: Number(booked.trackingRef),
+        invoice: draft.name,
+        status,
+        cod_amount: 560,
+        updated_at: `2026-12-05 1${status.length}:00:00`,
+      },
+    });
+  // A forged call is refused; a genuine one saying "delivered" while Steadfast says otherwise moves nothing.
+  expect((await callback('guess', 'delivered')).statusCode).toBe(401);
+  expect((await callback(endpoint.json.secret, 'delivered')).statusCode).toBe(202);
+  for (let round = 0; round < 2; round++) for (const w of workers) await w.drain();
+  expect((await shipment()).state).toBe('booked');
+  // Steadfast delivers it: the next nudge moves it, with the cash collected and Steadfast's word on the timeline.
+  steadfastApi.setStatus(draft.name, 'delivered');
+  expect((await callback(endpoint.json.secret, 'delivered_now')).statusCode).toBe(202);
+  for (let round = 0; round < 2; round++) for (const w of workers) await w.drain();
+  expect(await shipment()).toMatchObject({ state: 'delivered', codCollected: true });
+  await call('POST', '/api/v1/shop/shipments/refresh', 'dina', { shipments: [draft.id] });
+  const events = (
+    await call(
+      'GET',
+      `/api/v1/models/delivery.shipment.event?filter=${encodeURIComponent(JSON.stringify({ shipment: draft.id }))}&fields=status,note`,
+      'dina',
+    )
+  ).json.items as Json[];
+  // Asked again with nothing new: no second "delivered".
+  expect(events.filter((e) => e.note === 'Steadfast: delivered')).toHaveLength(1);
+  // Cancelling through Steadfast is refused in words (a draft would be, once booked).
+  expect((await call('POST', `${S}/${draft.id}/transitions/cancel`, 'dina')).status).toBe(409);
+
+  // The parcel label: 100 × 150 mm, the consignment as a barcode, the cash to collect.
+  const templates = (await call('GET', '/api/v1/models/delivery.shipment/documents', 'dina')).json
+    .templates as Json[];
+  const label = templates.find((t) => t.name === 'Shipping label');
+  const html = await host.server.app.inject({
+    method: 'POST',
+    url: `/api/v1/models/delivery.shipment/documents/${label?.id}?format=html`,
+    headers: { authorization: `Bearer ${tokens.get('dina')}` },
+    payload: { ids: [draft.id] },
+  });
+  expect(html.statusCode, html.body.slice(0, 200)).toBe(200);
+  expect(html.body).toContain('size: 100mm 150mm');
+  expect(html.body).toContain('Cash to collect: 560');
+  expect(html.body).toContain('Rina Akter');
+  expect(html.body).toMatch(/class="qr barcode"/);
 }, 30_000);
 
 test('coupons: a percentage off each line, an amount off, free delivery; minimums, use limits, once per customer', async () => {

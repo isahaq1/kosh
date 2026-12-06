@@ -80,8 +80,11 @@ export type Block =
 
 /** A document layout. */
 export interface Layout {
-  /** `Receipt80`: an 80 mm thermal roll — the page is as tall as what it prints (RFC 0040 §4). */
-  readonly paper?: 'A4' | 'Letter' | 'Legal' | 'Receipt80';
+  /**
+   * `Receipt80`: an 80 mm thermal roll — the page is as tall as what it prints (RFC 0040 §4). `Label100x150`: a
+   * parcel label, 100 × 150 mm (4 × 6 in), one page each (RFC 0041 item 11).
+   */
+  readonly paper?: 'A4' | 'Letter' | 'Legal' | 'Receipt80' | 'Label100x150';
   readonly orientation?: 'portrait' | 'landscape';
   /** `{{company.name}}`-style text; `{{page}}` / `{{pages}}` in the footer. */
   readonly header?: string;

@@ -1143,11 +1143,28 @@ GET  /api/v1/public/shop/padma/order                         the placed order, i
 ```
 
 Delivery methods may name a courier: a confirmed shop order then gets a shipment to book (Sites › Shipments), tracked
-to delivery with the cash collected; couriers are adapters (the test courier now; Pathao, Steadfast and RedX with
-their credentials). With Stockroom, `website_sale_stock` shows in stock / few left / out of stock and can keep carts
+to delivery with the cash collected; couriers are adapters — the test courier, **Steadfast** (below), Pathao and RedX
+next (RFC 0041 item 11). With Stockroom, `website_sale_stock` shows in stock / few left / out of stock and can keep carts
 within what is available. Coupons (a percentage, an amount or free delivery, with minimums, dates and use limits),
 one reminder for a cart left with an email (with a code that restores it), a sitemap of the site's pages and
 products, search titles, and product pictures served publicly complete the Shop.
+
+#### Couriers and parcel labels (RFC 0041 item 11)
+
+- **Steadfast** is switched on by `KOSH_STEADFAST_API_KEY` and `KOSH_STEADFAST_SECRET_KEY` in the server's
+  environment (never in a record). A shipment is booked with its reference as Steadfast's invoice, so it is booked
+  once: a booking refused as a duplicate, or whose answer was lost, is found by that invoice. Its status is said in
+  the Shop's words (delivered and partly delivered, returns, the rest in transit), each new word on the shipment's
+  timeline. Steadfast takes no cancellation through its API: Cancel says so and names the return request in its
+  panel. Built from Steadfast's published package and **to verify on a merchant account** (`pnpm certify`).
+- **Callbacks are nudges.** Integrations › Inbound webhooks › *Steadfast parcel updates* gives the address and the
+  token to paste into Steadfast's panel; a call with the wrong token is refused, and a genuine one only makes the
+  server ask Steadfast about that shipment again — what the call itself says moves nothing. Without callbacks the
+  shipments are asked about every hour (and by *Refresh*).
+- **The parcel label**: *Print › Shipping label* on a shipment prints Shutro ERP's own
+  label on a 100 × 150 mm page (`paper: 'Label100x150'` for any document): the sender, the recipient with phone and
+  address, the cash to collect in large type, the consignment as a Code 128 barcode and a QR code, the reference,
+  the order, the weight and the note.
 
 ### Approvals (`modules/approvals`, RFC 0025)
 

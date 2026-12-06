@@ -75,7 +75,11 @@ export async function refreshShipments(env: Env, ids?: readonly number[]): Promi
       continue; // asked again next time
     }
     const known = s.events.length;
-    const fresh = tracking.events.slice(known);
+    // A courier that says only where the parcel is now: kept when it says something new.
+    const last = [...s.events].at(-1);
+    const fresh = tracking.latestOnly
+      ? tracking.events.filter((e) => e.status !== last?.status || e.note !== last?.note)
+      : tracking.events.slice(known);
     if (fresh.length > 0)
       await env.model('delivery.shipment.event').create(
         fresh.map((e) => ({
@@ -95,6 +99,31 @@ export async function refreshShipments(env: Env, ids?: readonly number[]): Promi
   }
   await env.flush();
   return moved;
+}
+
+/**
+ * A courier's callback, taken as a nudge (RFC 0041 item 11): the shipment it names — by the courier's consignment
+ * id or our reference — is asked about again, and only the courier's answer moves it. Returns a note for the log.
+ */
+export async function nudgeShipment(
+  env: Env,
+  courier: string,
+  refs: readonly string[],
+): Promise<string> {
+  const wanted = refs.filter((r) => r !== '');
+  if (wanted.length === 0) return 'The call names no parcel.';
+  const found = await env.model('delivery.shipment').search({
+    where: {
+      courier,
+      or: [{ trackingRef: { in: wanted } }, { name: { in: wanted } }],
+    } as never,
+    limit: 1,
+  });
+  const [id] = found.ids;
+  if (id === undefined) return `No shipment ${wanted.join(' / ')} in this company.`;
+  const moved = await refreshShipments(env, [id]);
+  const [s] = await env.model('delivery.shipment').browse([id]).load([]);
+  return `${s?.name ?? id}: ${s?.state ?? '?'}${moved > 0 ? '' : ' (unchanged)'}`;
 }
 
 /** A placed order's shipments as its customer may follow them. */

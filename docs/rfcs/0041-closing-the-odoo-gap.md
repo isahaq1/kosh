@@ -1071,6 +1071,22 @@ from their SDKs (Steadfast's own Laravel package, Codeboxr's Pathao and RedX pac
 4. **Certification**: each courier's contract recorded on a real account with `pnpm certify` and replayed in CI —
    needs the company's merchant accounts; until then the adapters say *to verify* in the delivery method's form.
 
+### Implementation notes — item 11, part 1: Steadfast and the parcel label (2026-12-05)
+
+- `steadfastCourier` in `website_sale`: the keys from the environment, our reference as the invoice, the characters
+  Steadfast strips taken out before sending, a duplicate or a lost answer looked up by the invoice (a parcel found
+  that way is tracked by its invoice), statuses in the Shop's words, cancellation refused in words; tested against a
+  stand-in shaped like Steadfast's package.
+- Couriers that keep no history (`latestOnly`) add an event only when their word changes; `couriersFromEnv` gives
+  every server the test courier and each real one whose credentials are set.
+- `website_sale.steadfast` inbound webhook: Steadfast's bearer token checked against the endpoint's secret in
+  constant time, the event id from the consignment, status and time; handled as a nudge (`nudgeShipment`) — the
+  shipment asked about again, nothing taken from the call's body.
+- Documents get a `Label100x150` paper (one 100 × 150 mm page each, no running footer); the Shop's *Shipping label*
+  uses it with the consignment's barcode and QR code.
+- Next (part 2): Pathao and RedX — their areas loaded and mapped, the adapters, their callbacks as nudges, an
+  *unknown* booking where a courier cannot be asked by our reference.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

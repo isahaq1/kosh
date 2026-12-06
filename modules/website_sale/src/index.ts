@@ -25,8 +25,9 @@
  * - `GET  /api/v1/public/shop/:site/products/:id/image?w=256`   a published product's picture
  * - `GET  /api/v1/public/shop/:site/sitemap.xml`                the site's pages and products for search engines
  */
+import { timingSafeEqual } from 'node:crypto';
 import { type Mailer, mailerFromEnv } from '@kosh/mail';
-import { defineModule } from '@kosh/modules-sdk';
+import { defineModule, type InboundWebhookSpec } from '@kosh/modules-sdk';
 import { payment } from '@kosh/payment';
 import { product } from '@kosh/product';
 import { saleAccount } from '@kosh/sale_account';
@@ -48,7 +49,7 @@ import {
   sitemap,
 } from './growth.js';
 import { DeliveryCarrier, DeliveryShipment, ShopCoupon, websiteSaleShutro } from './module.js';
-import { draftShipments, refreshShipments, trackingOf } from './shipments.js';
+import { draftShipments, nudgeShipment, refreshShipments, trackingOf } from './shipments.js';
 import {
   carriersFor,
   cartView,
@@ -64,6 +65,7 @@ import {
   setCoupon,
   setLine,
 } from './shop.js';
+import { steadfastFromEnv } from './steadfast.js';
 
 export {
   type Booked,
@@ -93,8 +95,15 @@ export {
   TransactionOrder,
   websiteSaleShutro,
 } from './module.js';
-export { draftShipments, refreshShipments, trackingOf } from './shipments.js';
+export { draftShipments, nudgeShipment, refreshShipments, trackingOf } from './shipments.js';
 export { type CheckoutInput, cartView, checkout, type Site, setDelivery, setLine } from './shop.js';
+export {
+  STEADFAST_URL,
+  type SteadfastOptions,
+  steadfastCourier,
+  steadfastFromEnv,
+  steadfastStatus,
+} from './steadfast.js';
 
 type Row = Record<string, unknown>;
 const notFound = (what: string): HttpProblem =>
@@ -395,8 +404,53 @@ function registerShipmentRoutes(context: ModuleContext): void {
   });
 }
 
+/** The couriers this server has: the test courier, and each real one whose credentials are in the environment. */
+export function couriersFromEnv(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): ReadonlyMap<string, CourierAdapter> {
+  const out = new Map<string, CourierAdapter>([['fake', testCourier]]);
+  const steadfast = steadfastFromEnv(env);
+  if (steadfast !== null) out.set('steadfast', steadfast);
+  return out;
+}
+
+/** The secret a courier's callback carries, compared in constant time. */
+const sameSecret = (given: string, secret: string): boolean => {
+  const a = Buffer.from(given);
+  const b = Buffer.from(secret);
+  return secret !== '' && a.length === b.length && timingSafeEqual(a, b);
+};
+
+/**
+ * The couriers' callbacks (RFC 0041 item 11) through inbound webhooks: each only a nudge — the shipment it names is
+ * asked about again and only the courier's answer moves it, so a forged call can at worst cause one more question.
+ */
+export const courierHooks: readonly InboundWebhookSpec[] = [
+  {
+    key: 'steadfast',
+    label: 'Steadfast parcel updates',
+    // Steadfast sends the token set in its panel as `Authorization: Bearer <token>`: the endpoint's secret.
+    verify: (call, secret) => {
+      const token = (call.headers['authorization'] ?? '').replace(/^Bearer\s+/i, '');
+      if (!sameSecret(token, secret)) return null;
+      const j = (call.json ?? {}) as Record<string, unknown>;
+      if (j['consignment_id'] === undefined && j['invoice'] === undefined) return null;
+      return [j['consignment_id'], j['status'], j['updated_at']]
+        .map((v) => String(v ?? ''))
+        .join(':');
+    },
+    handle: async (env, call) => {
+      const j = (call.json ?? {}) as Record<string, unknown>;
+      return nudgeShipment(env as Env, 'steadfast', [
+        String(j['consignment_id'] ?? ''),
+        String(j['invoice'] ?? ''),
+      ]);
+    },
+  },
+];
+
 export interface ShopOptions {
-  /** The couriers by code (tests; default: the test courier). */
+  /** The couriers by code (tests; default: the test courier and those set in the environment). */
   readonly couriers?: ReadonlyMap<string, CourierAdapter>;
   /** Who sends the reminders; default: SMTP from the environment (`SMTP_URL`), none without it. */
   readonly mailer?: Mailer | undefined;
@@ -404,48 +458,48 @@ export interface ShopOptions {
 
 /** The Shop with explicit options (tests, installations wiring their couriers). */
 export function websiteSaleModule(options: ShopOptions = {}): ReturnType<typeof defineModule> {
-  setCouriers(options.couriers ?? new Map([['fake', testCourier]]));
+  setCouriers(options.couriers ?? couriersFromEnv());
   setShopMailer('mailer' in options ? options.mailer : mailerFromEnv());
   return defineModule({
     shutro: websiteSaleShutro,
     kosh: '^0.1.0',
     hooks: { demo: shopDemo },
     depends: [website, sales, saleAccount, payment, product],
+    inboundWebhooks: courierHooks,
     documents: [
       {
         key: 'shipping_label',
         name: 'Shipping label',
         model: 'delivery.shipment',
+        // A parcel label (RFC 0041 item 11): 100 × 150 mm, one a page — couriers give none of their own.
         layout: {
-          paper: 'A4',
-          header: '{{company.name}}',
-          footer: 'Page {{page}} of {{pages}}',
+          paper: 'Label100x150',
           blocks: [
-            { kind: 'heading', id: 'title', text: 'Shipment {{name}}', level: 1 },
+            { kind: 'text', id: 'from', text: 'From: {{company.name}}' },
+            { kind: 'heading', id: 'to', text: '{{recipient}}', level: 1 },
             {
               kind: 'fields',
-              id: 'to',
+              id: 'address',
               items: [
-                { label: 'To', bind: 'recipient' },
                 { label: 'Phone', bind: 'phone' },
                 { label: 'Address', bind: 'address' },
                 { label: 'City', bind: 'city' },
               ],
             },
+            { kind: 'heading', id: 'cod', text: 'Cash to collect: {{cod}}', level: 2 },
+            { kind: 'barcode', id: 'consignment', bind: 'trackingRef', label: 'Consignment' },
             {
               kind: 'fields',
               id: 'shipment',
               items: [
+                { label: 'Reference', bind: 'name' },
                 { label: 'Order', bind: 'order.name' },
-                { label: 'Carrier', bind: 'carrier.name' },
                 { label: 'Courier', bind: 'courier' },
-                { label: 'Tracking', bind: 'trackingRef' },
                 { label: 'Weight (kg)', bind: 'weight' },
-                { label: 'Cash to collect', bind: 'cod' },
-                { label: 'Status', bind: 'state' },
+                { label: 'Note', bind: 'note' },
               ],
             },
-            { kind: 'qr', id: 'tracking', bind: 'trackingRef' },
+            { kind: 'qr', id: 'tracking', bind: 'trackingRef', size: 22 },
           ],
         },
       },

@@ -487,6 +487,14 @@ th, td { padding: 0.8mm 0.5mm; border-bottom: 1px dashed #999; } th { background
 header, footer { position: static; } .signatures { margin-top: 6mm; }
 `;
 
+const LABEL_CSS = `
+:root { font-size: 10pt; } body { width: 92mm; }
+h1 { font-size: 14pt; margin: 0 0 2mm; } h2 { font-size: 12pt; margin: 2mm 0 1mm; }
+p { margin: 0 0 1.5mm; } .fields, .fields.cols-2, .fields.cols-3 { grid-template-columns: 1fr; gap: 0; }
+.field { grid-template-columns: 32% 1fr; padding: 0.6mm 0; }
+header, footer { position: static; } .qr { margin: 2mm 0; }
+`;
+
 /** The HTML of a document (a complete page, also used for the designer's preview). */
 export function renderHtml(
   layout: Layout,
@@ -501,7 +509,9 @@ export function renderHtml(
   const css =
     layout.paper === 'Receipt80'
       ? `${CSS.replace('@page { size: var(--paper); margin: 18mm 16mm 20mm 16mm; }', '@page { size: 80mm auto; margin: 3mm; }')}${RECEIPT_CSS}`
-      : CSS.replace('var(--paper)', paper);
+      : layout.paper === 'Label100x150'
+        ? `${CSS.replace('@page { size: var(--paper); margin: 18mm 16mm 20mm 16mm; }', '@page { size: 100mm 150mm; margin: 4mm; }')}${LABEL_CSS}`
+        : CSS.replace('var(--paper)', paper);
   return `<!doctype html><html lang="${esc(options.lang ?? 'en')}" dir="${options.dir ?? 'ltr'}"><head><meta charset="utf-8"><title>${esc(data.record['displayName'] ?? data.model)}</title><style>${css}</style></head><body>${
     layout.header === undefined ? '' : `<header>${text(data, fields, layout.header)}</header>`
   }<main>${body}</main>${layout.footer === undefined ? '' : `<footer><span>${text(data, fields, layout.footer)}</span></footer>`}</body></html>`;
@@ -549,6 +559,14 @@ export async function renderPdf(html: string, layout: Layout): Promise<Buffer> {
         margin: { top: '3mm', bottom: '3mm', left: '3mm', right: '3mm' },
       });
     }
+    // A parcel label: 100 × 150 mm a page, no running footer.
+    if (layout.paper === 'Label100x150')
+      return await page.pdf({
+        width: '100mm',
+        height: '150mm',
+        printBackground: true,
+        margin: { top: '4mm', bottom: '4mm', left: '4mm', right: '4mm' },
+      });
     const footer =
       layout.footer === undefined
         ? undefined
