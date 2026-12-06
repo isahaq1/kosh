@@ -133,6 +133,7 @@ import { sign } from '@kosh/sign';
 import { stock } from '@kosh/stock';
 import { stockAccount } from '@kosh/stock_account';
 import { stockBarcode } from '@kosh/stock_barcode';
+import { stockDelivery } from '@kosh/stock_delivery';
 import { subscription } from '@kosh/subscription';
 import { survey } from '@kosh/survey';
 import { todo } from '@kosh/todo';
@@ -321,6 +322,7 @@ const CATALOGUE = [
   fieldServiceStock,
   websiteSale,
   websiteSaleStock,
+  stockDelivery,
   websiteSaleLoyalty,
   posStock,
   posLoyalty,
@@ -419,6 +421,7 @@ await applyApps(
         'account_budget',
         'website_sale',
         'website_sale_stock',
+        'stock_delivery',
         'assistant',
         'import',
         'l10n_bd',

@@ -58,6 +58,7 @@
     "@kosh/website_sale": "workspace:*",
     "@kosh/website_sale_loyalty": "workspace:*",
     "@kosh/website_sale_stock": "workspace:*",
+    "@kosh/stock_delivery": "workspace:*",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "@kosh/sale_crm": "workspace:*"

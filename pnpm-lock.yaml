@@ -341,6 +341,9 @@ importers:
       '@kosh/stock_barcode':
         specifier: workspace:*
         version: link:../../modules/stock_barcode
+      '@kosh/stock_delivery':
+        specifier: workspace:*
+        version: link:../../modules/stock_delivery
       '@kosh/subscription':
         specifier: workspace:*
         version: link:../../modules/subscription
@@ -589,6 +592,9 @@ importers:
       '@kosh/sign':
         specifier: workspace:*
         version: link:../../modules/sign
+      '@kosh/stock_delivery':
+        specifier: workspace:*
+        version: link:../../modules/stock_delivery
       '@kosh/studio':
         specifier: workspace:*
         version: link:../../packages/studio
@@ -4642,6 +4648,70 @@ importers:
         specifier: ^17.0.21
         version: 17.0.21(i18next@26.4.7(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
 
+  modules/stock_delivery:
+    dependencies:
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/sale_stock':
+        specifier: workspace:*
+        version: link:../sale_stock
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/stock':
+        specifier: workspace:*
+        version: link:../stock
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+      '@kosh/website_sale':
+        specifier: workspace:*
+        version: link:../website_sale
+    devDependencies:
+      '@kosh/account_portal':
+        specifier: workspace:*
+        version: link:../account_portal
+      '@kosh/accounting':
+        specifier: workspace:*
+        version: link:../accounting
+      '@kosh/contacts':
+        specifier: workspace:*
+        version: link:../contacts
+      '@kosh/integrations':
+        specifier: workspace:*
+        version: link:../../packages/integrations
+      '@kosh/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
+      '@kosh/payment':
+        specifier: workspace:*
+        version: link:../payment
+      '@kosh/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
+      '@kosh/portal':
+        specifier: workspace:*
+        version: link:../portal
+      '@kosh/product':
+        specifier: workspace:*
+        version: link:../product
+      '@kosh/reporting':
+        specifier: workspace:*
+        version: link:../../packages/reporting
+      '@kosh/sales':
+        specifier: workspace:*
+        version: link:../sales
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@kosh/website':
+        specifier: workspace:*
+        version: link:../website
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+
   modules/subscription:
     dependencies:
       '@kosh/accounting':
@@ -5548,6 +5618,9 @@ importers:
       '@kosh/stock_barcode':
         specifier: workspace:*
         version: link:../../modules/stock_barcode
+      '@kosh/stock_delivery':
+        specifier: workspace:*
+        version: link:../../modules/stock_delivery
       '@kosh/storage':
         specifier: workspace:*
         version: link:../storage

@@ -1177,6 +1177,13 @@ products, search titles, and product pictures served publicly complete the Shop.
   like Steadfast's. Pathao asks a new webhook to echo a value in a response header when it is registered, which
   inbound webhooks do not set yet: until then its panel may refuse the address, and the hourly run tracks the
   parcels.
+- **Shipments for any delivery** (`stock_delivery`, a bridge proposed with the Shop and Stockroom): a sales order of
+  the back-office names its *Delivery method* and, when the courier collects the money, *Cash on delivery*. When its
+  delivery transfer is validated, the shipment is drafted from what was moved — the weight of the goods sent, the
+  cash for what they are worth with tax —, once per transfer, with the transfer named on it and a *Shipments* tile on
+  the transfer. A partial delivery collects for its own goods; the delivery that completes the order collects what
+  is left, the delivery fee included. A method delivered by hand, or none, drafts nothing. Shop orders keep their
+  own path (drafted when confirmed).
 - **The parcel label**: *Print › Shipping label* on a shipment prints Shutro ERP's own
   label on a 100 × 150 mm page (`paper: 'Label100x150'` for any document): the sender, the recipient with phone and
   address, the cash to collect in large type, the consignment as a Code 128 barcode and a QR code, the reference,

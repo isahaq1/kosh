@@ -105,6 +105,7 @@ export type AppName =
   | 'field_service_account'
   | 'field_service_stock'
   | 'website_sale_stock'
+  | 'stock_delivery'
   | 'pos_stock'
   | 'expense_account'
   | 'fleet_account'
@@ -745,6 +746,13 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     label: 'Bridge: stock shown on the shop, carts kept within it (Shop ↔ Stockroom)',
     icon: '🔗',
     server: 'websiteSaleStock',
+    bridge: ['website_sale', 'stock'],
+  },
+  stock_delivery: {
+    label:
+      'Bridge: a courier shipment for any sales order’s delivery, with the cash to collect (Shop couriers ↔ Stockroom)',
+    icon: '🔗',
+    server: 'stockDelivery',
     bridge: ['website_sale', 'stock'],
   },
   pos_stock: {

@@ -1112,6 +1112,22 @@ from their SDKs (Steadfast's own Laravel package, Codeboxr's Pathao and RedX pac
   answered on this machine, failing every integration test with `CONNECT_TIMEOUT`.
 - Next (part 3): `stock_delivery` — shipments for any delivery transfer, not only shop orders.
 
+### Implementation notes — item 11, part 3: shipments for any delivery (2026-12-06)
+
+- `stock_delivery`, a bridge of the Shop and `sale_stock`: `collectOnDelivery` on sales orders (beside the delivery
+  method on the form), `picking` on shipments, and a subscriber to `stock.picking.done` that drafts the shipment of
+  a validated delivery (not a return) of a back-office order whose method has a courier — once per transfer, under
+  the system after the event, so a salesperson without Stockroom rights gets it too.
+- What is moved decides: the weight is the done quantities times the products' weights; the cash is each moved
+  line's share of its order line with tax, capped by what the order still owes after its earlier shipments, and the
+  last delivery (no other delivery of the order still open) collects all of what is left, delivery fee included.
+  The recipient is the order's delivery address, and the area is proposed as on Shop orders.
+- Tested on real PostgreSQL: four of ten then six (4 000 and 6 000 of 10 000), the event replayed without a second
+  shipment, booked with the test courier; without cash on delivery nothing to collect; by hand or with no method
+  nothing drafted; a Stockroom user without Sales refused the shipments.
+- Next (part 4): certification on real merchant accounts — waiting for the company's accounts with Steadfast,
+  Pathao and RedX.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

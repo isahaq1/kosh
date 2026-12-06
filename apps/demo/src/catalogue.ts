@@ -102,6 +102,7 @@ import { sign } from '@kosh/sign';
 import { stock } from '@kosh/stock';
 import { stockAccount } from '@kosh/stock_account';
 import { stockBarcode } from '@kosh/stock_barcode';
+import { stockDelivery } from '@kosh/stock_delivery';
 import { subscription } from '@kosh/subscription';
 import { survey } from '@kosh/survey';
 import { todo } from '@kosh/todo';
@@ -272,6 +273,7 @@ export function demoCatalogue(): KoshModule[] {
     fieldServiceStock,
     websiteSale,
     websiteSaleStock,
+    stockDelivery,
     websiteSaleLoyalty,
     posStock,
     posLoyalty,

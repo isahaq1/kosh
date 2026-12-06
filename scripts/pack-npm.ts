@@ -120,6 +120,7 @@ const PACKAGES = [
   'field_service_stock',
   'website_sale',
   'website_sale_stock',
+  'stock_delivery',
   'documents',
   'knowledge',
   'elearning',
