@@ -58,7 +58,7 @@
     "@opentelemetry/sdk-node": "^0.223.0",
     "fastify": "^5.12.7",
     "iovalkey": "^0.4.0",
-    "shutro": "^0.3.10",
+    "shutro": "^0.3.11",
     "@kosh/views": "workspace:*"
   },
   "devDependencies": {
