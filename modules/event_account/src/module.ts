@@ -36,10 +36,15 @@ export const RegistrationInvoice = extendModel('event.registration', {
               'Install a chart of accounts (Accounting › Configuration).',
             );
           let partner = r.partner?.id ?? null;
-          if (partner === null && r.email !== null && r.email !== '')
-            partner =
-              (await su.model('res.partner').search({ where: { email: r.email }, limit: 1 }))
-                .ids[0] ?? null;
+          if (partner === null && r.email !== null && r.email.trim() !== '') {
+            // The company's contact (or a shared one) with the address, whatever its case.
+            const [known] = await su.sql<{ id: number }>`
+              SELECT id FROM res_partner
+               WHERE active AND (company_id IS NULL OR company_id = ${r.company.id as number})
+                 AND lower(trim(email)) = ${r.email.trim().toLowerCase()}
+               ORDER BY id LIMIT 1`;
+            partner = known === undefined ? null : (Number(known.id) as never);
+          }
           if (partner === null)
             partner =
               (

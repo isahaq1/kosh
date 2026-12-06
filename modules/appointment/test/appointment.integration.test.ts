@@ -237,6 +237,18 @@ test('booked once per host and time: the Agenda event, the contact, and the time
   expect((await sql("SELECT 1 FROM res_partner WHERE email = 'farhana@example.com'")).length).toBe(
     1,
   );
+  // Written with capitals in the contact: still the same person, not a second contact.
+  await sql(
+    "UPDATE res_partner SET email = 'Farhana@Example.COM' WHERE email = 'farhana@example.com'",
+  );
+  const cased = await bookAs('Farhana Akter', slots[1]);
+  expect(cased.status, JSON.stringify(cased.json)).toBe(200);
+  expect(
+    (await sql("SELECT 1 FROM res_partner WHERE lower(email) = 'farhana@example.com'")).length,
+  ).toBe(1);
+  await sql(
+    "UPDATE res_partner SET email = 'farhana@example.com' WHERE email = 'Farhana@Example.COM'",
+  );
   // What does not say who or when is refused.
   expect(
     (await visit('POST', `${base}/book`, { start: slots[2], name: '', email: 'nobody' })).status,

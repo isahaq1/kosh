@@ -9,14 +9,19 @@ import { defineModule, type Env, extendModel, type Records } from './.kosh/bindi
 
 const TARGET = 'helpdesk.ticket';
 
-/** The contact an email address is of, in the company, if there is exactly that one. */
-async function contactOf(su: Env, email: string | null): Promise<number | null> {
-  if (email === null || email.trim() === '') return null;
-  const found = await su.model('res.partner').search({
-    where: { email: { ilike: email.replace(/[%_\\]/g, '\\$&') } } as never,
-    limit: 2,
-  });
-  return found.length === 1 ? (found.ids[0] as number) : null;
+/**
+ * The contact an email address is of — the company's or shared, active, the address in any case —, if there is
+ * exactly that one (the server reads as the superuser here, so the company is filtered by hand).
+ */
+async function contactOf(su: Env, company: number, email: string | null): Promise<number | null> {
+  const wanted = email?.trim().toLowerCase() ?? '';
+  if (wanted === '') return null;
+  const found = await su.sql<{ id: number }>`
+    SELECT id FROM res_partner
+     WHERE active AND (company_id IS NULL OR company_id = ${company})
+       AND lower(trim(email)) = ${wanted}
+     LIMIT 2`;
+  return found.length === 1 ? Number(found[0]?.id) : null;
 }
 
 export const ChatTickets = extendModel('livechat.channel', {
@@ -45,7 +50,7 @@ export const ChatTicket = extendModel('livechat.session', {
           .model('helpdesk.team')
           .search({ where: { company: about.company } as never, order: ['id asc'], limit: 1 })
       ).ids;
-      const partner = await contactOf(su, about.visitorEmail);
+      const partner = await contactOf(su, about.company, about.visitorEmail);
       const made = await su.model('helpdesk.ticket').create([
         {
           company: about.company,

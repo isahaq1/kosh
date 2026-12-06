@@ -435,9 +435,14 @@ export async function book(
   if (host === null)
     return { refusal: 'taken', reason: 'That time has just been taken: choose another.' };
   const stop = start + offer.rules.duration * MINUTE;
-  const [known] = await su.model('res.partner').search({ where: { email } as never, limit: 1 });
+  // Somebody known in the company (or a shared contact), whatever the case of their address.
+  const [known] = await su.sql<{ id: number }>`
+    SELECT id FROM res_partner
+     WHERE active AND (company_id IS NULL OR company_id = ${offer.company})
+       AND lower(trim(email)) = ${email}
+     ORDER BY id LIMIT 1`;
   const partner =
-    known?.id ??
+    (known === undefined ? undefined : Number(known.id)) ??
     (
       await su
         .model('res.partner')

@@ -56,7 +56,11 @@ export async function ticketFromEmail(
   const address = sender.address.trim().toLowerCase();
   if (address === '') return { team };
   const known = (
-    await env.model('res.partner').search({ where: { email: { ilike: address } }, limit: 1 })
+    await env.model('res.partner').search({
+      // `_` and `%` are common in addresses: matched as themselves, not as wildcards.
+      where: { email: { ilike: address.replace(/[%_\\]/g, '\\$&') } },
+      limit: 1,
+    })
   ).ids[0];
   const partner =
     known ??

@@ -774,7 +774,11 @@ export async function checkout(
   if (lines.length === 0) throw invalid('cart', 'The cart is empty.');
   const [existing] = (
     await env.model('res.partner').search({
-      where: { email: input.email, company: site.company as never },
+      // The same customer whatever the case they typed their address in (`_` and `%` taken as themselves).
+      where: {
+        email: { ilike: input.email.trim().replace(/[%_\\]/g, '\\$&') },
+        company: site.company as never,
+      } as never,
       limit: 1,
     })
   ).ids;
