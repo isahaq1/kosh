@@ -949,6 +949,21 @@ export class AuthService {
   }
 
   /** Revokes a session. */
+  /**
+   * A new CSRF token for a cookie session that lost its own (a new tab, a restarted browser, storage cleared): the
+   * session's previous token stops working. Asked for by the browser with `GET /api/v1/auth/csrf`.
+   */
+  async renewCsrf(session: SessionInfo): Promise<string> {
+    const csrfToken = randomToken(24);
+    await this.#system('csrf', async (env) => {
+      await model(env, 'auth.session')
+        .browse([session.id])
+        .write({ csrfHash: digest(csrfToken) });
+    });
+    this.#forgetUser(session.user, session.id);
+    return csrfToken;
+  }
+
   async logout(session: SessionInfo): Promise<void> {
     await this.#system('logout', async (env) => {
       await model(env, 'auth.session').browse([session.id]).write({ revoked: true });

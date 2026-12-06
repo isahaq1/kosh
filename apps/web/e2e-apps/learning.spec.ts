@@ -22,7 +22,7 @@ test('a course published by a manager is taken by a learner, in order, to its en
   browser,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const made = await page.request.post('/api/v1/models/elearning.course', {
     headers,
@@ -122,7 +122,7 @@ test('a quiz is answered on its own page: a failed try, then a passed one does t
   browser,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const survey = await page.request.post('/api/v1/models/survey.survey', {
     headers,
@@ -218,7 +218,7 @@ test('training made mandatory shows on the personâ€™s course and in the managerâ
   browser,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const made = await page.request.post('/api/v1/models/elearning.course', {
     headers,

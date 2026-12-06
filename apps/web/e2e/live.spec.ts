@@ -19,7 +19,7 @@ test('a list updates by itself when a record changes', async ({ page }) => {
     })) ?? 0,
   );
   expect(id).toBeGreaterThan(0);
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const patch = (city: string) =>
     page.request.patch(`/api/v1/models/res.partner/${id}`, {
       headers: { 'x-csrf-token': csrf ?? '' },

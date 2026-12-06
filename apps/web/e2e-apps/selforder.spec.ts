@@ -16,7 +16,7 @@ async function signIn(page: Page, login: string): Promise<void> {
 }
 
 const csrfOf = async (page: Page) => ({
-  'x-csrf-token': (await page.evaluate(() => sessionStorage.getItem('kosh.csrf'))) ?? '',
+  'x-csrf-token': (await page.evaluate(() => localStorage.getItem('kosh.csrf'))) ?? '',
 });
 
 test('a guest orders from the table’s page; the order waits for the waiter', async ({

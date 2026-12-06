@@ -82,7 +82,7 @@ test('without Studio: no Studio button, and the server refuses', async ({ page }
   await page.goto(CONTACTS);
   await expect(page.getByRole('row', { name: /Acme Trading/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Studio', exact: true })).toHaveCount(0);
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const refused = await page.request.post('/api/v1/studio/edit', {
     headers: { 'x-csrf-token': csrf ?? '' },
     data: {
@@ -102,7 +102,7 @@ test('a rule made in the Automation app moves into a Studio module; the original
 }) => {
   await signIn(page, 'dina');
   await page.goto('/studio/a/studio.action_studio');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const made = await page.request.post('/api/v1/models/automation.rule', {
     headers: { 'x-csrf-token': csrf ?? '' },
     data: {

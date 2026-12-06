@@ -20,7 +20,7 @@ test('a visitor writes in the chat window, the operator answers from the inbox, 
   browser,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const users = await page.request.get(
     `/api/v1/models/res.users?fields=login&filter=${encodeURIComponent(JSON.stringify({ login: 'dina' }))}`,
@@ -118,7 +118,7 @@ test('the assistant answers first, marked as an AI, and hands over to the operat
   browser,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const post = async (url: string, data: Record<string, unknown>): Promise<number> => {
     const made = await page.request.post(url, { headers, data });

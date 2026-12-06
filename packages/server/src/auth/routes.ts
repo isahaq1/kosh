@@ -5,6 +5,8 @@
  * - `POST /api/v1/auth/login`         `{ login, password }` → `{ token, csrfToken, twoFactorRequired }` + cookie
  * - `POST /api/v1/auth/logout`        revokes the session, clears the cookie
  * - `GET  /api/v1/auth/me`            the signed-in user
+ * - `GET  /api/v1/auth/csrf`          `{ csrfToken }`: a new one for a cookie session that lost its own (needs the
+ *                                     `X-Kosh-Csrf: renew` header, which another site cannot send)
  * - `POST /api/v1/auth/2fa/setup`     `{ secret, otpauthUri }` (pending until enabled)
  * - `POST /api/v1/auth/2fa/enable`    `{ code }` → `{ recoveryCodes }`
  * - `POST /api/v1/auth/2fa/verify`    `{ code }` (TOTP or recovery code) completes a pending sign-in
@@ -70,6 +72,26 @@ export function registerAuthRoutes(
   app.get('/api/v1/auth/me', { config: { auth: false } }, async (request) =>
     auth.me(await auth.requireSession(request)),
   );
+
+  app.get('/api/v1/auth/csrf', { config: { auth: false } }, async (request) => {
+    // A custom header: a page of another site cannot send it without the server's CORS consent.
+    if (request.headers['x-kosh-csrf'] !== 'renew')
+      throw new HttpProblem(
+        400,
+        'invalid-request',
+        'Header missing',
+        'Send the X-Kosh-Csrf: renew header to renew the CSRF token.',
+      );
+    const session = await auth.requireSession(request, { allowPending: true });
+    if (session.via !== 'cookie')
+      throw new HttpProblem(
+        400,
+        'invalid-request',
+        'Not a cookie session',
+        'Bearer tokens need no CSRF token.',
+      );
+    return { csrfToken: await auth.renewCsrf(session) };
+  });
 
   app.post('/api/v1/auth/2fa/setup', { config: { auth: false } }, async (request) =>
     auth.setupTwoFactor(await auth.requireSession(request)),

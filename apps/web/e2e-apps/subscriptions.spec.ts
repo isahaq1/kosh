@@ -17,7 +17,7 @@ async function signIn(page: Page, login: string): Promise<void> {
 }
 
 async function headers(page: Page): Promise<Record<string, string>> {
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   return { 'x-csrf-token': csrf ?? '' };
 }
 

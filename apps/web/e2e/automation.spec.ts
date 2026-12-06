@@ -41,7 +41,7 @@ test('a rule made in the editor fires on a new contact: dry run, run now, the lo
   await expect(test.getByText('Welcome, Acme Trading from Dhaka!')).toBeVisible();
 
   // A new contact, then "run pending changes now": the rule posts its note.
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const created = await page.request.post('/api/v1/models/res.partner', {
     headers: { 'x-csrf-token': csrf ?? '' },
     data: { name: 'Khulna Shipyard', city: 'Khulna' },

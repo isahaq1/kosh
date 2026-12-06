@@ -35,7 +35,7 @@ test('a shop and its delivery method made on screen; a visitor checks out; the o
   await expect(page).toHaveURL(/shop\.action_carriers\/\d+$/);
 
   // The steel beam goes on the shop.
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const [beam] = (
     (await (
       await page.request.get(

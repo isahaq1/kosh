@@ -90,7 +90,7 @@ test('a save made offline is sent when back online; a conflict is settled by the
   await page.getByLabel('City').fill('Barishal');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('[data-kosh-offline="offline"]')).toHaveText('1');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const patched = await page.request.patch(`/api/v1/models/res.partner/${id}`, {
     headers: { 'x-csrf-token': csrf ?? '' },
     data: { city: 'Cumilla' },

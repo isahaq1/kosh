@@ -61,7 +61,7 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   // The contacts of this test go (the other tests count rows).
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const found = await page.request.get(`/api/v1/models/res.partner/names?q=${prefix}&limit=10`);
   for (const item of ((await found.json()) as { items: { id: number }[] }).items)
     await page.request.delete(`/api/v1/models/res.partner/${item.id}`, {

@@ -21,7 +21,7 @@ test('a table seated, its order sent to the kitchen, made, served and paid in tw
 }) => {
   // The manager sets the restaurant up: a shop of its own, a room with one table, the PIN.
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const made = await page.request.post('/api/v1/models/pos.shop', {
     headers,
@@ -157,7 +157,7 @@ test('a manager places a table on the floor plan: picked, then put in its cell',
   page,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const made = await page.request.post('/api/v1/models/pos.shop', {
     headers,

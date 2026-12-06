@@ -81,6 +81,7 @@ beforeAll(async () => {
     ['frank', ['contacts.user']],
     ['gina', ['contacts.user']],
     ['hank', ['contacts.user']],
+    ['ivan', ['contacts.user']],
   ] as const)
     await auth().createUser({
       login,
@@ -189,6 +190,24 @@ describe('sign-in', () => {
       body: { name: 'Beta' },
     });
     expect(ok.statusCode).toBe(201);
+  });
+
+  test('a cookie session that lost its CSRF token gets a new one; the old one then stops (a new tab, a restart)', async () => {
+    const { body } = await login('ivan');
+    const R = '/api/v1/auth/csrf';
+    // Only with the header another site cannot send, only for a session, only for a cookie.
+    expect((await call({ url: R, cookie: body.token })).statusCode).toBe(400);
+    const header = { 'x-kosh-csrf': 'renew' };
+    expect((await call({ url: R, headers: header })).statusCode).toBe(401);
+    expect((await call({ url: R, token: body.token, headers: header })).statusCode).toBe(400);
+    const renewed = await call({ url: R, cookie: body.token, headers: header });
+    expect(renewed.statusCode).toBe(200);
+    const { csrfToken } = renewed.json() as { csrfToken: string };
+    expect(csrfToken).not.toBe(body.csrfToken);
+    const post = (csrf: string) =>
+      call({ method: 'POST', url: P, cookie: body.token, csrf, body: { name: 'Gamma' } });
+    expect((await post(body.csrfToken)).statusCode).toBe(403);
+    expect((await post(csrfToken)).statusCode).toBe(201);
   });
 
   test('logout revokes the session', async () => {

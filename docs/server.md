@@ -33,6 +33,7 @@ runs in an audited Shutro system scope.
 | `POST /api/v1/auth/login` `{ login, password }` | `{ token, csrfToken, twoFactorRequired }` and the `kosh_session` cookie |
 | `POST /api/v1/auth/logout` | revokes the session |
 | `GET /api/v1/auth/me` | the signed-in user |
+| `GET /api/v1/auth/csrf` with `X-Kosh-Csrf: renew` | `{ csrfToken }`: a new token for a cookie session that lost its own; the old one stops |
 | `POST /api/v1/auth/2fa/setup` → `enable { code }` | TOTP enrolment; `enable` returns 10 recovery codes, shown once |
 | `POST /api/v1/auth/2fa/verify { code }` | completes a sign-in pending the second factor (TOTP or a recovery code, once) |
 | `POST /api/v1/auth/2fa/disable { password, code }` | turns 2FA off |
@@ -42,7 +43,9 @@ runs in an audited Shutro system scope.
   wrong passwords and get the same answer.
 - **Sessions**: random 256-bit tokens, stored as SHA-256 digests; 12 h idle timeout, 7-day lifetime (`auth` option).
   Browsers use the httpOnly `SameSite=Lax` cookie and send `X-CSRF-Token` (the `csrfToken`) on unsafe methods; API
-  clients send `Authorization: Bearer <token>` (no CSRF). Lookups are cached for `cacheMs` (5 s), which bounds how
+  clients send `Authorization: Bearer <token>` (no CSRF). The back-office keeps the token in `localStorage`, shared by
+  its tabs; a tab without it (storage cleared, a tab of an earlier version) renews it once and sends the refused
+  request again. Lookups are cached for `cacheMs` (5 s), which bounds how
   long a revoked session keeps working on another instance.
 - **2FA**: once enabled, a new session reaches only `2fa/verify` and `logout` until verified.
 - **Who runs as whom**: the user's companies and per-company groups come from the database (`X-Company` picks the

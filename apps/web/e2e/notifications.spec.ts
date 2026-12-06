@@ -28,7 +28,7 @@ test('a mention lands in the bell, live; opening it goes to the record', async (
     };
     return { partner: partners.items[0]?.id, dina: users.items[0]?.id };
   });
-  const csrf = await rahim.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await rahim.evaluate(() => localStorage.getItem('kosh.csrf'));
   const posted = await rahim.request.post(`/api/v1/chatter/res.partner/${ids.partner}/messages`, {
     headers: { 'x-csrf-token': csrf ?? '' },
     data: {

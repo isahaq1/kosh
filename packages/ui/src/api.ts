@@ -261,7 +261,10 @@ export interface KoshApi {
 export interface ApiOptions {
   readonly baseUrl?: string;
   readonly fetch?: typeof fetch;
-  /** Where the CSRF token survives reloads (default: `sessionStorage`). */
+  /**
+   * Where the CSRF token is kept (default: `localStorage`, shared by the tabs and kept across restarts like the
+   * session cookie itself).
+   */
   readonly storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   /** The time zone the server counts days in for this person (default: the browser's; `null`: not sent). */
   readonly timeZone?: string | null;
@@ -289,8 +292,42 @@ export function createKoshApi(options: ApiOptions = {}): KoshApi {
   const base = (options.baseUrl ?? '').replace(/\/$/, '');
   const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   const storage =
-    options.storage ?? (typeof sessionStorage === 'undefined' ? undefined : sessionStorage);
+    options.storage ?? (typeof localStorage === 'undefined' ? undefined : localStorage);
+  // A token kept per tab by an earlier version: carried over once.
+  if (options.storage === undefined && typeof sessionStorage !== 'undefined') {
+    const earlier = sessionStorage.getItem(CSRF_KEY);
+    if (earlier !== null && storage?.getItem(CSRF_KEY) == null) storage?.setItem(CSRF_KEY, earlier);
+  }
   let csrf: string | undefined = storage?.getItem(CSRF_KEY) ?? undefined;
+  /** The token as another tab may have renewed it. */
+  const currentCsrf = (): string | undefined => storage?.getItem(CSRF_KEY) ?? csrf;
+  let renewing: Promise<boolean> | null = null;
+  /**
+   * A cookie session whose CSRF token this browser no longer has (a tab opened before the token was shared, storage
+   * cleared): the server gives a new one, once for every request that needs it at the same time.
+   */
+  const renewCsrf = (): Promise<boolean> => {
+    renewing ??= (async () => {
+      try {
+        const response = await doFetch(`${base}/api/v1/auth/csrf`, {
+          method: 'GET',
+          headers: { accept: 'application/json', 'x-kosh-csrf': 'renew' },
+          credentials: 'include',
+        });
+        if (!response.ok) return false;
+        const body = (await response.json()) as { csrfToken?: unknown };
+        if (typeof body.csrfToken !== 'string') return false;
+        csrf = body.csrfToken;
+        storage?.setItem(CSRF_KEY, csrf);
+        return true;
+      } catch {
+        return false;
+      } finally {
+        renewing = null;
+      }
+    })();
+    return renewing;
+  };
   let company: number | undefined;
   let language: string | undefined;
   const zone = options.timeZone === null ? undefined : (options.timeZone ?? browserTimeZone());
@@ -303,13 +340,15 @@ export function createKoshApi(options: ApiOptions = {}): KoshApi {
       query?: Record<string, string | undefined>;
       headers?: Record<string, string | undefined>;
     } = {},
+    retried = false,
   ): Promise<{ body: T; headers: Headers }> {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(init.query ?? {})) if (v !== undefined) params.set(k, v);
     const headers: Record<string, string> = { accept: 'application/json' };
     for (const [k, v] of Object.entries(init.headers ?? {})) if (v !== undefined) headers[k] = v;
     if (init.body !== undefined) headers['content-type'] = 'application/json';
-    if (csrf !== undefined && method !== 'GET') headers['x-csrf-token'] = csrf;
+    const sent = currentCsrf();
+    if (sent !== undefined && method !== 'GET') headers['x-csrf-token'] = sent;
     if (company !== undefined) headers['x-company'] = String(company);
     if (language !== undefined) headers['accept-language'] = language.replace('_', '-');
     if (zone !== undefined) headers['x-timezone'] = zone;
@@ -326,6 +365,19 @@ export function createKoshApi(options: ApiOptions = {}): KoshApi {
       body = text === '' ? null : JSON.parse(text);
     } catch {
       body = null;
+    }
+    if (
+      !response.ok &&
+      !retried &&
+      method !== 'GET' &&
+      response.status === 403 &&
+      typeof body === 'object' &&
+      body !== null &&
+      String((body as Problem).type).endsWith('/csrf')
+    ) {
+      // Renewed meanwhile by another request or tab: sent again with it; otherwise renewed first.
+      if (currentCsrf() !== sent || (await renewCsrf()))
+        return request<T>(method, path, init, true);
     }
     if (!response.ok) {
       const problem =
@@ -480,7 +532,8 @@ export function createKoshApi(options: ApiOptions = {}): KoshApi {
         accept: 'text/event-stream',
         'content-type': 'application/json',
       };
-      if (csrf !== undefined) headers['x-csrf-token'] = csrf;
+      const token = currentCsrf();
+      if (token !== undefined) headers['x-csrf-token'] = token;
       if (company !== undefined) headers['x-company'] = String(company);
       if (language !== undefined) headers['accept-language'] = language.replace('_', '-');
       if (zone !== undefined) headers['x-timezone'] = zone;
@@ -547,7 +600,8 @@ export function createKoshApi(options: ApiOptions = {}): KoshApi {
         'content-type': file.type === '' ? 'application/octet-stream' : file.type,
         'x-filename': encodeURIComponent(filename),
       };
-      if (csrf !== undefined) headers['x-csrf-token'] = csrf;
+      const token = currentCsrf();
+      if (token !== undefined) headers['x-csrf-token'] = token;
       if (company !== undefined) headers['x-company'] = String(company);
       if (language !== undefined) headers['accept-language'] = language.replace('_', '-');
       if (zone !== undefined) headers['x-timezone'] = zone;
@@ -578,7 +632,8 @@ export function createKoshApi(options: ApiOptions = {}): KoshApi {
     async download(path, body, method = 'POST') {
       const headers: Record<string, string> =
         method === 'POST' ? { 'content-type': 'application/json' } : {};
-      if (csrf !== undefined && method !== 'GET') headers['x-csrf-token'] = csrf;
+      const token = currentCsrf();
+      if (token !== undefined && method !== 'GET') headers['x-csrf-token'] = token;
       if (company !== undefined) headers['x-company'] = String(company);
       if (language !== undefined) headers['accept-language'] = language.replace('_', '-');
       if (zone !== undefined) headers['x-timezone'] = zone;

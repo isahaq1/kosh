@@ -21,7 +21,7 @@ test('a survey opened on screen, answered by a visitor on the public page, and i
   browser,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const make = async (model: string, data: Record<string, unknown>): Promise<number> => {
     const made = await page.request.post(`/api/v1/models/${model}`, { headers, data });

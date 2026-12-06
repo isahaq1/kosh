@@ -16,7 +16,7 @@ async function signIn(page: Page, login: string): Promise<void> {
 
 test('a document made on screen, its file uploaded, then a second version', async ({ page }) => {
   await signIn(page, 'dina'); // Documents manager
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   expect(
     (
       await page.request.post('/api/v1/models/documents.folder', {

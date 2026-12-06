@@ -86,7 +86,7 @@ test('the period’s runs drafted at once, one per pay group and one for everybo
   // Again: nothing left to draft for the period.
   await expect(page.getByRole('button', { name: 'Nothing to draft' })).toBeDisabled();
   // Put back: the drafted runs are cancelled, so the overview and other tests count as before.
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const planned = (await (
     await page.request.get('/api/v1/payroll/runs/plan?date=2031-01-15')
   ).json()) as { runs: { existing: { id: number } | null }[] };

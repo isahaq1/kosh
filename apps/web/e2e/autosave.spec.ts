@@ -38,7 +38,7 @@ test("a field changed by two people shows both values; taking theirs keeps the s
   await page.getByRole('row', { name: /Rafiq Ahmed/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Rafiq Ahmed');
   const id = Number(/\/(\d+)$/.exec(page.url())?.[1]);
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   // Someone else saves the phone while Dina is typing another one: the live update is held back by her change.
   await page.getByLabel('Phone').pressSequentially('0171');
   const theirs = await page.request.patch(`/api/v1/models/res.partner/${id}`, {

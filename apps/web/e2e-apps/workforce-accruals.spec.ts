@@ -21,7 +21,7 @@ test('a plan written on screen; the run fills the ledger; the balance shows it',
   page,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const make = async (model: string, data: Record<string, unknown>): Promise<number> => {
     const made = await page.request.post(`/api/v1/models/${model}`, { headers, data });

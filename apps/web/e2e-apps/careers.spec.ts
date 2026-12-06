@@ -21,7 +21,7 @@ test('an opening put on the careers page; a visitor applies; the applicant is in
   playwright,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const stamp = Date.now();
   const name = `Store keeper ${stamp}`;

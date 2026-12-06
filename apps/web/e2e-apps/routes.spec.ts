@@ -22,7 +22,7 @@ test('a delivery in two steps: the pick validated on screen brings the delivery 
   page,
 }) => {
   await signIn(page, 'dina'); // Stockroom manager
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const get = async (url: string) => ((await (await page.request.get(url)).json()) as Items).items;
   const [depot] = await get(

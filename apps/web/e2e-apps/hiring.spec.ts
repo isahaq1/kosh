@@ -75,7 +75,7 @@ test('the assistant reads an applicant’s CV: a proposal the recruiter checks a
   page,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const post = async (url: string, data: Record<string, unknown>): Promise<number> => {
     const made = await page.request.post(url, { headers, data });

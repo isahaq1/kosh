@@ -289,7 +289,7 @@ test('my week: hours typed into the grid with the keyboard, and a timer the serv
   page,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const project = await page.request.post('/api/v1/models/project.project', {
     headers,

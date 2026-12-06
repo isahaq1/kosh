@@ -156,11 +156,60 @@ describe('api client', () => {
     const list = calls.find((c) => c.url.includes('/models/res.partner?'));
     expect(decodeURIComponent(list?.url ?? '')).toContain('filter={"name":"x"}');
     expect(list?.init.headers).not.toHaveProperty('x-csrf-token'); // GET
-    expect(store.get('kosh.csrf')).toBe('csrf-1'); // survives reloads (sessionStorage)
+    expect(store.get('kosh.csrf')).toBe('csrf-1'); // kept for reloads and the other tabs (localStorage)
     // Every request says where the person is: the server's "today" is theirs (not UTC's).
     const here = new Intl.DateTimeFormat().resolvedOptions().timeZone;
     expect(patch?.init.headers).toMatchObject({ 'x-timezone': here });
     expect(list?.init.headers).toMatchObject({ 'x-timezone': here });
+  });
+
+  test('a cookie session without its CSRF token (a new tab): renewed once for the requests that need it, then sent again', async () => {
+    const store = new Map<string, string>();
+    const sent: (string | undefined)[] = [];
+    let renewals = 0;
+    let valid = 'server-side';
+    const api = createKoshApi({
+      storage: {
+        getItem: (k) => store.get(k) ?? null,
+        setItem: (k, v) => void store.set(k, v),
+        removeItem: (k) => void store.delete(k),
+      },
+      fetch: (async (url: string, init: RequestInit) => {
+        const headers = (init.headers ?? {}) as Record<string, string>;
+        if (url.endsWith('/api/v1/auth/csrf')) {
+          if (headers['x-kosh-csrf'] !== 'renew') return new Response('{}', { status: 400 });
+          renewals += 1;
+          valid = `renewed-${renewals}`;
+          await new Promise((r) => setTimeout(r, 5));
+          return new Response(JSON.stringify({ csrfToken: valid }), { status: 200 });
+        }
+        sent.push(headers['x-csrf-token']);
+        if (headers['x-csrf-token'] !== valid)
+          return new Response(
+            JSON.stringify({
+              type: 'https://kosh.dev/problems/csrf',
+              title: 'CSRF check failed',
+              status: 403,
+              detail:
+                'Cookie-authenticated requests that change data need the X-CSRF-Token header.',
+            }),
+            { status: 403 },
+          );
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }) as typeof fetch,
+    });
+    // Six overview cards at once, as a dashboard asks: one renewal, each sent again with it.
+    const answers = await Promise.all(
+      Array.from({ length: 6 }, () => api.call<{ ok: boolean }>('POST', '/api/v1/reporting/x', {})),
+    );
+    expect(answers.every((a) => a.ok)).toBe(true);
+    expect(renewals).toBe(1);
+    expect(store.get('kosh.csrf')).toBe('renewed-1');
+    expect(sent.filter((t) => t === 'renewed-1')).toHaveLength(6);
+    // A token another tab renewed is read from the shared storage and sent as it is.
+    valid = 'other';
+    store.set('kosh.csrf', 'other');
+    expect((await api.call<{ ok: boolean }>('POST', '/api/v1/reporting/x', {})).ok).toBe(true);
   });
 });
 

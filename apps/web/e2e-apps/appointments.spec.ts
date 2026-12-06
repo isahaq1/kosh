@@ -20,7 +20,7 @@ test('a published type booked from its public page by a visitor, then cancelled 
   browser,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const query = encodeURIComponent(JSON.stringify({ login: 'dina' }));
   const [dina] = (

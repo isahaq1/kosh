@@ -19,7 +19,7 @@ test('a program written on screen and previewed on past orders before it runs', 
   page,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const name = `Rewards ${Date.now()}`;
   // A program whose preview covers today, with a point for every hundred.
@@ -62,7 +62,7 @@ test('a program written on screen and previewed on past orders before it runs', 
 
 test('a gift card pays part of a quotation from the order form', async ({ page }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const make = async (model: string, data: Record<string, unknown>): Promise<number> => {
     const made = await page.request.post(`/api/v1/models/${model}`, { headers, data });
@@ -112,7 +112,7 @@ test('a gift card pays part of a quotation from the order form', async ({ page }
 
 test('a promotion launched and taken by a quotation from the order form', async ({ page }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const make = async (model: string, data: Record<string, unknown>): Promise<number> => {
     const made = await page.request.post(`/api/v1/models/${model}`, { headers, data });

@@ -78,7 +78,7 @@ test('a deal of a sales team, with nobody on it, is given to a member in turn: t
   page,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const me = (
     (await (await page.request.get('/api/v1/models/res.users/names?q=Dina')).json()) as {

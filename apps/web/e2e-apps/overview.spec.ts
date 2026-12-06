@@ -75,7 +75,7 @@ test('a KPI moves by itself when a record it counts is created (RFC 0033 step 5)
   const before = (await figure.innerText()).trim();
   // Another quotation, made through the API: no reload, no click on this page.
   const made = await page.evaluate(async () => {
-    const csrf = sessionStorage.getItem('kosh.csrf') ?? '';
+    const csrf = localStorage.getItem('kosh.csrf') ?? '';
     const idOf = (v: unknown) =>
       typeof v === 'object' && v !== null ? (v as { id: number }).id : (v as number);
     const [order] = (
@@ -94,4 +94,23 @@ test('a KPI moves by itself when a record it counts is created (RFC 0033 step 5)
   await expect(figure).not.toHaveText(before);
   // The figure that changed is marked as changed (it flashes once).
   await expect(kpi.locator('[data-changed="true"]')).toHaveCount(1);
+});
+
+test('a tab without the CSRF token (opened before it was shared, or storage cleared): the overview still loads', async ({
+  page,
+}) => {
+  await signIn(page, 'rahim');
+  // The session cookie stays; the token this browser kept is gone, as in a new tab of an earlier version.
+  await page.evaluate(() => {
+    localStorage.removeItem('kosh.csrf');
+    sessionStorage.removeItem('kosh.csrf');
+  });
+  await page.goto('/sales/a/sales.action_overview');
+  await expect(page.getByRole('heading', { name: 'Sales · Overview' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Top customers' })).toContainText(
+    /Bengal Steel|Padma/,
+  );
+  await expect(page.getByText('X-CSRF-Token')).toHaveCount(0);
+  // Renewed and kept for the other tabs.
+  expect(await page.evaluate(() => localStorage.getItem('kosh.csrf'))).not.toBeNull();
 });

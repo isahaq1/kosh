@@ -36,7 +36,7 @@ test('an Administrator runs the checks, merges two contacts that share an email,
   await expect(page.getByText('Every posted entry balances')).toBeVisible();
 
   // Two contacts with one email.
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const ids: number[] = [];
   for (const name of ['Dup Test One', 'Dup Test Two']) {

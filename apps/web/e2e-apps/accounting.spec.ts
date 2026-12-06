@@ -97,7 +97,7 @@ test('the settings page shows the chart and takes a lock date; the reconciliatio
   await expect(page.getByText('Settings saved.')).toBeVisible();
 
   // An open payment and an unpaid invoice for Acme: matched by hand on the receivable account.
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const acme = (
     (await (await page.request.get('/api/v1/models/res.partner/names?q=Acme')).json()) as {
