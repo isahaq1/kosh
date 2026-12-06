@@ -38,7 +38,7 @@ import { storageOf } from '@kosh/storage';
 import { action, field, form, list, search, stat } from '@kosh/views';
 import { website } from '@kosh/website';
 import type { Env } from './.kosh/bindings.js';
-import { type CourierAdapter, setCouriers, testCourier } from './couriers.js';
+import { type CourierAdapter, courierOf, setCouriers, testCourier } from './couriers.js';
 import { shopDemo } from './demo.js';
 import {
   productImage,
@@ -48,8 +48,22 @@ import {
   setShopMailer,
   sitemap,
 } from './growth.js';
-import { DeliveryCarrier, DeliveryShipment, ShopCoupon, websiteSaleShutro } from './module.js';
-import { draftShipments, nudgeShipment, refreshShipments, trackingOf } from './shipments.js';
+import {
+  DeliveryCarrier,
+  DeliveryCourierArea,
+  DeliveryShipment,
+  ShopCoupon,
+  websiteSaleShutro,
+} from './module.js';
+import { pathaoFromEnv } from './pathao.js';
+import { redxFromEnv } from './redx.js';
+import {
+  draftShipments,
+  loadAreas,
+  nudgeShipment,
+  refreshShipments,
+  trackingOf,
+} from './shipments.js';
 import {
   carriersFor,
   cartView,
@@ -70,6 +84,7 @@ import { steadfastFromEnv } from './steadfast.js';
 export {
   type Booked,
   type CourierAdapter,
+  type CourierArea,
   courierOf,
   type FakeCourier,
   fakeCourier,
@@ -83,6 +98,7 @@ export { recoverCart, remindAbandoned, setContact, sitemap } from './growth.js';
 export {
   COURIERS,
   DeliveryCarrier,
+  DeliveryCourierArea,
   DeliveryShipment,
   DeliveryShipmentEvent,
   feeOf,
@@ -95,7 +111,30 @@ export {
   TransactionOrder,
   websiteSaleShutro,
 } from './module.js';
-export { draftShipments, nudgeShipment, refreshShipments, trackingOf } from './shipments.js';
+export {
+  PATHAO_SANDBOX_URL,
+  PATHAO_URL,
+  type PathaoOptions,
+  pathaoCourier,
+  pathaoFromEnv,
+  pathaoStatus,
+} from './pathao.js';
+export {
+  REDX_SANDBOX_URL,
+  REDX_URL,
+  type RedxOptions,
+  redxCourier,
+  redxFromEnv,
+  redxStatus,
+} from './redx.js';
+export {
+  draftShipments,
+  loadAreas,
+  nudgeShipment,
+  proposeArea,
+  refreshShipments,
+  trackingOf,
+} from './shipments.js';
 export { type CheckoutInput, cartView, checkout, type Site, setDelivery, setLine } from './shop.js';
 export {
   STEADFAST_URL,
@@ -376,6 +415,45 @@ function registerShipmentRoutes(context: ModuleContext): void {
       { write: true },
     );
   });
+  // A courier's delivery areas loaded into the company's now (Sales managers; RFC 0041 item 11).
+  app.post('/api/v1/shop/couriers/:code/areas/load', async (request) => {
+    const code = (request.params as { code: string }).code;
+    return request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        if (!env.administrator && !env.groups.has('sales.manager'))
+          throw new HttpProblem(
+            403,
+            'access',
+            'Sales managers',
+            'This needs the Sales manager role.',
+          );
+        const courier = courierOf(code);
+        if (courier?.areas === undefined)
+          throw new HttpProblem(
+            404,
+            'courier',
+            'No such courier',
+            courier === null
+              ? `The courier ${code} is not set up on this server: its credentials go in the server’s environment.`
+              : `The courier ${code} delivers anywhere: it has no areas to load.`,
+          );
+        let areas: Awaited<ReturnType<NonNullable<typeof courier.areas>>>;
+        try {
+          areas = await courier.areas();
+        } catch (error) {
+          throw new HttpProblem(
+            502,
+            'courier',
+            'The courier did not give its areas',
+            error instanceof Error ? error.message : String(error),
+          );
+        }
+        return { courier: code, ...(await loadAreas(env, code, areas)) };
+      },
+      { write: true },
+    );
+  });
   if (process.env['KOSH_SCHEDULES'] === 'off') return;
   const worker = shipmentWorker(context);
   worker.start();
@@ -390,6 +468,7 @@ function registerShipmentRoutes(context: ModuleContext): void {
           (env as unknown as Env).asSuperuser({ reason: 'shipment tracking' }, async (su) => {
             await refreshShipments(su);
             await remindAbandoned(su);
+            await firstAreas(su);
           }),
         );
     } catch (error) {
@@ -404,6 +483,31 @@ function registerShipmentRoutes(context: ModuleContext): void {
   });
 }
 
+/**
+ * The areas of each courier a delivery method of the company uses, loaded the first time (hourly run): the team then
+ * finds them on its shipments without asking; reloading later is `POST /api/v1/shop/couriers/:code/areas/load`.
+ */
+async function firstAreas(env: Env): Promise<void> {
+  const used = await env
+    .model('delivery.carrier')
+    .search({})
+    .then((r) => r.load(['courier']));
+  for (const code of new Set([...used].map((c) => c.courier))) {
+    const courier = courierOf(code);
+    if (courier?.areas === undefined) continue;
+    const has = await env
+      .withFlags({ activeTest: false })
+      .model('delivery.courier.area')
+      .search({ where: { courier: code } as never, limit: 1 });
+    if (has.length > 0) continue;
+    try {
+      await loadAreas(env, code, await courier.areas());
+    } catch {
+      // Asked again next hour.
+    }
+  }
+}
+
 /** The couriers this server has: the test courier, and each real one whose credentials are in the environment. */
 export function couriersFromEnv(
   env: Readonly<Record<string, string | undefined>> = process.env,
@@ -411,6 +515,10 @@ export function couriersFromEnv(
   const out = new Map<string, CourierAdapter>([['fake', testCourier]]);
   const steadfast = steadfastFromEnv(env);
   if (steadfast !== null) out.set('steadfast', steadfast);
+  const pathao = pathaoFromEnv(env);
+  if (pathao !== null) out.set('pathao', pathao);
+  const redx = redxFromEnv(env);
+  if (redx !== null) out.set('redx', redx);
   return out;
 }
 
@@ -444,6 +552,46 @@ export const courierHooks: readonly InboundWebhookSpec[] = [
       return nudgeShipment(env as Env, 'steadfast', [
         String(j['consignment_id'] ?? ''),
         String(j['invoice'] ?? ''),
+      ]);
+    },
+  },
+  {
+    key: 'pathao',
+    label: 'Pathao parcel updates',
+    // Pathao sends the secret set in its panel as `X-PATHAO-Signature`: the endpoint's secret.
+    verify: (call, secret) => {
+      if (!sameSecret(call.headers['x-pathao-signature'] ?? '', secret)) return null;
+      const j = (call.json ?? {}) as Record<string, unknown>;
+      if (j['consignment_id'] === undefined && j['merchant_order_id'] === undefined) return null;
+      return [j['consignment_id'] ?? j['merchant_order_id'], j['event'], j['updated_at']]
+        .map((v) => String(v ?? ''))
+        .join(':');
+    },
+    handle: async (env, call) => {
+      const j = (call.json ?? {}) as Record<string, unknown>;
+      return nudgeShipment(env as Env, 'pathao', [
+        String(j['consignment_id'] ?? ''),
+        String(j['merchant_order_id'] ?? ''),
+      ]);
+    },
+  },
+  {
+    key: 'redx',
+    label: 'RedX parcel updates',
+    // RedX signs nothing: the callback address given to it carries the endpoint's secret as `?token=`.
+    verify: (call, secret) => {
+      if (!sameSecret(call.query['token'] ?? '', secret)) return null;
+      const j = (call.json ?? {}) as Record<string, unknown>;
+      if (j['tracking_number'] === undefined && j['invoice_number'] === undefined) return null;
+      return [j['tracking_number'] ?? j['invoice_number'], j['status'], j['timestamp']]
+        .map((v) => String(v ?? ''))
+        .join(':');
+    },
+    handle: async (env, call) => {
+      const j = (call.json ?? {}) as Record<string, unknown>;
+      return nudgeShipment(env as Env, 'redx', [
+        String(j['tracking_number'] ?? ''),
+        String(j['invoice_number'] ?? ''),
       ]);
     },
   },
@@ -506,6 +654,17 @@ export function websiteSaleModule(options: ShopOptions = {}): ReturnType<typeof 
     ],
     importTemplates: [
       {
+        key: 'delivery_courier_area',
+        model: 'delivery.courier.area',
+        label: 'Courier area',
+        columns: [
+          { header: 'Courier', field: 'courier' },
+          { header: 'Courier’s id', field: 'code' },
+          { header: 'Name', field: 'name' },
+          { header: 'City', field: 'city' },
+        ],
+      },
+      {
         key: 'delivery_carrier',
         model: 'delivery.carrier',
         label: 'Delivery method',
@@ -567,6 +726,10 @@ export function websiteSaleModule(options: ShopOptions = {}): ReturnType<typeof 
         defaultFilters: ['open'],
       }),
       'shop.action_coupons': action(ShopCoupon, { label: 'Coupons', views: ['list', 'form'] }),
+      'shop.action_courier_areas': action(DeliveryCourierArea, {
+        label: 'Courier areas',
+        views: ['list', 'form'],
+      }),
       'shop.action_carriers': action(DeliveryCarrier, {
         label: 'Delivery methods',
         views: ['list', 'form'],
@@ -613,6 +776,13 @@ export function websiteSaleModule(options: ShopOptions = {}): ReturnType<typeof 
         action: 'shop.action_carriers',
         sequence: 5,
       },
+      {
+        id: 'sites.courier_areas',
+        parent: 'sites.root',
+        label: 'Courier areas',
+        action: 'shop.action_courier_areas',
+        sequence: 5.1,
+      },
     ],
     views: {
       'shop.coupon.list': list(ShopCoupon, {
@@ -658,7 +828,9 @@ export function websiteSaleModule(options: ShopOptions = {}): ReturnType<typeof 
             description:
               'Booked with the courier, then moved along by what it says; the cash to collect is collected on delivery.',
           }),
-          k.group('deliver_to', ['recipient', 'phone', 'address', 'city'], { label: 'Deliver to' }),
+          k.group('deliver_to', ['recipient', 'phone', 'address', 'city', 'area'], {
+            label: 'Deliver to',
+          }),
           k.group('cash_to_collect', ['cod', 'codCollected', 'codCollectedAt', 'weight']),
           k.lines('events', [
             { field: 'at', id: 'event_at' },
@@ -668,6 +840,17 @@ export function websiteSaleModule(options: ShopOptions = {}): ReturnType<typeof 
           k.group('about', ['note'], { columns: 1 }),
         ],
         chatter: true,
+      })),
+      'delivery.courier.area.list': list(DeliveryCourierArea, {
+        columns: ['courier', 'name', 'city', 'code'],
+      }),
+      'delivery.courier.area.form': form(DeliveryCourierArea, (k) => ({
+        sheet: [
+          k.group('main', ['courier', 'name', 'city', 'code'], {
+            description:
+              'Pathao and RedX deliver to their own areas: loaded from the courier, proposed on shipments to the city, chosen before booking.',
+          }),
+        ],
       })),
       'delivery.carrier.list': list(DeliveryCarrier, {
         columns: [
@@ -800,6 +983,10 @@ export function websiteSaleModule(options: ShopOptions = {}): ReturnType<typeof 
         },
         groupBy: ['state', 'courier', 'carrier'],
       }),
+      'delivery.courier.area': search(DeliveryCourierArea, {
+        fields: ['name', 'city', 'code'],
+        groupBy: ['courier', 'city'],
+      }),
       'delivery.carrier': search(DeliveryCarrier, {
         fields: ['name'],
         groupBy: ['kind', 'courier'],
@@ -808,5 +995,5 @@ export function websiteSaleModule(options: ShopOptions = {}): ReturnType<typeof 
   });
 }
 
-/** The Shop (the test courier; Pathao, Steadfast and RedX adapters come with their sandbox credentials). */
+/** The Shop (the test courier; Steadfast, Pathao and RedX when their credentials are in the environment). */
 export const websiteSale: ReturnType<typeof defineModule> = websiteSaleModule();

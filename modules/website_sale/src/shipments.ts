@@ -6,7 +6,7 @@
  */
 import { orm } from '@kosh/server/orm';
 import type { Env } from './.kosh/bindings.js';
-import { courierOf, type ParcelStatus } from './couriers.js';
+import { type CourierArea, courierOf, type ParcelStatus } from './couriers.js';
 
 const zero = orm.toDecimal(0);
 const OPEN = ['booked', 'picked', 'in_transit'];
@@ -17,6 +17,41 @@ const TO: Partial<Record<ParcelStatus, readonly string[]>> = {
   delivered: ['deliver'],
   returned: ['bounce'],
 };
+
+/** Words of a name, lower case, for matching an area's zone against an address. */
+const wordsOf = (text: string): string =>
+  ` ${text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()} `;
+
+/**
+ * The courier area proposed for a parcel (RFC 0041 item 11): among the courier's active areas of the company in the
+ * parcel's city, the one whose zone is named in the address — or the only one there; null when it is not clear,
+ * for the team to choose before booking.
+ */
+export async function proposeArea(
+  env: Env,
+  courier: string,
+  city: string,
+  address: string,
+): Promise<number | null> {
+  if (city.trim() === '' || city === '-') return null;
+  const areas = await env.model('delivery.courier.area').search({
+    where: { courier, city: { ilike: city.trim() } } as never,
+    limit: 500,
+  });
+  const rows = [...(await areas.load(['name']))];
+  if (rows.length === 1) return (rows[0] as { id: number }).id;
+  const where = wordsOf(address);
+  const named = rows.filter((a) => {
+    const zone = wordsOf(String(a.name).split('›').at(-1) ?? '');
+    return zone.trim() !== '' && where.includes(zone);
+  });
+  // The longest zone named wins ("Mirpur 10" over "Mirpur").
+  named.sort((a, b) => String(b.name).length - String(a.name).length);
+  return named.length > 0 ? (named[0] as { id: number }).id : null;
+}
 
 /** Makes the draft shipment of each confirmed shop order of `ids` sent with a courier, once; returns how many. */
 export async function draftShipments(env: Env, ids: readonly number[]): Promise<number> {
@@ -34,9 +69,16 @@ export async function draftShipments(env: Env, ids: readonly number[]): Promise<
     const weight = [...o.lines]
       .filter((l) => !l.isDelivery)
       .reduce((s, l) => s.plus((l.product.weight ?? zero).times(l.quantity)), zero);
+    const area = await proposeArea(
+      env,
+      o.carrier.courier,
+      o.partner.city ?? '',
+      o.partner.street ?? '',
+    );
     await env.model('delivery.shipment').create([
       {
         order: o.id,
+        area,
         carrier: o.carrier.id,
         courier: o.carrier.courier,
         company: o.company.id,
@@ -153,4 +195,46 @@ export async function trackingOf(
       note: e.note,
     })),
   }));
+}
+
+/**
+ * Loads a courier's delivery areas into the company's (RFC 0041 item 11): each by the courier's id — added, renamed
+ * or brought back — and those the courier no longer names archived, never deleted (shipments keep theirs).
+ */
+export async function loadAreas(
+  env: Env,
+  courier: string,
+  areas: readonly CourierArea[],
+): Promise<{ added: number; updated: number; archived: number }> {
+  const all = env.withFlags({ activeTest: false }) as Env;
+  const existing = await all
+    .model('delivery.courier.area')
+    .search({ where: { courier } as never })
+    .then((r) => r.load(['code', 'name', 'city', 'active']));
+  const byCode = new Map([...existing].map((a) => [a.code, a]));
+  const seen = new Set<string>();
+  const create: Record<string, unknown>[] = [];
+  let updated = 0;
+  for (const area of areas) {
+    if (seen.has(area.code)) continue;
+    seen.add(area.code);
+    const known = byCode.get(area.code);
+    if (known === undefined) {
+      create.push({ courier, code: area.code, name: area.name, city: area.city });
+    } else if (known.name !== area.name || (known.city ?? '') !== area.city || !known.active) {
+      await known.write({ name: area.name, city: area.city, active: true });
+      updated += 1;
+    }
+  }
+  // In batches: Pathao names thousands of zones.
+  for (let i = 0; i < create.length; i += 500)
+    await all.model('delivery.courier.area').create(create.slice(i, i + 500) as never);
+  let archived = 0;
+  for (const a of existing)
+    if (a.active && !seen.has(a.code)) {
+      await a.write({ active: false });
+      archived += 1;
+    }
+  await all.flush();
+  return { added: create.length, updated, archived };
 }

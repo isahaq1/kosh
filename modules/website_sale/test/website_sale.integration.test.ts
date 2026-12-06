@@ -25,24 +25,29 @@ import { type TestDatabase, testDatabase } from '@kosh/server/testing';
 import { settings } from '@kosh/settings';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import {
+  redxCourier,
   remindAbandoned,
   shipmentWorker,
   steadfastCourier,
   testCourier,
   websiteSaleModule,
 } from '../src/index.js';
+import { redxStandIn } from './area-couriers-stand-in.js';
 import { standIn } from './steadfast-stand-in.js';
 
 const PASSWORD = 'correct horse battery';
 const mailer = createMemoryMailer();
 // Steadfast through a stand-in for its API (RFC 0041 item 11).
 const steadfastApi = standIn();
+// RedX, a courier that delivers to its own areas, through a stand-in (RFC 0041 item 11, part 2).
+const redxApi = redxStandIn();
 const couriers = new Map([
   ['fake', testCourier],
   [
     'steadfast',
     steadfastCourier({ apiKey: 'key', secretKey: 'secret', fetch: steadfastApi.fetch }),
   ],
+  ['redx', redxCourier({ token: 'token', fetch: redxApi.fetch })],
 ]);
 const catalogue = [base, settings, websiteSaleModule({ mailer, couriers })];
 const SHOP = '/api/v1/public/shop/bazar';
@@ -156,6 +161,14 @@ beforeAll(async () => {
       'contacts.manager',
       'integrations.manager',
     ],
+  });
+  await auth.createUser({
+    login: 'sam',
+    name: 'Sam',
+    password: PASSWORD,
+    company,
+    companies: [company],
+    groups: ['sales.user'],
   });
   expect(
     (await call('POST', '/api/v1/accounting/charts/install', 'dina', { template: 'generic' }))
@@ -528,6 +541,111 @@ test('Steadfast: booked with our reference, moved only by what it answers when i
   expect(html.body).toContain('Cash to collect: 560');
   expect(html.body).toContain('Rina Akter');
   expect(html.body).toMatch(/class="qr barcode"/);
+}, 30_000);
+
+test('RedX: its areas loaded by a Sales manager, proposed from the address, required to book; its callback a nudge (RFC 0041 item 11)', async () => {
+  const worker = shipmentWorker({ shutro: host.server.shutro });
+  await worker.drain();
+  const LOAD = '/api/v1/shop/couriers/redx/areas/load';
+  // A Sales user may not load them; a manager does, and loading again changes nothing.
+  expect((await call('POST', LOAD, 'sam')).status).toBe(403);
+  expect((await call('POST', '/api/v1/shop/couriers/nowhere/areas/load', 'dina')).status).toBe(404);
+  const loaded = await call('POST', LOAD, 'dina');
+  expect(loaded.status, JSON.stringify(loaded.json)).toBe(200);
+  expect(loaded.json).toMatchObject({ added: 3, updated: 0, archived: 0 });
+  expect((await call('POST', LOAD, 'dina')).json).toMatchObject({
+    added: 0,
+    updated: 0,
+    archived: 0,
+  });
+  const A = '/api/v1/models/delivery.courier.area';
+  const areas = (
+    await call(
+      'GET',
+      `${A}?filter=${encodeURIComponent(JSON.stringify({ courier: 'redx' }))}&fields=name,code,city`,
+      'dina',
+    )
+  ).json.items as Json[];
+  const area = (name: string) => areas.find((a) => a.name === name)?.id as number;
+  expect(areas.map((a) => a.name).sort()).toEqual(['Agrabad', 'Dhanmondi', 'Mirpur 10']);
+  // A Sales user reads them (to choose one on a shipment) but may not change them.
+  expect((await call('PATCH', `${A}/${area('Agrabad')}`, 'sam', { name: 'X' })).status).toBe(403);
+
+  await call('PATCH', `/api/v1/models/delivery.carrier/${ids['zone']}`, 'dina', {
+    courier: 'redx',
+  });
+  const S = '/api/v1/models/delivery.shipment';
+  const order = async (name: string, street: string) => {
+    const cart = await newCart();
+    await put(cart, ids['Rice 5 kg'], '1');
+    const placed = await visit('POST', `${SHOP}/checkout`, cart, {
+      ...customer(ids['zone'], 'cod'),
+      name,
+      email: `${name.toLowerCase()}@example.com`,
+      street,
+    });
+    expect(placed.json.state, JSON.stringify(placed.json)).toBe('sale');
+    await worker.drain();
+    const q = encodeURIComponent(JSON.stringify({ 'order.name': placed.json.order }));
+    return (
+      (await call('GET', `${S}?filter=${q}&fields=name,state,trackingRef,area,courier`, 'dina'))
+        .json.items as Json[]
+    )[0];
+  };
+  // The address names the zone: proposed; the longest name wins.
+  const named = await order('Karim', 'House 3, Road 2, Mirpur 10');
+  expect(named).toMatchObject({ courier: 'redx', state: 'draft' });
+  expect(named.area?.id ?? named.area).toBe(area('Mirpur 10'));
+  // It does not: nothing proposed, and booking is refused until an area is chosen.
+  const unnamed = await order('Laila', 'House 12, Road 5');
+  expect(unnamed.area).toBeFalsy();
+  const refused = await call('POST', `${S}/${unnamed.id}/transitions/book`, 'dina');
+  expect(refused.status).toBeGreaterThanOrEqual(400);
+  expect(JSON.stringify(refused.json)).toMatch(/choose this parcel’s area/);
+  await call('PATCH', `${S}/${unnamed.id}`, 'dina', { area: area('Dhanmondi') });
+  expect((await call('POST', `${S}/${unnamed.id}/transitions/book`, 'dina')).status).toBe(200);
+  const sent = redxApi.seen.filter((c) => c.path.endsWith('/parcel')).at(-1);
+  expect(sent?.body).toMatchObject({ delivery_area_id: 1, delivery_area: 'Dhanmondi' });
+  const booked = (await call('GET', `${S}/${unnamed.id}?fields=trackingRef,state`, 'dina'))
+    .json as Json;
+  expect(booked.state).toBe('booked');
+
+  // RedX's callback carries the endpoint's secret in its address; a call without it is refused.
+  const endpoint = await call('POST', '/api/v1/webhooks/endpoints', 'dina', {
+    hook: 'website_sale.redx',
+  });
+  expect(endpoint.status, JSON.stringify(endpoint.json)).toBe(201);
+  const workers = webhookWorkers({
+    shutro: host.server.shutro,
+    registry: host.server.registry,
+    auth: host.server.auth,
+  });
+  const callback = (token: string, status: string) =>
+    host.server.app.inject({
+      method: 'POST',
+      url: `${endpoint.json.path}?token=${encodeURIComponent(token)}`,
+      headers: { 'content-type': 'application/json' },
+      payload: {
+        tracking_number: booked.trackingRef,
+        invoice_number: unnamed.name,
+        status,
+        timestamp: `2026-12-06T1${status.length}:00:00Z`,
+      },
+    });
+  expect((await callback('guess', 'delivered')).statusCode).toBe(401);
+  redxApi.setStatus(booked.trackingRef, 'delivered');
+  expect((await callback(endpoint.json.secret, 'delivered')).statusCode).toBe(202);
+  for (let round = 0; round < 2; round++) for (const w of workers) await w.drain();
+  expect(
+    (await call('GET', `${S}/${unnamed.id}?fields=state,codCollected`, 'dina')).json as Json,
+  ).toMatchObject({ state: 'delivered', codCollected: true });
+
+  // RedX no longer names an area: archived, never deleted.
+  redxApi.dropArea('7');
+  expect((await call('POST', LOAD, 'dina')).json).toMatchObject({ added: 0, archived: 1 });
+  await call('PATCH', `/api/v1/models/delivery.carrier/${ids['zone']}`, 'dina', {
+    courier: 'steadfast',
+  });
 }, 30_000);
 
 test('coupons: a percentage off each line, an amount off, free delivery; minimums, use limits, once per customer', async () => {

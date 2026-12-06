@@ -1143,8 +1143,8 @@ GET  /api/v1/public/shop/padma/order                         the placed order, i
 ```
 
 Delivery methods may name a courier: a confirmed shop order then gets a shipment to book (Sites › Shipments), tracked
-to delivery with the cash collected; couriers are adapters — the test courier, **Steadfast** (below), Pathao and RedX
-next (RFC 0041 item 11). With Stockroom, `website_sale_stock` shows in stock / few left / out of stock and can keep carts
+to delivery with the cash collected; couriers are adapters — the test courier, **Steadfast**, **Pathao** and **RedX** (below,
+RFC 0041 item 11). With Stockroom, `website_sale_stock` shows in stock / few left / out of stock and can keep carts
 within what is available. Coupons (a percentage, an amount or free delivery, with minimums, dates and use limits),
 one reminder for a cart left with an email (with a code that restores it), a sitemap of the site's pages and
 products, search titles, and product pictures served publicly complete the Shop.
@@ -1161,6 +1161,22 @@ products, search titles, and product pictures served publicly complete the Shop.
   token to paste into Steadfast's panel; a call with the wrong token is refused, and a genuine one only makes the
   server ask Steadfast about that shipment again — what the call itself says moves nothing. Without callbacks the
   shipments are asked about every hour (and by *Refresh*).
+- **Pathao** is switched on by `KOSH_PATHAO_CLIENT_ID`, `…_CLIENT_SECRET`, `…_USERNAME`, `…_PASSWORD` and
+  `…_STORE_ID` (`KOSH_PATHAO_SANDBOX=1` for its sandbox): signed in with its password grant, the token kept in memory
+  and asked for again when it lapses or is refused. **RedX** by `KOSH_REDX_TOKEN` (`KOSH_REDX_SANDBOX=1`). Both
+  deliver to **areas of their own** — Pathao's city and zone, RedX's area —: *Sites › Courier areas* lists them per
+  company, loaded from the courier the first time a delivery method uses it (by the hourly run) and again by
+  `POST /api/v1/shop/couriers/:code/areas/load` (Sales managers; an area the courier no longer names is archived,
+  never deleted), or imported from a workbook. A new shipment gets the area of its city whose zone its address
+  names (the longest name wins, or the only area of the city); otherwise the team chooses it, and booking is refused
+  until it does. Neither courier can be asked by our reference, so a booking whose answer was lost says so — look in
+  the courier's panel before booking again — instead of booking a second parcel. Cancel works through their APIs
+  until the parcel is picked up. Both built from their packages and **to verify on their sandboxes**.
+- **Their callbacks**: *Pathao parcel updates* checks the `X-PATHAO-Signature` header against the endpoint's secret;
+  *RedX parcel updates* signs nothing, so the address given to RedX carries the secret as `?token=`. Both are nudges
+  like Steadfast's. Pathao asks a new webhook to echo a value in a response header when it is registered, which
+  inbound webhooks do not set yet: until then its panel may refuse the address, and the hourly run tracks the
+  parcels.
 - **The parcel label**: *Print › Shipping label* on a shipment prints Shutro ERP's own
   label on a 100 × 150 mm page (`paper: 'Label100x150'` for any document): the sender, the recipient with phone and
   address, the cash to collect in large type, the consignment as a Code 128 barcode and a QR code, the reference,

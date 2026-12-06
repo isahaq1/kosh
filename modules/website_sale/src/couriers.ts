@@ -28,6 +28,16 @@ export interface Parcel {
   readonly cod: string;
   readonly weightKg: string;
   readonly note: string;
+  /** The courier's own area the parcel goes to (Pathao's city and zone, RedX's area), for couriers that need one. */
+  readonly area?: { readonly code: string; readonly name: string };
+}
+
+/** One of a courier's delivery areas, as it names them (RFC 0041 item 11): loaded into the company's areas. */
+export interface CourierArea {
+  /** The courier's id for it (`1/52` for Pathao's city and zone, `13` for RedX). */
+  readonly code: string;
+  readonly name: string;
+  readonly city: string;
 }
 
 export interface Booked {
@@ -57,6 +67,10 @@ export interface CourierAdapter {
   readonly code: string;
   /** Whether this server has the courier's credentials. */
   configured(): boolean;
+  /** A parcel is booked to one of the courier's areas, chosen on the shipment (Pathao, RedX). */
+  readonly needsArea?: boolean;
+  /** The courier's delivery areas, for couriers that need one. */
+  areas?(): Promise<CourierArea[]>;
   book(parcel: Parcel): Promise<Booked>;
   track(trackingRef: string): Promise<Tracking>;
   cancel(trackingRef: string): Promise<void>;

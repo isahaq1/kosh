@@ -39,6 +39,9 @@ export const bn: Readonly<Record<string, string>> = {
   Coupon: 'কুপন',
   Coupons: 'কুপন',
   Courier: 'কুরিয়ার',
+  'Courier area': 'কুরিয়ার এলাকা',
+  'Courier areas': 'কুরিয়ার এলাকাসমূহ',
+  'Courier’s id': 'কুরিয়ারের আইডি',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',
   'Customer note': 'গ্রাহকের নোট',
@@ -83,6 +86,11 @@ export const bn: Readonly<Record<string, string>> = {
   Order: 'অর্ডার',
   'Paid online': 'অনলাইনে পরিশোধিত',
   Pathao: 'Pathao',
+  'Pathao and RedX deliver to their own areas: loaded from the courier, proposed on shipments to the city, chosen before booking.':
+    'পাঠাও ও রেডএক্স নিজেদের এলাকায় পৌঁছে দেয়: কুরিয়ার থেকে আনা হয়, ওই শহরের চালানে প্রস্তাব করা হয়, বুকিংয়ের আগে বেছে নিতে হয়।',
+  'Pathao and RedX deliver to their own areas: proposed from the city when the shipment is made, chosen before booking.':
+    'পাঠাও ও রেডএক্স নিজেদের এলাকায় পৌঁছে দেয়: চালান তৈরির সময় শহর থেকে প্রস্তাব করা হয়, বুকিংয়ের আগে বেছে নিতে হয়।',
+  'Pathao parcel updates': 'পাঠাও পার্সেলের খবর',
   Payment: 'পেমেন্ট',
   'Percentage off the goods': 'পণ্যে শতাংশ ছাড়',
   Phone: 'ফোন',
@@ -91,6 +99,7 @@ export const bn: Readonly<Record<string, string>> = {
   Recipient: 'প্রাপক',
   'Recovery code': 'পুনরুদ্ধার কোড',
   RedX: 'RedX',
+  'RedX parcel updates': 'রেডএক্স পার্সেলের খবর',
   Reference: 'রেফারেন্স',
   'Related products': 'সম্পর্কিত পণ্য',
   'Remind abandoned carts after (h)': 'ফেলে রাখা কার্টের রিমাইন্ডার (ঘণ্টা পরে)',
@@ -120,9 +129,15 @@ export const bn: Readonly<Record<string, string>> = {
   Steadfast: 'Steadfast',
   'Steadfast parcel updates': 'স্টেডফাস্ট পার্সেলের খবর',
   'Test courier': 'পরীক্ষামূলক কুরিয়ার',
+  'The city the area is in, to propose it for shipments to that city.':
+    'এলাকাটি যে শহরে, যাতে ওই শহরের চালানে এটি প্রস্তাব করা যায়।',
+  'The courier has this area already.': 'কুরিয়ারের এই এলাকা আগেই আছে।',
   'The courier service that books and delivers the parcels of this method.':
     'যে কুরিয়ার সেবা এই পদ্ধতির পার্সেল বুক করে ও পৌঁছে দেয়।',
   'The courier service the parcel is booked with.': 'যে কুরিয়ার সেবায় পার্সেলটি বুক করা হয়েছে।',
+  'The courier whose area this is.': 'যে কুরিয়ারের এলাকা এটি।',
+  'The id the courier gives the area (Pathao: city/zone, such as 1/52; RedX: the area id).':
+    'কুরিয়ার এলাকাটিকে যে আইডি দেয় (পাঠাও: শহর/জোন, যেমন 1/52; রেডএক্স: এলাকার আইডি)।',
   'To book': 'বুক করতে হবে',
   Tracking: 'ট্র্যাকিং',
   'Tracking event': 'ট্র্যাকিং ঘটনা',

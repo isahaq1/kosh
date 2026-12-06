@@ -1087,6 +1087,31 @@ from their SDKs (Steadfast's own Laravel package, Codeboxr's Pathao and RedX pac
 - Next (part 2): Pathao and RedX — their areas loaded and mapped, the adapters, their callbacks as nudges, an
   *unknown* booking where a courier cannot be asked by our reference.
 
+### Implementation notes — item 11, part 2: Pathao and RedX with their areas (2026-12-06)
+
+- `delivery.courier.area` in `website_sale`: a courier's areas per company — its id (`city/zone` for Pathao), the
+  name, the city —, unique per courier and archived rather than deleted; Sales users read them, Sales managers keep
+  them; an import template; three Pathao examples in the demo.
+- Adapters may say `needsArea` and give `areas()`; a shipment has an `area`, proposed by `proposeArea` from the
+  city and the zone named in the address, and booking a courier that needs one is refused without it (or with
+  another courier's). `loadAreas` adds, renames, brings back and archives by the courier's id, in batches of 500.
+- `pathaoCourier`: the password grant, the token kept until a minute before it lapses and asked for once more on a
+  401; cities then zones as areas; orders by city and zone with our reference as `merchant_order_id`; tracked by
+  consignment id, cancelled while pending. `redxCourier`: the bearer token, areas, parcels by area id with the weight
+  in grams, tracked by tracking id, cancelled by a status change. Both tested against stand-ins shaped like their
+  packages, and end to end in the Shop's integration test with RedX: loaded by a manager (refused to a Sales user),
+  proposed, refused without an area, booked, delivered by a nudge, an area dropped by RedX archived.
+- **Deviation:** the design's *unknown* booking is not kept as a state — the booking runs in the transition's
+  transaction, which rolls back when the courier does not answer — so the refusal itself says the parcel may be
+  booked and to look in the courier's panel before booking again. Steadfast, which can be asked by our reference,
+  still finds it by itself.
+- Callbacks: `website_sale.pathao` (the `X-PATHAO-Signature` header) and `website_sale.redx` (`?token=` in the
+  address, as RedX signs nothing), each a nudge. **Gap:** Pathao's registration asks for a value echoed in a
+  response header; inbound webhooks answer 202 with no header of a module's choosing.
+- The test run's PostgreSQL is reached by `127.0.0.1`: Docker's forwarding on `::1` accepted connections and never
+  answered on this machine, failing every integration test with `CONNECT_TIMEOUT`.
+- Next (part 3): `stock_delivery` — shipments for any delivery transfer, not only shop orders.
+
 ## 5. Open questions
 
 1. The order of §2: is it right, or is something lower wanted sooner?

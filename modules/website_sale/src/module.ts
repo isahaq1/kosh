@@ -35,7 +35,7 @@ export const newCartToken = (): string => randomBytes(24).toString('base64url');
 export const hashToken = (token: string): string =>
   createHash('sha256').update(token).digest('hex');
 
-/** The couriers whose adapters book shipments (RFC 0024 §2.7; the adapters come with part 2). */
+/** The couriers whose adapters book shipments (RFC 0024 §2.7, RFC 0041 item 11). */
 export const COURIERS = {
   none: 'None (delivered by hand)',
   fake: 'Test courier',
@@ -315,6 +315,42 @@ export const TransactionOrder = extendModel('payment.transaction', {
 });
 
 /**
+ * A courier's delivery area (RFC 0041 item 11): Pathao's city and zone, RedX's area — as the courier names them, loaded
+ * from its API into the company's list (or typed), and chosen on each shipment for a courier that books by area.
+ */
+export const DeliveryCourierArea = defineModel('delivery.courier.area', {
+  label: 'Courier area',
+  recName: 'name',
+  order: ['courier asc', 'name asc'],
+  companyScoped: { required: true },
+  archivable: true,
+  access: { 'sales.user': ['read'], 'sales.manager': ALL },
+  fields: {
+    courier: f.selection(COURIERS, {
+      required: true,
+      help: 'The courier whose area this is.',
+    }),
+    code: f.char({
+      required: true,
+      label: 'Courier’s id',
+      help: 'The id the courier gives the area (Pathao: city/zone, such as 1/52; RedX: the area id).',
+    }),
+    name: f.char({ required: true }),
+    city: f.char({
+      index: true,
+      help: 'The city the area is in, to propose it for shipments to that city.',
+    }),
+    active: f.boolean({ default: true }),
+  },
+  sqlConstraints: {
+    codeUniquePerCourier: {
+      unique: ['company', 'courier', 'code'],
+      message: 'The courier has this area already.',
+    },
+  },
+});
+
+/**
  * A shipment (RFC 0024 §2.7): a shop order's parcel with its courier — made as a draft when an order whose delivery
  * method has a courier is confirmed, booked by the team (the courier's consignment id and label), then moved along by
  * what the courier says (picked, in transit, delivered or returned) with its events; delivered with the cash to
@@ -345,6 +381,11 @@ export const DeliveryShipment = defineModel('delivery.shipment', {
     phone: f.char({ required: true }),
     address: f.char({ required: true }),
     city: f.char({ required: true }),
+    area: f.many2one('delivery.courier.area', {
+      ondelete: 'restrict',
+      label: 'Courier area',
+      help: 'Pathao and RedX deliver to their own areas: proposed from the city when the shipment is made, chosen before booking.',
+    }),
     /** The cash the courier collects (0: paid online). */
     cod: f.decimal({ scale: 2, required: true, default: '0', label: 'Cash to collect' }),
     weight: f.decimal({ scale: 3, required: true, default: '0', label: 'Weight (kg)' }),
@@ -372,7 +413,7 @@ export const DeliveryShipment = defineModel('delivery.shipment', {
           from: ['draft'],
           to: 'booked',
           before: records('delivery.shipment', async (shipments): Promise<void> => {
-            for (const s of await shipments.load({})) {
+            for (const s of await shipments.load({ area: ['courier', 'code', 'name'] })) {
               const courier = courierOf(s.courier);
               if (courier === null)
                 throw new orm.ValidationError(
@@ -380,6 +421,13 @@ export const DeliveryShipment = defineModel('delivery.shipment', {
                   ['courier'],
                   `The ${COURIERS[s.courier as keyof typeof COURIERS] ?? s.courier} courier is not set up on this server.`,
                   'Its credentials go in the server’s environment; the test courier always works.',
+                );
+              if (courier.needsArea === true && (s.area === null || s.area.courier !== s.courier))
+                throw new orm.ValidationError(
+                  'delivery.shipment',
+                  ['area'],
+                  `${COURIERS[s.courier as keyof typeof COURIERS] ?? s.courier} delivers to its own areas: choose this parcel’s area first.`,
+                  'Load the courier’s areas in Sites › Courier areas if the list is empty.',
                 );
               let booked: Awaited<ReturnType<typeof courier.book>>;
               try {
@@ -394,6 +442,7 @@ export const DeliveryShipment = defineModel('delivery.shipment', {
                   cod: s.cod.toFixed(2),
                   weightKg: s.weight.toFixed(3),
                   note: s.note ?? '',
+                  ...(s.area === null ? {} : { area: { code: s.area.code, name: s.area.name } }),
                 });
               } catch (error) {
                 throw new orm.ValidationError(
@@ -484,6 +533,12 @@ export const websiteSaleShutro = defineModule({
       reset: 'yearly',
     }),
   ],
-  models: [DeliveryCarrier, DeliveryShipment, DeliveryShipmentEvent, ShopCoupon],
+  models: [
+    DeliveryCarrier,
+    DeliveryCourierArea,
+    DeliveryShipment,
+    DeliveryShipmentEvent,
+    ShopCoupon,
+  ],
   extensions: [ProductShop, SiteShop, OrderShop, LineShop, TransactionOrder],
 });

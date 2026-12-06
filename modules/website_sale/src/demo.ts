@@ -70,6 +70,12 @@ export async function shopDemo(ctx: DemoContext): Promise<string> {
         sequence: 2,
       },
     ]);
+    // Courier areas as Pathao names them, examples until its own are loaded (RFC 0041 item 11).
+    await env.model('delivery.courier.area').create([
+      { courier: 'pathao', code: '1/0001', name: 'Dhaka › Dhanmondi', city: 'Dhaka' },
+      { courier: 'pathao', code: '1/0002', name: 'Dhaka › Gulshan', city: 'Dhaka' },
+      { courier: 'pathao', code: '1/0003', name: 'Dhaka › Mirpur 10', city: 'Dhaka' },
+    ] as never);
     // Coupons: a welcome percentage from a minimum, and free delivery for the Eid season.
     await env.model('shop.coupon').create([
       {
@@ -127,5 +133,5 @@ export async function shopDemo(ctx: DemoContext): Promise<string> {
   });
   return placed === null
     ? 'Shop: no site to sell on.'
-    : `Shop: 3 products published, 2 delivery methods, 2 coupons, order ${placed.order} placed with cash on delivery and a coupon, its shipment booked with the courier.`;
+    : `Shop: 3 products published, 2 delivery methods, 3 courier areas, 2 coupons, order ${placed.order} placed with cash on delivery and a coupon, its shipment booked with the courier.`;
 }
