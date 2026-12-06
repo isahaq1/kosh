@@ -32,6 +32,8 @@ export async function setup(): Promise<void> {
     .start();
   const url = new URL(container.getConnectionUri());
   url.pathname = '/postgres';
+  // IPv4: Docker's forwarding on `::1` (where `localhost` may resolve first) can accept and then never answer.
+  if (url.hostname === 'localhost') url.hostname = '127.0.0.1';
   process.env['KOSH_TEST_POSTGRES'] = url.toString();
 }
 
