@@ -1,0 +1,87 @@
+# RFC 0042 — Calls and phone: voice and video in the chat and on records, a phone line behind an adapter
+
+Status: **proposed 2026-12-06** (RFC 0041 item 12: "an RFC of its own before any code, since it adds a service to
+run")
+
+## 1. Why
+
+Odoo's Discuss has voice and video calls in channels and chats, with screen sharing; its VoIP app lets a salesperson
+call a contact from the browser and logs the call. Shutro ERP has channels, direct messages, threads and the chatter,
+but people leave it for another app the moment they need to talk. What Odoo does less well, and this RFC aims at:
+
+- **Calls that scale and stay private.** Odoo's calls are peer-to-peer (each person sends their video to every other
+  person); past a handful of people they stutter unless an SFU is set up. Here every call goes through an SFU, and
+  the server alone decides who may join, as with every other endpoint.
+- **A call belongs to something.** A call started from a record (an order, a ticket, a project) is logged on that
+  record's chatter with who took part and how long; a call in a channel is a message of the channel.
+- **The phone line is an adapter**, like couriers and payment providers: the test line now, a provider's account
+  later, without changing the apps.
+
+## 2. Calls (`messaging` + LiveKit)
+
+**LiveKit** (Apache 2.0) is the SFU CLAUDE.md foresees: one Go server (a Docker image), self-hosted or LiveKit
+Cloud with the same API, with TURN built in for networks that block UDP.
+
+- **New dependencies**, both from LiveKit: `livekit-server-sdk` on the server (to mint access tokens and to verify
+  LiveKit's webhooks) and `livekit-client` in the browser (media, devices, screen share). Nothing else does this:
+  WebRTC by hand means writing the SFU's signalling and TURN.
+- **Configuration from the environment only**: `KOSH_LIVEKIT_URL`, `KOSH_LIVEKIT_API_KEY`,
+  `KOSH_LIVEKIT_API_SECRET`. Without them, no call button shows and the routes answer that calls are not set up.
+  `shutro-erp doctor` checks that LiveKit answers; the development `compose.yaml` gets a `livekit` service in its
+  `--dev` mode.
+- **Models.** `mail.call`: a channel or a record (model and id), who started it, ringing / active / ended / missed,
+  started and ended at. `mail.call.participant`: the person, when they joined and left. Both company-scoped and read
+  by the same rules as the channel or the record: whoever may not read the channel or the record sees nothing of
+  its calls.
+- **The server is the authority.** `POST /api/v1/calls` (a channel or a record) and `POST /api/v1/calls/:id/join`
+  answer with a LiveKit token for that call's room only, minted for the person after their rights are checked, and
+  good for a few minutes to join (the room keeps them once they are in). A channel's call is for its members; a
+  record's call for those who may read the record. Room names carry the database and the call id, never a name.
+- **Ringing** goes through the realtime gateway: the people of a direct chat, or the members of a channel who ask
+  for it, see an incoming call with Join and Decline; nobody answering in 45 seconds makes it *missed*, a message in
+  the chat.
+- **LiveKit's webhooks are nudges**, as couriers' (RFC 0041 item 11): signed by LiveKit with the API secret,
+  verified, and then the server asks LiveKit's room service who is in the room. Joins, leaves and the end of a call
+  are written from that answer, once.
+- **The log.** When a call ends, its channel or record gets one message: "Call · 12 min · Rina, Karim, Sumi".
+- **In the browser**: a call bar on the channel and on record pages (Call / Video), the call window with the people
+  as tiles, mute, camera, screen share, devices, leave; a small floating window while one browses elsewhere;
+  keyboard shortcuts; English and Bangla, light and dark.
+- **Not recorded.** Recording (LiveKit's Egress) waits for a decision on consent and storage (question 3).
+
+## 3. Phone (`voip`, a new app)
+
+- **`VoipAdapter`**: `configured()`, `dial({ from, to, record })` — the provider rings the person's own phone
+  (or softphone) first, then the number, the usual *click-to-call* —, `hangup`, and a webhook for what happened
+  (ringing, answered, ended, missed, the duration, a recording's address when the provider keeps one). Credentials
+  from the environment. The **test line** is built in; real providers come as adapters certified with the kit of
+  RFC 0034 §2.5.
+- **Click-to-call** on every phone field (contacts, leads, employees, tickets): the call is made by the server for
+  the person, with a reason they may leave, logged on the record when it ends.
+- **Inbound calls**: the provider's webhook (verified, a nudge again) names the caller's number; the server finds
+  the contact by its numbers and shows the person who takes it a card with the contact, their open orders,
+  invoices and tickets; the call is logged on the contact's chatter, missed calls become activities.
+- **Calls as data**: `voip.call` with the direction, the numbers, the person, the contact or record, the outcome and
+  the duration; a list, a pivot (calls by person and day, answered and missed) and a dashboard card.
+- **Which providers** is question 2. Candidates: **Twilio Voice** (REST and webhooks, international), and a SIP
+  trunk from a local IP telephony provider through **Asterisk's ARI** (a REST and WebSocket API) for local numbers.
+  A softphone in the browser (SIP over WebSocket, SIP.js) is heavier and left for later.
+
+## 4. Steps
+
+1. **Calls in the chat**: the models, tokens, ringing and the call window for direct chats and channels; LiveKit in
+   the development compose and in the test run (Testcontainers, `--dev`); E2E with two pages and Chrome's fake
+   camera and microphone.
+2. **Calls on records**: the call bar on record pages, the log on the chatter; LiveKit's webhooks as nudges;
+   `doctor`.
+3. **Phone, the platform**: `voip` with the adapter, the test line, click-to-call, inbound calls with the contact's
+   card, the log, missed calls as activities, the list and pivot.
+4. **Phone, real providers**: the adapters chosen in question 2, each certified on a real account.
+
+## 5. Open questions
+
+1. **LiveKit**: self-hosted on the company's server (free, its bandwidth) or LiveKit Cloud (paid by usage)?
+   Recommended: self-hosted in development and in the starter's `compose.yaml`, either in production — the code is
+   the same.
+2. **Phone provider**: Twilio, a local SIP trunk through Asterisk, or another?
+3. **Recording**: are calls ever recorded (with a notice to everyone in the call), and where are recordings kept?
