@@ -408,6 +408,10 @@ export function Register({ api }: PageProps): ReactElement {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [customerQuery, setCustomerQuery] = useState('');
   const [customerMissing, setCustomerMissing] = useState(false);
+  // Several contacts the cashier may mean: picked from a short list.
+  const [customerChoices, setCustomerChoices] = useState<
+    { partner: number; name: string; hint: string }[]
+  >([]);
   // A customer with prices of their own sees them: the catalogue is asked for again at their price list.
   const pricedFor = customer?.ownPrices === true ? customer.partner : null;
   // The catalogue kept on the device (RFC 0040 §8): shown at once, then brought up to date with what changed.
@@ -859,16 +863,22 @@ export function Register({ api }: PageProps): ReactElement {
   });
   const findCustomer = useMutation({
     mutationFn: (typed: string) =>
-      api.call<{ customer: Customer }>(
-        'GET',
-        `/api/v1/counter/customers?shop=${shop?.id ?? 0}&q=${encodeURIComponent(typed)}`,
-      ),
+      api.call<{
+        customer?: Customer;
+        choices?: { partner: number; name: string; hint: string }[];
+      }>('GET', `/api/v1/counter/customers?shop=${shop?.id ?? 0}&q=${encodeURIComponent(typed)}`),
     onSuccess: (r) => {
-      setCustomer(r.customer);
-      setCustomerQuery('');
       setCustomerMissing(false);
+      if (r.customer !== undefined) {
+        setCustomer(r.customer);
+        setCustomerQuery('');
+        setCustomerChoices([]);
+      } else setCustomerChoices(r.choices ?? []);
     },
-    onError: () => setCustomerMissing(true),
+    onError: () => {
+      setCustomerChoices([]);
+      setCustomerMissing(true);
+    },
   });
   // A Restaurant tab to pay (`?tab=…&lines=…`): its lines fill the cart once, and the sale says what it pays for.
   const [origin, setOrigin] = useState<{
@@ -2571,7 +2581,7 @@ export function Register({ api }: PageProps): ReactElement {
             className="grid gap-1"
             onSubmit={(e) => {
               e.preventDefault();
-              if (customerQuery.trim().length >= 4) findCustomer.mutate(customerQuery.trim());
+              if (customerQuery.trim().length >= 3) findCustomer.mutate(customerQuery.trim());
             }}
           >
             <div className="flex gap-2">
@@ -2583,6 +2593,7 @@ export function Register({ api }: PageProps): ReactElement {
                 onChange={(e) => {
                   setCustomerQuery(e.target.value);
                   setCustomerMissing(false);
+                  setCustomerChoices([]);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') backToScan();
@@ -2590,7 +2601,7 @@ export function Register({ api }: PageProps): ReactElement {
               />
               <Button
                 type="submit"
-                disabled={customerQuery.trim().length < 4}
+                disabled={customerQuery.trim().length < 3}
                 busy={findCustomer.isPending}
               >
                 {t('findCustomer')}
@@ -2600,6 +2611,23 @@ export function Register({ api }: PageProps): ReactElement {
               <p role="alert" className="text-xs text-muted-foreground">
                 {t('noCustomer')}
               </p>
+            ) : null}
+            {customerChoices.length > 0 ? (
+              <ul aria-label={t('chooseCustomer')} className="grid gap-1">
+                {customerChoices.map((c) => (
+                  <li key={c.partner}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="h-auto w-full justify-between gap-2 py-1.5 text-left"
+                      onClick={() => findCustomer.mutate(`partner:${c.partner}`)}
+                    >
+                      <span className="truncate">{c.name}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{c.hint}</span>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
             ) : null}
           </form>
         ) : (

@@ -19,6 +19,7 @@ import {
   type Env,
   f,
   method,
+  type Records,
   records,
 } from './.kosh/bindings.js';
 import { bookSessions } from './accounting.js';
@@ -32,6 +33,38 @@ export function amountOf(value: unknown): Decimal | null {
   if (value === null || value === undefined) return null;
   if (typeof value === 'object' && 'amount' in value) return (value as { amount: Decimal }).amount;
   return value as Decimal;
+}
+
+/**
+ * The company's active contacts an email or a phone number points at (at most `limit`): a number matched on its
+ * digits however it was written, and on its last ten when both have them — `01711000111` finds `+880 1711-000111`.
+ */
+async function customerIds(
+  env: Env,
+  company: number,
+  wanted: string,
+  limit: number,
+): Promise<number[]> {
+  if (wanted.includes('@'))
+    return (
+      await env.sql<{ id: number }>`
+        SELECT id FROM res_partner
+         WHERE active AND (company_id IS NULL OR company_id = ${company})
+           AND lower(email) = ${wanted.toLowerCase()} LIMIT ${limit}`
+    ).map((r) => Number(r.id));
+  const digits = wanted.replace(/\D/g, '');
+  if (digits.length < 6 || digits.length !== wanted.replace(/[\s+\-().]/g, '').length) return [];
+  const tail = digits.length >= 10 ? digits.slice(-10) : null;
+  return (
+    await env.sql<{ id: number }>`
+      SELECT id FROM res_partner p,
+             LATERAL (SELECT regexp_replace(coalesce(p.phone, ''), '[^0-9]', '', 'g') AS a,
+                             regexp_replace(coalesce(p.mobile, ''), '[^0-9]', '', 'g') AS b) n
+       WHERE p.active AND (p.company_id IS NULL OR p.company_id = ${company})
+         AND (n.a = ${digits} OR n.b = ${digits}
+           OR (${tail}::text IS NOT NULL AND (right(n.a, 10) = ${tail} OR right(n.b, 10) = ${tail})))
+       LIMIT ${limit}`
+  ).map((r) => Number(r.id));
 }
 
 export const PosShop = defineModel('pos.shop', {
@@ -177,33 +210,76 @@ export const PosShop = defineModel('pos.shop', {
       name: string;
       note: string | null;
     } | null> {
-      const shops = this as { readonly env: Env };
+      const shops = this as Records<'pos.shop'>;
+      const env = shops.env as unknown as Env;
+      const [shop] = await shops.load({ company: true });
+      const company = Number(shop?.company.id ?? 0);
       const wanted = typed.trim();
-      const digits = wanted.replace(/\D/g, '');
-      const contacts = shops.env.model('res.partner');
-      // A number is matched on its digits, however it was written down; in the database, so a till never
-      // reads the contacts to find one.
-      const ids = wanted.includes('@')
+      // A contact picked from the till's list: `partner:<id>`, still the company's and active.
+      const picked = /^partner:(\d{1,12})$/.exec(wanted);
+      const ids = picked
         ? (
-            await shops.env.sql<{ id: number }>`
-              SELECT id FROM res_partner WHERE active AND lower(email) = ${wanted.toLowerCase()} LIMIT 2`
+            await env.sql<{ id: number }>`
+              SELECT id FROM res_partner
+               WHERE id = ${Number(picked[1])} AND active
+                 AND (company_id IS NULL OR company_id = ${company})`
           ).map((r) => Number(r.id))
-        : digits.length < 6
+        : await customerIds(env, company, wanted, 2);
+      const found =
+        ids.length === 0
           ? []
-          : (
-              await shops.env.sql<{ id: number }>`
-                SELECT id FROM res_partner
-                 WHERE active
-                   AND (regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') = ${digits}
-                     OR regexp_replace(coalesce(mobile, ''), '[^0-9]', '', 'g') = ${digits})
-                 LIMIT 2`
-            ).map((r) => Number(r.id));
-      const found = ids.length === 0 ? [] : await contacts.browse(ids as never).load(['name']);
+          : await env
+              .model('res.partner')
+              .browse(ids as never)
+              .load(['name']);
       const [one, another] = [...found];
-      // Two contacts with the number: the till cannot tell which.
+      // Two contacts with the number: the till asks which (`customerChoices`).
       if (one === undefined || another !== undefined) return null;
       return { partner: one.id as number, name: one.name, note: null };
     }),
+    /**
+     * The contacts a cashier may mean, when what they typed names nobody or more than one: by name, email or phone,
+     * the company's and active, at most `limit`, with the end of their number and their city to tell them apart.
+     */
+    customerChoices: method(
+      'pos.shop',
+      async function (
+        this: unknown,
+        typed: string,
+        limit: number,
+      ): Promise<{ partner: number; name: string; hint: string }[]> {
+        const shops = this as Records<'pos.shop'>;
+        const env = shops.env as unknown as Env;
+        const [shop] = await shops.load({ company: true });
+        const company = Number(shop?.company.id ?? 0);
+        const wanted = typed.trim();
+        const exact = await customerIds(env, company, wanted, limit);
+        const like = `%${wanted.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+        const named = (
+          await env.sql<{ id: number }>`
+          SELECT id FROM res_partner
+           WHERE active AND (company_id IS NULL OR company_id = ${company})
+             AND (name ILIKE ${like} OR email ILIKE ${like})
+           ORDER BY name LIMIT ${limit}`
+        ).map((r) => Number(r.id));
+        const ids = [...new Set([...exact, ...named])].slice(0, limit);
+        if (ids.length === 0) return [];
+        const rows = await env
+          .model('res.partner')
+          .browse(ids as never)
+          .load(['name', 'phone', 'mobile', 'city']);
+        return [...rows].map((r) => {
+          const digits = String(r.phone ?? r.mobile ?? '').replace(/\D/g, '');
+          return {
+            partner: r.id as number,
+            name: r.name,
+            hint: [digits.length >= 4 ? `…${digits.slice(-4)}` : '', r.city ?? '']
+              .filter((x) => x !== '')
+              .join(' · '),
+          };
+        });
+      },
+    ),
   },
   constraints: {
     scaleLabels: {

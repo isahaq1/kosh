@@ -123,13 +123,16 @@ test('the customer is named by a phone number or an email: one contact or none, 
   });
   expect((await find('rahim', '+880 1711 000 111')).json.customer.partner).toBe(ids['rina']);
   expect((await find('rahim', 'RINA@example.com')).json.customer.partner).toBe(ids['rina']);
-  // A part of a number is not a customer: the till is no way to browse them.
-  expect((await find('rahim', '1711000111')).status).toBe(404);
+  // The national number without the country code is the number; a part of it is nobody.
+  expect((await find('rahim', '1711000111')).json.customer.partner).toBe(ids['rina']);
+  expect((await find('rahim', '000111')).status).toBe(404);
   expect((await find('rahim', 'nobody@example.com')).status).toBe(404);
-  // Two contacts have the number: the till cannot tell which.
-  expect((await find('rahim', '01999555444')).status).toBe(404);
+  // Two contacts have the number: the cashier picks one of them, never both.
+  const shared = await find('rahim', '01999555444');
+  expect(shared.json.customer).toBeUndefined();
+  expect(shared.json.choices).toHaveLength(2);
   // Too little to look for.
-  expect((await find('rahim', '017')).status).toBe(400);
+  expect((await find('rahim', '01')).status).toBe(400);
   // Without a role at the Counter there is no shop to look from — and no contact.
   const outsider = await find('nadia', '8801711000111');
   expect([403, 404]).toContain(outsider.status);

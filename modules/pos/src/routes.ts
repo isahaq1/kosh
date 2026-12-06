@@ -582,17 +582,18 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
   );
 
   // `GET /api/v1/counter/customers?shop=&q=`: the one customer a phone number, an email address — or what another
-  // app knows, a loyalty card — points at, for the sale being rung up; 404 when none, or more than one.
+  // app knows, a loyalty card — points at, for the sale being rung up (`{ customer }`); otherwise the contacts the
+  // cashier may mean, by name, email or phone (`{ choices }`, picked again with `q=partner:<id>`); 404 when none.
   app.get('/api/v1/counter/customers', async (request) => {
     const query = request.query as { shop?: unknown; q?: unknown };
     const shop = idOf(query.shop, 'shop');
     const typed = text(query.q);
-    if (typed.length < 4 || typed.length > 80)
+    if (typed.length < 3 || typed.length > 80)
       throw new HttpProblem(
         400,
         'invalid-input',
         'What to look for',
-        'A phone number, an email address or a card number.',
+        'A name, a phone number, an email address or a card number.',
       );
     return request.env(
       async (raw) => {
@@ -609,13 +610,18 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
             .browse([shop as Id<'pos.shop'>])
             .findCustomer(typed),
         );
-        if (found === null)
-          throw new HttpProblem(
-            404,
-            'no-customer',
-            'No customer',
-            'Nobody, or more than one contact, has this.',
-          );
+        if (found === null) {
+          const choices = typed.startsWith('partner:')
+            ? []
+            : await env.asSuperuser({ reason: 'customers named at the till' }, (su) =>
+                su
+                  .model('pos.shop')
+                  .browse([shop as Id<'pos.shop'>])
+                  .customerChoices(typed, 8),
+              );
+          if (choices.length > 0) return { choices };
+          throw new HttpProblem(404, 'no-customer', 'No customer', 'No contact has this.');
+        }
         // With prices of their own, the till asks for the catalogue again: it shows what the sale will charge.
         return { customer: { ...found, ownPrices: (await ownList(env, found.partner)) !== null } };
       },

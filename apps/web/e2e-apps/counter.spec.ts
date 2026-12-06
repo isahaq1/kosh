@@ -576,7 +576,20 @@ test('the customer of a sale is named at the till by what they say, and is on th
   // Nobody has this: said in words, and the sale goes on without a customer.
   await box.fill('nobody@example.com');
   await page.getByRole('button', { name: 'Find', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Nobody, or more than one contact');
+  await expect(page.getByRole('alert')).toContainText('No contact has this');
+  // Part of a name: the contacts to choose from; the one picked names the sale, then the box comes back.
+  await box.fill('E2E Till');
+  await box.press('Enter');
+  const choices = page.getByRole('list', { name: 'Which customer?' });
+  await choices.getByRole('button', { name: /E2E Till Customer/ }).click();
+  await expect(page.getByRole('group', { name: 'Customer of this sale' })).toContainText(
+    'E2E Till Customer',
+  );
+  await page
+    .getByRole('group', { name: 'Customer of this sale' })
+    .getByRole('button')
+    .first()
+    .click();
   // The address, however it is typed.
   await box.fill('Till.Customer@example.com');
   await box.press('Enter');
@@ -614,7 +627,7 @@ test('a gift card typed at the till comes off the sale, by the server’s arithm
   page,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const made = await page.request.post('/api/v1/models/loyalty.voucher', {
     headers,
@@ -675,7 +688,7 @@ test('a method paid through a provider: the till shows a code, the customer pays
   page,
 }) => {
   await signIn(page, 'dina');
-  const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+  const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
   const headers = { 'x-csrf-token': csrf ?? '' };
   const list = async (model: string, fields: string, filter: unknown = {}) =>
     (
@@ -876,7 +889,7 @@ test('the device bridge: paired once, a weight from the scale, the drawer for ca
       ).json()) as { items: { id: number }[] }
     ).items;
     const mushak = async (on: boolean) => {
-      const csrf = await page.evaluate(() => sessionStorage.getItem('kosh.csrf'));
+      const csrf = await page.evaluate(() => localStorage.getItem('kosh.csrf'));
       const saved = await page.request.patch(`/api/v1/models/pos.shop/${shop?.id}`, {
         headers: { 'x-csrf-token': csrf ?? '' },
         data: { mushakReceipt: on },

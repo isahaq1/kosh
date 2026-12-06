@@ -569,11 +569,32 @@ test('the customer of a sale is named by a phone number or an email: one contact
     ownPrices: false,
   });
   expect((await find('rahim', 'RINA@example.com')).json.customer.partner).toBe(rina.json.id);
-  // A part of a number, nobody's address, a number two contacts share, too little to look for.
-  expect((await find('rahim', '1711000111')).status).toBe(404);
+  // Typed without the country code, as cashiers do: the last ten digits are the number.
+  expect((await find('rahim', '01711000111')).json.customer.partner).toBe(rina.json.id);
+  expect((await find('rahim', '1711000111')).json.customer.partner).toBe(rina.json.id);
+  // Nobody's address, a part of a number: nobody; too little to look for.
   expect((await find('rahim', 'nobody@example.com')).status).toBe(404);
-  expect((await find('rahim', '01999555444')).status).toBe(404);
-  expect((await find('rahim', '017')).status).toBe(400);
+  expect((await find('rahim', '000111')).status).toBe(404);
+  expect((await find('rahim', 'Ri')).status).toBe(400);
+  // A number two contacts share, or a name: the contacts to choose from, told apart by the end of their number.
+  const shared = await find('rahim', '01999555444');
+  expect(shared.status, JSON.stringify(shared.json)).toBe(200);
+  expect(shared.json.customer).toBeUndefined();
+  expect(
+    (shared.json.choices as { name: string; hint: string }[]).map((c) => [c.name, c.hint]).sort(),
+  ).toEqual([
+    ['Karim Uddin', '…5444'],
+    ['Salma Uddin', '…5444'],
+  ]);
+  const byName = (await find('rahim', 'uddin')).json.choices as { partner: number; name: string }[];
+  expect(byName.map((c) => c.name).sort()).toEqual(['Karim Uddin', 'Salma Uddin']);
+  // The one picked names the sale's customer.
+  const salma = byName.find((c) => c.name === 'Salma Uddin');
+  expect((await find('rahim', `partner:${salma?.partner}`)).json.customer).toMatchObject({
+    partner: salma?.partner,
+    name: 'Salma Uddin',
+  });
+  expect((await find('rahim', 'partner:999999')).status).toBe(404);
   // The sale carries the customer named.
   const session = await call('rahim', 'GET', `/api/v1/counter/session?shop=${ids['shop']}`);
   const price = Number(

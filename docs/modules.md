@@ -1299,13 +1299,17 @@ since, every minute — a 20 000-item catalogue loads whole in about a second an
 (`pnpm bench counter`). Products' `pricesFor` prices many products on a price list at once.
 
 **The customer of a sale** is named at the till by what they say: a phone number — matched on its digits,
-however it was written down — or an email address. The till finds **one** contact or none, never a list (two
-contacts with the same number are not found: a till is no way to browse the customers), and only for people with
-a role at the Counter. A customer with a price list of their own sees their prices on the tiles and in the cart:
-the till shows what the sale will charge. The next sale starts without a customer.
+however it was written down, and on its last ten so that `01711000111` finds `+880 1711-000111` —, an email
+address, a loyalty card, or a name. One contact found names the sale at once; otherwise (a name, a number two
+contacts share) the till lists at most eight of the company's contacts, each with the end of their number and
+their city, and the cashier picks one. Only for people with a role at the Counter. A customer with a price list of
+their own sees their prices on the tiles and in the cart: the till shows what the sale will charge. The next sale
+starts without a customer.
 
 ```http
 GET /api/v1/counter/customers?shop=1&q=01711000111   { "customer": { "partner", "name", "note", "ownPrices" } }
+GET /api/v1/counter/customers?shop=1&q=uddin         { "choices": [{ "partner", "name", "hint" }] }
+GET /api/v1/counter/customers?shop=1&q=partner:42    the one picked, as a customer
 GET /api/v1/counter/catalogue?shop=1&partner=42      the catalogue at that customer's prices
 ```
 
