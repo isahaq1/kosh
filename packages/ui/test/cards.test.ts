@@ -52,4 +52,17 @@ describe('cardLayout', () => {
     expect(layout.status?.field).toBe('state');
     expect(layout.facts.map((f) => f.field)).toEqual(['partner']);
   });
+
+  test("what the list's card names comes first; a field the person may not read is left out", () => {
+    const columns = ['name', 'reference', 'partner', 'secret', 'state', 'amountTotal'].map(node);
+    const layout = cardLayout(columns, fields, ['state'], {
+      title: 'reference',
+      facts: ['partner', 'secret'],
+      amount: 'amountTotal',
+    });
+    expect(layout.title?.field).toBe('reference');
+    expect(layout.facts.map((f) => f.field)).toEqual(['partner']);
+    expect(layout.status?.field).toBe('state');
+    expect(layout.amount?.field).toBe('amountTotal');
+  });
 });

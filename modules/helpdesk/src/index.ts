@@ -360,6 +360,13 @@ export const helpdesk: ReturnType<typeof defineModule> = defineModule({
       ],
       defaultOrder: ['id desc'],
       decorations: { danger: { slaStatus: 'breached' }, warning: { slaStatus: 'at_risk' } },
+      // On a phone: the subject names the card; a ticket solved by a swipe.
+      card: {
+        title: 'subject',
+        facts: ['partner', 'assignee', 'resolveDeadline'],
+        status: 'state',
+      },
+      swipe: { start: 'solve' },
     }),
     'helpdesk.ticket.pivot': pivot(HelpdeskTicket, {
       rows: ['team'],

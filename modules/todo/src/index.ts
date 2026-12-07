@@ -198,6 +198,8 @@ export const todo: ReturnType<typeof defineModule> = defineModule({
         { field: 'state', widget: 'badge' },
       ],
       inlineEdit: ['name', 'list', 'dueDate', 'priority'],
+      // On a phone: done by a swipe toward the end, archived by one toward the start.
+      swipe: { start: 'complete', end: 'archive' },
     }),
     'todo.task.calendar': calendar(TodoTask, {
       dateStart: 'dueDate',

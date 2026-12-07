@@ -408,6 +408,9 @@ export const sales: ReturnType<typeof defineModule> = defineModule({
       ],
       defaultOrder: ['dateOrder desc'],
       decorations: { success: { state: 'done' }, neutral: { state: 'cancel' } },
+      // On a phone: the customer and date under the number; a quotation confirmed by a swipe.
+      card: { facts: ['partner', 'dateOrder', 'user'], status: 'state', amount: 'amountTotal' },
+      swipe: { start: 'confirm' },
     }),
     'sale.order.kanban': kanban(SaleOrder, {
       groupBy: 'state',

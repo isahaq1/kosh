@@ -89,8 +89,17 @@ type ViewInput<V> = Omit<V, 'id' | 'model' | 'type'>;
 /** A list view. */
 export function list<M extends ModelRef>(
   model: M,
-  spec: Omit<ViewInput<ListView>, 'columns' | 'inlineEdit' | 'defaultOrder' | 'quickAdd'> & {
+  spec: Omit<
+    ViewInput<ListView>,
+    'columns' | 'inlineEdit' | 'defaultOrder' | 'quickAdd' | 'card'
+  > & {
     readonly columns: readonly FieldInput<FieldKey<M>>[];
+    readonly card?: {
+      readonly title?: FieldKey<M>;
+      readonly facts?: readonly FieldKey<M>[];
+      readonly status?: FieldKey<M>;
+      readonly amount?: FieldKey<M>;
+    };
     readonly inlineEdit?: readonly FieldKey<M>[];
     readonly quickAdd?: readonly FieldKey<M>[];
     readonly defaultOrder?: readonly (FieldKey<M> | `${FieldKey<M>} asc` | `${FieldKey<M>} desc`)[];

@@ -474,6 +474,22 @@ sets one column for all of them (each record checked and logged by the server; *
 that declares `quickAdd: ['name', 'code']` gets a row at its foot: type, Enter, the record is there and the row is
 ready for the next.
 
+**Lists on a phone.** Narrower than 640 px, a list's rows are **cards**: the record's name, up to three facts,
+the status chip and the amount, the row's tone on the edge. A tap opens the record; a long press starts selecting
+(the selection bar as on the desktop). Dragging a card sideways uncovers the action of that side and runs it once
+let go past a third of the card — the same request as the button, with Undo where it has one and the server's
+refusal in a toast; each card's **⋯** menu offers the same actions. A list says what its cards show and what a
+swipe does; both are checked when the server starts (card fields are columns of the list, a swipe names
+`archive`, `delete` or one of the model's transitions):
+
+```ts
+list(SaleOrder, {
+  columns: ['name', 'dateOrder', 'partner', 'user', 'amountTotal', 'state'],
+  card: { facts: ['partner', 'dateOrder', 'user'], status: 'state', amount: 'amountTotal' },
+  swipe: { start: 'confirm' }, // default: Archive at the end when the model is archivable
+});
+```
+
 **Live figures.** The tiles of a record page and the cards of a dashboard or an app's Overview follow the records
 they read: a new quotation moves "Open quotations" by itself, within about a second, and the figure flashes.
 

@@ -145,6 +145,32 @@ export interface ListView extends ViewBase {
   readonly pageSize?: number;
   /** RFC 0022 §3.3: rows in a tone when a condition holds on them (overdue in danger, done muted). */
   readonly decorations?: Readonly<Partial<Record<Tone, Condition>>>;
+  /**
+   * RFC 0033 addendum: what a row's card shows on a phone, each a column of the list. By default the record's
+   * name, the state field, the first monetary column and the first three other columns.
+   */
+  readonly card?: ListCard;
+  /**
+   * RFC 0033 addendum: the action a card's swipe runs on each side — `archive`, `delete` or a transition of the
+   * model. By default nothing at the start and Archive at the end when the model is archivable.
+   */
+  readonly swipe?: ListSwipe;
+}
+
+export interface ListCard {
+  readonly title?: string;
+  readonly facts?: readonly string[];
+  readonly status?: string;
+  readonly amount?: string;
+}
+
+/** `archive`, `delete`, or the name of one of the model's transitions. */
+export type SwipeAction = string;
+
+export interface ListSwipe {
+  /** The reading direction's start (left in English, right in a right-to-left language). */
+  readonly start?: SwipeAction;
+  readonly end?: SwipeAction;
 }
 
 export interface FormView extends ViewBase {
