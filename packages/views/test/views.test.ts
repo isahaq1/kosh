@@ -420,4 +420,16 @@ describe('lists on phones (RFC 0033 addendum)', () => {
     // @ts-expect-error not a field of purchase.order
     list(PurchaseOrder, { columns: ['name'], card: { title: 'nmae' } });
   });
+
+  test('a list whose rows open another record names a many2one column', () => {
+    const opens = (field: 'partner' | 'name' | 'dateOrder') => ({
+      ...list(PurchaseOrder, { columns: ['name', 'partner'], opens: field }),
+      id: 'l',
+    });
+    expect(validateView(opens('partner'), lookup)).toEqual([]);
+    expect(validateView(opens('name'), lookup)).toEqual(["opens 'name' is not a many2one field"]);
+    expect(validateView(opens('dateOrder'), lookup)).toEqual([
+      "opens 'dateOrder' is not a column of the list",
+    ]);
+  });
 });

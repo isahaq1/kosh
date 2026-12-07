@@ -1702,6 +1702,8 @@ export const accounting: ReturnType<typeof defineModule> = defineModule({
         'reconciled',
       ],
       defaultOrder: ['date asc', 'move asc', 'id asc'],
+      // A journal item has no page of its own: a row opens its entry.
+      opens: 'move',
     }),
     'account.move.line.trial_balance': pivot(AccountMoveLine, {
       rows: ['account'],

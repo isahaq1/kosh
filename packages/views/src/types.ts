@@ -155,6 +155,11 @@ export interface ListView extends ViewBase {
    * model. By default nothing at the start and Archive at the end when the model is archivable.
    */
   readonly swipe?: ListSwipe;
+  /**
+   * A row opens the record this many2one column points at, for models without a form of their own (a journal item
+   * opens its entry). Without it, and without a form in the action, rows do not open.
+   */
+  readonly opens?: string;
 }
 
 export interface ListCard {

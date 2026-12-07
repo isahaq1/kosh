@@ -91,9 +91,10 @@ export function list<M extends ModelRef>(
   model: M,
   spec: Omit<
     ViewInput<ListView>,
-    'columns' | 'inlineEdit' | 'defaultOrder' | 'quickAdd' | 'card'
+    'columns' | 'inlineEdit' | 'defaultOrder' | 'quickAdd' | 'card' | 'opens'
   > & {
     readonly columns: readonly FieldInput<FieldKey<M>>[];
+    readonly opens?: FieldKey<M>;
     readonly card?: {
       readonly title?: FieldKey<M>;
       readonly facts?: readonly FieldKey<M>[];

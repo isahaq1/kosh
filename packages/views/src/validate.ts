@@ -128,6 +128,12 @@ export function validateView(view: ViewDefinition, models: ModelLookup): string[
     ))
       if (!columns.has(key)) problems.push(`card field '${key}' is not a column of the list`);
     if ((card.facts?.length ?? 0) > 3) problems.push('a card shows at most three facts');
+    if (view.opens !== undefined) {
+      if (!columns.has(view.opens))
+        problems.push(`opens '${view.opens}' is not a column of the list`);
+      else if (info.fields.get(view.opens)?.kind !== 'many2one')
+        problems.push(`opens '${view.opens}' is not a many2one field`);
+    }
     for (const [side, action] of Object.entries(view.swipe ?? {})) {
       if (action === undefined || action === 'delete') continue;
       if (action === 'archive') {

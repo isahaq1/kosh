@@ -490,6 +490,10 @@ list(SaleOrder, {
 });
 ```
 
+**Rows that open something else.** A list of a model without a page of its own names the column whose record a
+row opens — `opens: 'move'` on journal items opens the entry. A list whose action has no form and no `opens` has
+rows that do not open at all, rather than leading to a page that cannot show them.
+
 **Live figures.** The tiles of a record page and the cards of a dashboard or an app's Overview follow the records
 they read: a new quotation moves "Open quotations" by itself, within about a second, and the figure flashes.
 

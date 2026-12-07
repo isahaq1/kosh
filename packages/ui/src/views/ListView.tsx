@@ -9,6 +9,7 @@
 
 import { type Condition, type FieldNode, holds } from '@kosh/views';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
@@ -555,10 +556,37 @@ function Rows({
         'displayName',
         ...props.served.transitions.map((tr) => tr.field),
         ...columns.map((c) => c.field),
+        ...(view.type === 'list' && view.opens !== undefined ? [view.opens] : []),
       ]),
     ],
-    [columns, props.served.transitions],
+    [columns, props.served.transitions, view],
   );
+  // What a row opens: its own record in the action's form, or the record a column points at (`opens`: a journal
+  // item's entry), or nothing — a model without a form must not lead to a page that cannot show it.
+  const navigate = useNavigate();
+  const opensField = view.type === 'list' ? view.opens : undefined;
+  const opensTarget =
+    opensField === undefined ? undefined : props.served.fields[model]?.[opensField]?.target;
+  const rowOpens = opensTarget !== undefined || props.openable !== false;
+  const openRow = (row: Row, newTab: boolean): void => {
+    if (opensField !== undefined && opensTarget !== undefined) {
+      const value = row[opensField];
+      const id =
+        typeof value === 'number'
+          ? value
+          : typeof value === 'object' && value !== null && 'id' in value
+            ? Number((value as { id: unknown }).id)
+            : null;
+      if (id === null) return;
+      if (newTab) window.open(`/open/${opensTarget}/${id}`, '_blank', 'noopener');
+      else
+        void navigate({ to: '/open/$model/$id', params: { model: opensTarget, id: String(id) } });
+      return;
+    }
+    if (props.openable === false) return;
+    if (newTab) openInNewTab(row.id);
+    else props.onOpen(row.id);
+  };
   const order =
     props.order.length > 0 ? props.order : view.type === 'list' ? (view.defaultOrder ?? []) : [];
   const query = useQuery({
@@ -955,7 +983,10 @@ function Rows({
           present={present}
           rowTone={toneOfRow}
           selection={selection}
-          onOpen={props.onOpen}
+          onOpen={(id) => {
+            const row = items.find((r) => r.id === id);
+            if (row !== undefined) openRow(row, false);
+          }}
         />
       </PrefetchedNames.Provider>
     );
@@ -1076,21 +1107,18 @@ function Rows({
                   aria-selected={selection === undefined ? undefined : isSelected}
                   style={{ height }}
                   className={cn(
-                    'cursor-pointer border-b hover:bg-muted/60 focus-visible:bg-muted',
+                    'border-b hover:bg-muted/60 focus-visible:bg-muted',
+                    rowOpens && 'cursor-pointer',
                     isSelected && 'bg-accent/60 hover:bg-accent/70',
                     rowTone(row.original),
                   )}
                   // Ctrl / Cmd + click or the middle button: the record in a new tab, the list stays.
-                  onClick={(e) => {
-                    if (e.ctrlKey || e.metaKey) openInNewTab(id);
-                    else props.onOpen(id);
-                  }}
+                  onClick={(e) => openRow(row.original, e.ctrlKey || e.metaKey)}
                   onAuxClick={(e) => {
-                    if (e.button === 1) openInNewTab(id);
+                    if (e.button === 1) openRow(row.original, true);
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) openInNewTab(id);
-                    else if (e.key === 'Enter') props.onOpen(id);
+                    if (e.key === 'Enter') openRow(row.original, e.ctrlKey || e.metaKey);
                     // Space on the row itself selects it (the checkbox handles its own keys).
                     if (e.key === ' ' && selection !== undefined && e.target === e.currentTarget) {
                       e.preventDefault();

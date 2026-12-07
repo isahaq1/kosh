@@ -45,6 +45,8 @@ export interface ViewProps {
   readonly onOrder?: (order: readonly string[]) => void;
   /** Opens a record (`'new'` for a new one) in the form. */
   readonly onOpen: (id: number | 'new', defaults?: Record<string, unknown>) => void;
+  /** The action has a form to open a record in (default: true); without one a list's rows do not open. */
+  readonly openable?: boolean;
   /** Drill-down (report views): shows the records of `domain` in the list. */
   readonly onDrill?: (domain: Condition, label?: string) => void;
 }

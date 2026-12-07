@@ -1078,6 +1078,7 @@ function WindowActionPage(): ReactElement {
           order={compiled.order}
           onOrder={(order) => setState({ ...state, order })}
           onOpen={open}
+          openable={action.data.views.includes('form')}
           onDrill={drill}
         />
       )}
