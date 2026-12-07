@@ -475,8 +475,10 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
       const own = Number.isSafeInteger(partner) && partner > 0 ? await ownList(env, partner) : null;
       const list = own ?? (shop?.pricelist?.id as number | undefined) ?? null;
       const today = env.today();
-      // Taken before reading: a change made while this runs comes again with the next `since`.
-      const version = new Date().toISOString();
+      // Taken before reading: a change made while this runs comes again with the next `since`. The database's clock,
+      // the one `updatedAt` is written by: the server's own may run ahead of it, and a product saved just after would
+      // then be older than the version and never come.
+      const version = env.now().toISOString();
       // `since`: only what changed after it — products saved since (and those no longer on sale, by id). The whole
       // catalogue instead when a customer's own prices are asked for, when it is older than a day, or when the
       // shop's price list, a tax or a category changed since.
@@ -486,7 +488,7 @@ export function registerCounterRoutes(context: ModuleContext, options: CounterOp
         since === null ||
         Number.isNaN(since.getTime()) ||
         own !== null ||
-        Date.now() - since.getTime() > 86_400_000;
+        env.now().getTime() - since.getTime() > 86_400_000;
       // A tax's rate or a category's name changed: every product that has it shows it, so all of them come again.
       if (!full && since !== null)
         for (const model of ['account.tax', 'product.category'] as const)
