@@ -1,8 +1,15 @@
 /**
- * Every menu of every app opens without an error screen. The page that crashed on the Sales overview
- * ("Something went wrong! value.map is not a function") passed every other test, because none opened it with
- * data; this sweep opens each menu's action — and, where the view has rows, the first record's form — as a user
- * who holds the apps, and fails on the router's error screen, an uncaught page error or a server 5xx.
+ * Every menu of every app opens without an error. The page that crashed on the Sales overview ("Something went
+ * wrong! value.map is not a function") passed every other test, because none opened it with data; the overview
+ * cards that each said "need the X-CSRF-Token header" did too, because the sweep only looked for the error screen.
+ * So this sweep opens each menu's action — and, where the view has rows, the first record's form — as a manager of
+ * the apps and as a user of many of them, and fails on:
+ *
+ * - the router's error screen or an uncaught page error;
+ * - a server 5xx;
+ * - an API answer of 4xx to a request the page made by itself (what a person may not do is not offered, so a
+ *   screen that asks for it is wrong), but a 404 for a picture that was never uploaded;
+ * - an error shown on the page (`role="alert"` in the main region: a card, a panel, a form's banner).
  */
 import { expect, type Page, test } from '@playwright/test';
 
@@ -28,28 +35,62 @@ const flatten = (nodes: readonly MenuNode[]): MenuNode[] =>
 
 /** The apps are dealt into parts, each a test with its own time: one sweep of every app outgrew fifteen minutes. */
 const PARTS = 4;
+/** A manager of every app, and a user (no manager) of many. */
+const PEOPLE = ['dina', 'rahim'] as const;
 
-for (let part = 0; part < PARTS; part += 1)
-  test(`every menu of every app opens without an error screen (part ${part + 1} of ${PARTS})`, async ({
-    page,
-  }) => {
-    await sweep(page, part);
-  });
+for (const login of PEOPLE)
+  for (let part = 0; part < PARTS; part += 1)
+    test(`every menu of every app opens without an error, as ${login} (part ${part + 1} of ${PARTS})`, async ({
+      page,
+    }) => {
+      await sweep(page, login, part);
+    });
 
-async function sweep(page: Page, part: number): Promise<void> {
-  test.setTimeout(600_000);
-  await signIn(page, 'dina');
-  const crashes: string[] = [];
+/** A 4xx a page may meet without anything being wrong. */
+const expected = (status: number, url: string): boolean =>
+  // A picture or file that was never uploaded.
+  (status === 404 && /\/(avatar|image|logo|photo|attachments?)\b/.test(url)) ||
+  // Asking whether one is signed in, before being so.
+  (status === 401 && url.endsWith('/api/v1/auth/me'));
+
+async function settle(page: Page): Promise<void> {
+  await expect(page.getByRole('main')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+}
+
+async function sweep(page: Page, login: string, part: number): Promise<void> {
+  test.setTimeout(900_000);
+  await signIn(page, login);
+  const problems: string[] = [];
   let where = '';
-  page.on('pageerror', (error) => crashes.push(`${where}: uncaught ${error.message}`));
+  page.on('pageerror', (error) => problems.push(`${where}: uncaught ${error.message}`));
   page.on('response', (response) => {
-    if (response.status() >= 500) crashes.push(`${where}: ${response.status()} ${response.url()}`);
+    const status = response.status();
+    const url = response.url();
+    if (status >= 500) problems.push(`${where}: ${status} ${url}`);
+    else if (
+      status >= 400 &&
+      url.includes('/api/') &&
+      response.request().resourceType() !== 'document' &&
+      !expected(status, url)
+    )
+      problems.push(`${where}: ${status} ${response.request().method()} ${url}`);
   });
+  const look = async () => {
+    if ((await page.getByText(/Something went wrong/i).count()) > 0) {
+      const detail = (await page.getByRole('main').innerText()).slice(0, 200).replace(/\s+/g, ' ');
+      problems.push(`${where}: error screen — ${detail}`);
+    }
+    for (const alert of await page.getByRole('main').getByRole('alert').all()) {
+      const text = (await alert.innerText()).trim().replace(/\s+/g, ' ');
+      if (text !== '') problems.push(`${where}: shown — ${text.slice(0, 200)}`);
+    }
+  };
 
   const apps = (
     (await (await page.request.get('/api/v1/apps')).json()) as { apps: { code: string }[] }
   ).apps;
-  expect(apps.length).toBeGreaterThan(10);
+  expect(apps.length).toBeGreaterThan(5);
   let opened = 0;
   for (const app of apps.filter((_, i) => i % PARTS === part)) {
     const menus = (
@@ -61,18 +102,19 @@ async function sweep(page: Page, part: number): Promise<void> {
       if (menu.action === undefined) continue;
       where = `${app.code} › ${menu.label} (${menu.action})`;
       await page.goto(`/${app.code}/a/${menu.action}`);
-      // The page settles: the shell's main region is there, and no request is still loading the view.
-      await expect(page.getByRole('main')).toBeVisible();
-      await page.waitForLoadState('networkidle');
-      if ((await page.getByText(/Something went wrong/i).count()) > 0) {
-        const detail = (await page.getByRole('main').innerText())
-          .slice(0, 200)
-          .replace(/\s+/g, ' ');
-        crashes.push(`${where}: error screen — ${detail}`);
-      }
+      await settle(page);
+      await look();
       opened += 1;
+      // The first record of a list, opened as a person would: its form, tiles, next step and rail.
+      const row = page.getByRole('main').locator('tbody tr[tabindex="0"]').first();
+      if ((await row.count()) > 0) {
+        where = `${app.code} › ${menu.label} › first record`;
+        await row.click();
+        await settle(page);
+        await look();
+      }
     }
   }
-  expect(opened).toBeGreaterThan(25);
-  expect(crashes, crashes.join('\n')).toEqual([]);
+  expect(opened).toBeGreaterThan(5);
+  expect(problems, problems.join('\n')).toEqual([]);
 }
