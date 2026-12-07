@@ -207,7 +207,7 @@ export function Week({ api }: PageProps): ReactElement {
             {t('week.range', { from: format.date(data.from), to: format.date(data.to) })}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" onClick={() => setDate(plusDays(data.from, -7))}>
             {t('week.previous')}
           </Button>
