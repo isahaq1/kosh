@@ -1003,7 +1003,7 @@ function WindowActionPage(): ReactElement {
   return (
     <section className="grid gap-3" aria-labelledby="action-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h1 id="action-title" className="text-lg font-semibold">
             <Explain model={model} target={{ model: true }}>
               {action.data.label ?? served.data.view.label ?? model}
@@ -1032,7 +1032,7 @@ function WindowActionPage(): ReactElement {
         </div>
         {types.length > 1 ? (
           <fieldset className="flex gap-1">
-            <legend className="sr-only">Views</legend>
+            <legend className="sr-only">{t('shortcuts.views')}</legend>
             {types.map((v, index) => {
               const Icon = icons[v as keyof typeof icons] ?? List;
               return (
