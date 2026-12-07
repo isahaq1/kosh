@@ -119,6 +119,26 @@ export function validateView(view: ViewDefinition, models: ModelLookup): string[
       for (const key of Object.keys(condition ?? {}))
         if (!['and', 'or', 'not'].includes(key) && !key.includes('.') && !info.fields.has(key))
           problems.push(`decoration '${tone}': no field '${key}' on ${view.model}`);
+  if (view.type === 'list') {
+    // A card shows columns of the list (their values are what the list reads).
+    const columns = new Set(view.columns.map((c) => c.field));
+    const card = view.card ?? {};
+    for (const key of [card.title, ...(card.facts ?? []), card.status, card.amount].filter(
+      (k): k is string => k !== undefined,
+    ))
+      if (!columns.has(key)) problems.push(`card field '${key}' is not a column of the list`);
+    if ((card.facts?.length ?? 0) > 3) problems.push('a card shows at most three facts');
+    for (const [side, action] of Object.entries(view.swipe ?? {})) {
+      if (action === undefined || action === 'delete') continue;
+      if (action === 'archive') {
+        if (!info.fields.has('active'))
+          problems.push(`swipe ${side} 'archive': ${view.model} has no active field`);
+      } else if (!info.transitions.includes(action))
+        problems.push(
+          `swipe ${side}: unknown transition '${action}' (has ${info.transitions.join(', ') || 'none'})`,
+        );
+    }
+  }
   problems.push(...reportProblems(view, info, models));
   if (view.type === 'list')
     for (const term of view.defaultOrder ?? []) {

@@ -265,3 +265,15 @@ back and says why.
   A tap opens the record; a long press (500 ms) selects, and while something is selected a tap adds or removes a
   card (`aria-pressed`), the selection bar as on the desktop. E2E at 390 px in English and Bangla
   (`e2e-apps/cards.spec.ts`). Next: step 2, `card` and `swipe` in the list schema with More, Undo and refusals.
+- **Steps 2 and 3 done (2026-12-07).** `card` and `swipe` in the list schema (`@kosh/views`), checked at load:
+  card fields must be columns of the list (their values are what the list reads), at most three facts, a swipe
+  names `archive` (the model needs `active`), `delete` or a transition. A card follows the finger sideways toward a
+  side that has an action (`touch-action: pan-y` keeps vertical scrolling native), shows the action in its tone and
+  runs it past a third of the width — the list's own archive (Undo), delayed delete (Undo) or transition, so the
+  server's permission, record rules and guards decide and a refusal is the same toast; let go earlier it springs
+  back. A side is offered only when the record allows it (its state for a transition, `unlink` for delete,
+  archivable and write for archive), and nothing is swiped while selecting. Each card's **⋯** menu lists the same
+  actions (A.4); with reduced motion the card does not slide. The start side follows `dir="rtl"`. Given to Sales
+  orders (Confirm), Helpdesk tickets (the subject as the title, Solve) and to-dos (Complete, Archive); invoices
+  left without a swipe, as posting has no Undo. E2E at 390 px: a short drag springs back, a long one completes the
+  to-do, More › Archive with Undo.

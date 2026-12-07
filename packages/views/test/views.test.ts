@@ -387,3 +387,37 @@ describe('richer cards and rows (RFC 0022 §3.3)', () => {
     ]);
   });
 });
+
+describe('lists on phones (RFC 0033 addendum)', () => {
+  test("a card's fields are columns of the list; a swipe names archive, delete or a transition", () => {
+    const good = {
+      ...list(PurchaseOrder, {
+        columns: ['name', 'partner', 'dateOrder', 'state', 'amountTotal'],
+        card: {
+          title: 'name',
+          facts: ['partner', 'dateOrder'],
+          status: 'state',
+          amount: 'amountTotal',
+        },
+        swipe: { start: 'approve', end: 'delete' },
+      }),
+      id: 'l',
+    };
+    expect(validateView(good, lookup)).toEqual([]);
+    const bad = {
+      ...list(PurchaseOrder, {
+        columns: ['name', 'partner'],
+        card: { facts: ['partner', 'dateOrder'] },
+        swipe: { start: 'confirm', end: 'archive' },
+      }),
+      id: 'l',
+    };
+    expect(validateView(bad, lookup)).toEqual([
+      "card field 'dateOrder' is not a column of the list",
+      "swipe start: unknown transition 'confirm' (has submit, approve, cancel)",
+      "swipe end 'archive': purchase.order has no active field",
+    ]);
+    // @ts-expect-error not a field of purchase.order
+    list(PurchaseOrder, { columns: ['name'], card: { title: 'nmae' } });
+  });
+});

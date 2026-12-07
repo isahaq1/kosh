@@ -58,3 +58,47 @@ test('in Bangla the cards are named in Bangla; wider than a phone the list is th
   await expect(page.getByRole('table')).toBeVisible();
   await expect(page.getByRole('list', { name: 'কার্ডে রেকর্ড' })).toHaveCount(0);
 });
+
+async function newTodo(page: Page, name: string): Promise<void> {
+  await page.goto('/focus/a/focus.action_tasks/new');
+  await page.getByRole('textbox', { name: 'To-do', exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/focus\.action_tasks\/\d+$/);
+}
+
+test('a swipe runs the side’s action through the server; More offers the same, with Undo (RFC 0033 addendum step 2)', async ({
+  page,
+}) => {
+  await signIn(page, 'rahim');
+  await newTodo(page, 'Swiped to done');
+  await newTodo(page, 'Archived from More');
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/focus/a/focus.action_tasks?view=list');
+  const cards = page.getByRole('list', { name: 'Records as cards' });
+  const swiped = cards.getByRole('listitem', { name: 'Swiped to done' });
+  await expect(swiped).toBeVisible();
+  // Dragged toward the end a little: the start side's action shows, and the card springs back when let go early.
+  const box = await swiped.getByRole('button').first().boundingBox();
+  if (box === null) throw new Error('the card is not on screen');
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 40, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 80, y, { steps: 5 });
+  await expect(swiped).toHaveAttribute('data-swipe', 'complete');
+  await page.mouse.up();
+  await expect(swiped).not.toHaveAttribute('data-swipe', 'complete');
+  await expect(swiped).toBeVisible();
+  // Past a third of the width: done — the list shows what is still to do, so it leaves.
+  await page.mouse.move(box.x + 40, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 40 + box.width * 0.6, y, { steps: 10 });
+  await page.mouse.up();
+  await expect(swiped).toHaveCount(0);
+  // The same from the More menu, for the keyboard: Archive, then Undo puts it back.
+  const archived = cards.getByRole('listitem', { name: 'Archived from More' });
+  await archived.getByRole('button', { name: 'More for Archived from More' }).click();
+  await page.getByRole('menuitem', { name: 'Archive' }).click();
+  await expect(archived).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(cards.getByRole('listitem', { name: 'Archived from More' })).toBeVisible();
+});

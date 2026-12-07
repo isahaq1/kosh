@@ -71,7 +71,7 @@ import {
   rangeOf,
   toClipboard,
 } from './grid.js';
-import { type CardTone, ListCards, useNarrow } from './ListCards.js';
+import { type CardAction, type CardTone, ListCards, useNarrow } from './ListCards.js';
 import { FilterByCell, QuickAdd, SetFieldDialog, settable } from './listActs.js';
 import { rememberList } from './listMemory.js';
 import { PrefetchedNames, useRowNames } from './widgets.js';
@@ -423,9 +423,12 @@ function Rows({
   onRows,
   filtered,
   layout,
+  swipe,
 }: {
   readonly props: ViewProps;
   readonly layout: ColumnLayout;
+  /** On a phone, what a card's swipe runs on each side (RFC 0033 addendum). */
+  readonly swipe?: { readonly start?: CardAction; readonly end?: CardAction };
   readonly where: Condition | undefined;
   readonly columns: readonly FieldNode[];
   readonly fields: Readonly<Record<string, ViewField>>;
@@ -946,6 +949,9 @@ function Rows({
           columns={columns}
           fields={fields}
           transitionFields={props.served.transitions.map((tr) => tr.field)}
+          card={view.type === 'list' ? view.card : undefined}
+          start={swipe?.start}
+          end={swipe?.end}
           present={present}
           rowTone={toneOfRow}
           selection={selection}
@@ -1536,6 +1542,50 @@ export function ListView(props: ViewProps): ReactElement {
       },
     });
   };
+  // A card's swipe on a phone (RFC 0033 addendum): the same request as the button for one record, with the same
+  // Undo and the server's refusal in a toast. By default Archive at the end when the model is archivable.
+  const swipeSpec = view.type === 'list' ? view.swipe : undefined;
+  const actionOf = (key: string | undefined): CardAction | undefined => {
+    if (key === undefined) return undefined;
+    if (key === 'archive')
+      return archivable
+        ? {
+            key,
+            label: t('views.archive'),
+            tone: 'warning',
+            icon: 'archive',
+            allowed: (row) => row['active'] !== false,
+            run: (id) => archive.mutate([id]),
+          }
+        : undefined;
+    if (key === 'delete')
+      return served.operations.unlink
+        ? {
+            key,
+            label: t('views.delete'),
+            tone: 'danger',
+            icon: 'delete',
+            allowed: () => true,
+            run: (id) => deleteLater([id]),
+          }
+        : undefined;
+    const tr = served.transitions.find((x) => x.name === key);
+    if (tr === undefined) return undefined;
+    return {
+      key,
+      label: tr.name.charAt(0).toUpperCase() + tr.name.slice(1).replace(/_/g, ' '),
+      tone: 'success',
+      icon: 'transition',
+      allowed: (row) => tr.from.includes(String(row[tr.field])),
+      run: (id) => transition.mutate({ name: tr.name, what: [id] }),
+    };
+  };
+  const swipeStart = actionOf(swipeSpec?.start);
+  const swipeEnd = actionOf(swipeSpec === undefined ? 'archive' : swipeSpec.end);
+  const swipe = {
+    ...(swipeStart === undefined ? {} : { start: swipeStart }),
+    ...(swipeEnd === undefined ? {} : { end: swipeEnd }),
+  };
   // Leaving the list runs a delete that is still waiting: Undo was the toast's offer, not a way to lose the action.
   useEffect(
     () => () => {
@@ -1779,6 +1829,7 @@ export function ListView(props: ViewProps): ReactElement {
             limit={pageSize}
             height={height}
             selection={{ selected, onToggle: toggle, onToggleAll: toggleAll }}
+            swipe={swipe}
             hiddenIds={pendingDelete}
             onCount={setCount}
             onRows={setPageRows}
