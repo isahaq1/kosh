@@ -117,6 +117,19 @@ describe('report query', () => {
     expect(report.cells[report.rows.key]?.[sep.key]?.['orders']).toBe(4);
   });
 
+  test("a selection's values come back in the reader's language", async () => {
+    const res = await server.app.inject({
+      method: 'POST',
+      url: REPORT,
+      headers: { 'x-test-user': 'manager', 'accept-language': 'bn-BD,bn;q=0.9' },
+      payload: { rows: ['state'], cols: [], measures: { orders: 'count' } },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const report = res.json() as ReportResult;
+    expect(report.rows.children.map((h) => h.label)).toEqual(['খসড়া', 'নিশ্চিত']);
+    // The records' own names are never translated, only the labels the module declares.
+  });
+
   test('drill-down: the domain of a cell finds exactly the records behind it', async () => {
     const report = (
       await call(REPORT, 'manager', {

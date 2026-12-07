@@ -40,7 +40,10 @@ against one list and fails on a rule a module breaks without a waiver: every mod
 (M2), master data is archivable rather than deleted (M3), documents have a chatter and track their state (M4), every
 public model has a list and a form (V1); a print template (P1), an import template (I1), named events (E1), help on
 states, selections and computed amounts (M5) and Bangla labels (T1) are reported until their passes make them
-required. An exception is declared in the manifest with its reason, so it stays traceable:
+required. Bangla is also checked on its own by `pnpm i18n:extract --check`, part of `pnpm lint`: every label a
+module serves — the platform's own modules in `packages/` (base, settings, permissions, reports, …) included — and
+every key of a screen's `messages` has its Bangla. An exception is declared in the manifest with its reason, so it
+stays traceable:
 
 ```ts
 standard: {

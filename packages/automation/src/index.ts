@@ -92,6 +92,8 @@ export function automationModule(options: AutomationOptions = {}): ReturnType<ty
   return defineModule({
     shutro: automationShutro,
     kosh: '^0.1.0',
+    // Bangla for the labels it serves (RFC 0023 §3.1; `pnpm i18n:extract`).
+    i18n: { bn: () => import('./i18n/bn.js') },
     depends: [base, messaging],
     app: {
       code: 'automation',

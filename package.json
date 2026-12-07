@@ -12,7 +12,7 @@
     "typecheck": "tsc -p tsconfig.json && turbo run typecheck && node scripts/custom-modules.ts typecheck",
     "custom:link": "node scripts/custom-modules.ts link",
     "postinstall": "node scripts/custom-modules.ts link",
-    "lint": "node scripts/custom-modules.ts link && biome check . && node scripts/check-boundaries.ts && node --conditions=@kosh/source scripts/generate-models.ts --check && pnpm check:modules",
+    "lint": "node scripts/custom-modules.ts link && biome check . && node scripts/check-boundaries.ts && node --conditions=@kosh/source scripts/generate-models.ts --check && pnpm check:modules && pnpm -s i18n:extract --check",
     "i18n:extract": "node --experimental-transform-types --no-warnings --import ./scripts/source-loader.mjs --conditions=@kosh/source scripts/i18n-extract.ts",
     "check:modules": "node --experimental-transform-types --no-warnings --import ./scripts/source-loader.mjs --conditions=@kosh/source scripts/check-modules.ts",
     "tracking:report": "node --experimental-transform-types --no-warnings --import ./scripts/source-loader.mjs --conditions=@kosh/source scripts/tracking-report.ts",

@@ -1,0 +1,20 @@
+/** Bangla for the module's labels, keyed by their English text (RFC 0023 §3.1; `pnpm i18n:extract`). */
+export const bn: Readonly<Record<string, string>> = {
+  Attachments: 'সংযুক্তি',
+  'Created At': 'তৈরির সময়',
+  'Created By': 'তৈরি করেছেন',
+  'Display Name': 'প্রদর্শিত নাম',
+  ID: 'ID',
+  Key: 'কী',
+  Mime: 'MIME ধরন',
+  Model: 'মডেল',
+  Name: 'নাম',
+  Record: 'রেকর্ড',
+  Sha256: 'SHA-256',
+  Size: 'আকার',
+  'Storage Attachment': 'সংরক্ষিত সংযুক্তি',
+  'Updated At': 'হালনাগাদের সময়',
+  'Updated By': 'হালনাগাদ করেছেন',
+  'Variant of': 'যার সংস্করণ',
+  'Width (px)': 'প্রস্থ (px)',
+};

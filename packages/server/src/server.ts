@@ -48,6 +48,11 @@ declare module 'fastify' {
     env<T>(fn: (env: Env) => Promise<T>, options?: { readonly write?: boolean }): Promise<T>;
     /** @internal */
     span: Span | undefined;
+    /**
+     * `text` (English, a module's label) in the request's language from the modules' dictionaries, or as it is: for
+     * labels a route serves inside data, such as a report's selection values (RFC 0023 §3.1).
+     */
+    translate(text: string): string;
   }
   interface FastifyContextConfig {
     /** No authentication, no rate limit (health checks). */

@@ -52,6 +52,7 @@ const saleShutro = defineModule({
 export const sale = defineKoshModule({
   shutro: saleShutro,
   kosh: '^0.1.0',
+  i18n: { bn: async () => ({ bn: { Draft: 'খসড়া', Confirmed: 'নিশ্চিত' } }) },
   depends: [reporting],
   accessLevels: {
     user: { label: 'User', groups: ['sale.user'] },

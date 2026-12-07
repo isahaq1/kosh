@@ -892,6 +892,11 @@ export const messages: Readonly<Record<string, object>> = {
           description: 'সাইন-ইন, অনুমতি পরিবর্তন, রপ্তানি ও সংবেদনশীল কাজ।',
           keywords: 'অডিট লগ audit log events export',
         },
+        'settings.action_app_settings': {
+          description:
+            'প্রতিটি অ্যাপের নিজস্ব সেটিং: কোটেশন, ক্রয় আদেশ, অর্থবছর ও লক তারিখ, আরও অনেক কিছু।',
+          keywords: 'অ্যাপ সেটিং কনফিগারেশন app settings configuration defaults',
+        },
         'settings.action_companies': {
           description: 'সব প্রতিষ্ঠান, তাদের মুদ্রা ও মানুষ; একটি থেকে অন্যটিতে যান বা নতুন যোগ করুন।',
           keywords: 'প্রতিষ্ঠানসমূহ শাখা companies multi-company switch',

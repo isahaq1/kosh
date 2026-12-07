@@ -92,11 +92,20 @@ export function parseReportQuery(raw: Record<string, unknown>): ReportQuery {
   };
 }
 
-function fieldsOf(model: ApiModel): ReadonlyMap<string, FieldInfo> {
+/** The fields a report reads, their options' labels in the reader's language (`translate`). */
+function fieldsOf(
+  model: ApiModel,
+  translate: (text: string) => string = (text) => text,
+): ReadonlyMap<string, FieldInfo> {
   return new Map(
     model.fields.map((f) => [
       f.key,
-      { kind: f.kind, label: f.label, target: f.target, options: f.options },
+      {
+        kind: f.kind,
+        label: f.label,
+        target: f.target,
+        options: f.options?.map(([value, label]) => [value, translate(label)] as const) ?? null,
+      },
     ]),
   );
 }
@@ -200,9 +209,14 @@ export function registerReportRoutes(context: ModuleContext): void {
       );
     return model;
   };
-  const report = async (env: Env, model: ApiModel, query: ReportQuery): Promise<ReportResult> => {
+  const report = async (
+    env: Env,
+    model: ApiModel,
+    query: ReportQuery,
+    translate?: (text: string) => string,
+  ): Promise<ReportResult> => {
     try {
-      return await runReport(env, model.name, query, fieldsOf(model), (target, ids) =>
+      return await runReport(env, model.name, query, fieldsOf(model, translate), (target, ids) =>
         displayNames(env, target, ids),
       );
     } catch (error) {
@@ -215,7 +229,7 @@ export function registerReportRoutes(context: ModuleContext): void {
     const model = modelOf(request.params);
     const query = parseReportQuery(bodyOf(request));
     // asOf reads run in their own read-only scope; the rest is an ordinary read.
-    return request.env((env) => report(env, model, query));
+    return request.env((env) => report(env, model, query, (text) => request.translate(text)));
   });
 
   app.post('/api/v1/models/:model/report/export', async (request, reply) => {
@@ -234,7 +248,7 @@ export function registerReportRoutes(context: ModuleContext): void {
     );
     const table = await request.env(async (env) => {
       env.access.check(model.name as never, 'export');
-      const result = await report(env, model, query);
+      const result = await report(env, model, query, (text) => request.translate(text));
       await audit(env, {
         kind: 'data.export',
         summary: `Exported the report "${title}" of ${model.name} as ${format}.`,

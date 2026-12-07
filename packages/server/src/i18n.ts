@@ -158,6 +158,10 @@ function languageOf(request: FastifyRequest): string | null {
 
 /** Translates metadata responses and problems to the request's language. */
 export function registerTranslation(app: FastifyInstance, dictionaries: Dictionaries): void {
+  app.decorateRequest('translate', function translate(this: FastifyRequest, text: string): string {
+    const translated = dictionaryFor(dictionaries, languageOf(this))?.get(text);
+    return translated === undefined || translated === '' ? text : translated;
+  });
   if (dictionaries.size === 0) return;
   app.addHook('preSerialization', async (request, reply, payload) => {
     const dict = dictionaryFor(dictionaries, languageOf(request));
