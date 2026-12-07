@@ -459,7 +459,7 @@ export function LearnPage({ api }: PageProps): ReactElement {
                   </Button>
                 </div>
               ) : (
-                <Alert>{t('assignedOnly')}</Alert>
+                <Alert tone="info">{t('assignedOnly')}</Alert>
               )}
             </Card>
           ) : current === null ? (

@@ -457,7 +457,7 @@ function PlanDialog({
         )}
         {removing ? (
           <>
-            <Alert>{t('planRemovesData')}</Alert>
+            <Alert tone="warning">{t('planRemovesData')}</Alert>
             <label htmlFor={`${formId}-name`} className="grid gap-1">
               <span>{t('typeName', { name: app.name })}</span>
               <Input

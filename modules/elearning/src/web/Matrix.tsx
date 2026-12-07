@@ -74,7 +74,7 @@ export function MatrixPage({ api }: PageProps): ReactElement {
         ))}
       </div>
       {people.length === 0 ? (
-        <Alert>{t('matrixEmpty')}</Alert>
+        <Alert tone="info">{t('matrixEmpty')}</Alert>
       ) : (
         <div className="overflow-auto rounded-lg border">
           <table className="w-full text-sm">

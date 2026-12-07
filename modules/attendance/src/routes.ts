@@ -186,6 +186,12 @@ export function registerAttendanceRoutes(context: ModuleContext): void {
       async (raw) => {
         const env = raw as unknown as Env;
         return env.asSuperuser({ reason: 'own attendance' }, async (su) => {
+          // Not an employee yet: the page says so and how to become one (an answer, not an error; a punch still
+          // refuses).
+          const [own] = await su
+            .model('hr.employee')
+            .search({ where: { user: env.uid as never }, limit: 1 });
+          if (own === undefined) return { employee: null, checkedInSince: null, today: null };
           const e = await ownEmployee(su, env.uid);
           const [open] = await (
             await su

@@ -3,13 +3,14 @@
  * location goes with it when the browser gives it; the server decides whether it is on site (the site's geofence)
  * and keeps only inside or outside and the distance. Today's worked hours and lateness under it.
  */
-import { Alert, Button, type PageProps, Spinner, useKosh } from '@kosh/ui';
+import { Alert, Button, EmptyState, type PageProps, Spinner, useKosh } from '@kosh/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface Me {
-  readonly employee: { readonly id: number; readonly name: string };
+  /** None: the person is not an employee yet. */
+  readonly employee: { readonly id: number; readonly name: string } | null;
   readonly checkedInSince: string | null;
   readonly today: {
     readonly status: string;
@@ -54,6 +55,8 @@ export function Check({ api }: PageProps): ReactElement {
   });
   if (me.isPending) return <Spinner label={t('loading')} />;
   if (me.error !== null) return <Alert tone="danger">{me.error.message}</Alert>;
+  if (me.data.employee === null)
+    return <EmptyState title={t('notEmployee')} description={t('notEmployeeHint')} />;
   const since = me.data.checkedInSince;
   return (
     <div className="mx-auto grid max-w-md gap-6 p-4 text-center">

@@ -346,7 +346,8 @@ export function Tables({ api }: PageProps): ReactElement {
           </div>
         </div>
         {session.data === null ? (
-          <Alert tone="warning">
+          // What to do first, not an error: announced politely.
+          <Alert tone="info">
             {t('noSession')}{' '}
             <a className="underline" href="/counter/a/counter.action_register">
               {t('toRegister')}

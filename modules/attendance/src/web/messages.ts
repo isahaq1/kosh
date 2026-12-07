@@ -27,6 +27,9 @@ export const messages: Readonly<Record<string, object>> = {
       'Started in the background for {{people}} people, in {{count}} batches: the days appear as each is done.',
     loading: 'Loading…',
     notIn: 'Not checked in.',
+    notEmployee: 'You are not an employee yet',
+    notEmployeeHint:
+      'Check-in is for employees: ask HR to add you in Workforce, linked to your user.',
     inSince: 'Checked in since {{time}}.',
     checkIn: 'Check in',
     checkOut: 'Check out',
@@ -82,6 +85,9 @@ export const messages: Readonly<Record<string, object>> = {
       '{{people}} জনের জন্য ব্যাকগ্রাউন্ডে শুরু হয়েছে, {{count}}টি ধাপে: প্রতিটি শেষ হলে দিনগুলো দেখা যাবে।',
     loading: 'লোড হচ্ছে…',
     notIn: 'চেক-ইন করা হয়নি।',
+    notEmployee: 'আপনি এখনও কর্মী নন',
+    notEmployeeHint:
+      'চেক-ইন কর্মীদের জন্য: এইচআরকে বলুন যেন ওয়ার্কফোর্সে আপনাকে আপনার ব্যবহারকারীর সঙ্গে যুক্ত করে যোগ করে।',
     inSince: '{{time}} থেকে চেক-ইন করা আছে।',
     checkIn: 'চেক-ইন',
     checkOut: 'চেক-আউট',

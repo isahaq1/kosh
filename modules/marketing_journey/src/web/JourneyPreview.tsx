@@ -118,7 +118,9 @@ export function JourneyPreview({ api }: PageProps): ReactElement {
             <Figure label={t('noAddress')} value={preview.data.leftOut.noAddress} />
           </dl>
           {preview.data.leftOut.noContact > 0 ? (
-            <Alert>{t('noContact', { count: preview.data.leftOut.noContact })}</Alert>
+            <Alert tone="warning">
+              {t('noContact', { count: preview.data.leftOut.noContact })}
+            </Alert>
           ) : null}
           {preview.data.branches.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('noBranches')}</p>

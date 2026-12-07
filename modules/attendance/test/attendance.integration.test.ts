@@ -159,6 +159,10 @@ test('the phone: the location is needed, off site is refused, on site checks in'
   expect(twice.status).toBe(422); // a second tap within the minute is not a check-out
   const me = await call('GET', '/api/v1/attendance/me', 'rahim');
   expect(me.json.checkedInSince).toBeTruthy();
+  // Someone who is not an employee is told so, not refused (the page shows how to become one).
+  const nobody = await call('GET', '/api/v1/attendance/me', 'hana');
+  expect(nobody.status).toBe(200);
+  expect(nobody.json).toEqual({ employee: null, checkedInSince: null, today: null });
   const records = (
     await call('GET', '/api/v1/models/attendance.record?fields=inside,distance,source', 'rahim')
   ).json.items as Json[];
