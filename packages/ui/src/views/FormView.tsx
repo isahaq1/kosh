@@ -488,6 +488,12 @@ export function FormView({
   const [changes, setChanges] = useState<Values>(proposedChanges);
   /** The latest onchange request: older answers are ignored. */
   const onchangeSequence = useRef(0);
+  /**
+   * The changes sent whose answer has not been applied yet. A newer request carries them too: the older answer is
+   * ignored when it comes, so the newer one must answer for them (a new receipt's locations from its operation
+   * type, lost when a field was typed before they came back).
+   */
+  const unanswered = useRef<ReadonlySet<string>>(new Set());
   /** The onchange still on its way: saving waits for it, so what it proposes (a receipt's locations) is saved too. */
   const onchangePending = useRef<Promise<void>>(Promise.resolve());
   const [lines, setLines] = useState<ReadonlyMap<string, LineState>>(proposedLines);
@@ -744,16 +750,19 @@ export function FormView({
   const runOnchange = (draft: Values, changed: readonly string[]) => {
     // Only the latest change's answer applies: an earlier one arriving late would undo what was typed since.
     const sequence = ++onchangeSequence.current;
+    const asked = [...new Set([...unanswered.current, ...changed])];
+    unanswered.current = new Set(asked);
     // The record's id travels on its own: it is not a field of the draft.
     const { id: _id, ...plain } = draft;
     onchangePending.current = api
       .onchange(model, {
         ...(isNew ? {} : { id: recordId }),
         values: plain,
-        changed: [...changed],
+        changed: asked,
       })
       .then((result) => {
         if (sequence !== onchangeSequence.current) return;
+        unanswered.current = new Set();
         const assisted: Values = {};
         // Computed values (display name, totals) come back too: shown, never written.
         for (const [k, v] of Object.entries(result.values))
