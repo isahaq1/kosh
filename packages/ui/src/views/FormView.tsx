@@ -779,7 +779,9 @@ export function FormView({
       .catch(() => undefined);
   };
   const change = (key: string, value: unknown) => {
-    setChanges({ ...changes, [key]: value });
+    // On top of the latest changes, not this render's: an onchange answer that landed since (a new receipt's
+    // locations) must not be overwritten by the next keystroke.
+    setChanges((current) => ({ ...current, [key]: value }));
     if (served.onchange.includes(key)) runOnchange({ ...values, [key]: value }, [key]);
   };
   // Proposed values and the action's defaults trigger their onchanges once the new record is there (the customer's
