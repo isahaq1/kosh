@@ -208,7 +208,13 @@ export function registerAssistantRoutes(
     );
 
   app.get('/api/v1/assistant', async (request) => {
-    await guard(request);
+    // Asked by the search bar, the chatter and forms on every page: someone without the access level is told it is
+    // off for them (and nothing about the company's use), its other routes still refuse them.
+    const allowed = await request.env(
+      async (env) => env.administrator || env.groups.has('assistant.user'),
+    );
+    if (!allowed)
+      return { available: false, enabled: false, model: null, usage: { tokens: 0, budget: 0 } };
     return request.env(
       async (env) => ({
         available: client !== null,

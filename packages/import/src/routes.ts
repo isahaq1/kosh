@@ -12,7 +12,8 @@
  * - `POST   /api/v1/imports/:id/commit`          the import (`Idempotency-Key`; a background job above 2,000 rows)
  * - `POST   /api/v1/imports/:id/undo`            within 7 days, records nobody changed since
  * - `GET    /api/v1/imports/:id/rejected`        the rows left out, as CSV with an Error column
- * - `GET    /api/v1/import-mappings?model=…`     saved mappings (own and shared) and module templates
+ * - `GET    /api/v1/import-mappings?model=…`     saved mappings (own and shared) and module templates; `allowed`
+ *                                                    false for someone without Import data (the list's button asks)
  * - `DELETE /api/v1/import-mappings/:id`         one of the user's own
  * - `GET    /api/v1/import-templates/:model[?mapping=…]`  a sample workbook: the headers, and a sheet describing them
  *
@@ -342,9 +343,11 @@ export function registerImportRoutes(
   app.get('/api/v1/import-mappings', async (request) => {
     const model = String(((request.query ?? {}) as Record<string, unknown>)['model'] ?? '');
     return request.env(async (env) => {
-      service.guard(env);
+      // Every list's Import button asks: someone without the Import data access level is told so, not refused.
+      if (!env.administrator && !env.groups.has('import.user'))
+        return { allowed: false, mappings: [] };
       service.modelFor(env, model);
-      return { mappings: await service.mappingsFor(env, model) };
+      return { allowed: true, mappings: await service.mappingsFor(env, model) };
     });
   });
 

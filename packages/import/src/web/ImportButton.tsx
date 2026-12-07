@@ -21,7 +21,7 @@ export function ImportButton({ api, model }: CreateAssistProps): ReactElement | 
   const available = useQuery({
     queryKey: ['import', 'mappings', model],
     queryFn: () =>
-      api.call<{ mappings: unknown[] }>(
+      api.call<{ allowed?: boolean; mappings: unknown[] }>(
         'GET',
         `/api/v1/import-mappings?model=${encodeURIComponent(model)}`,
       ),
@@ -29,7 +29,12 @@ export function ImportButton({ api, model }: CreateAssistProps): ReactElement | 
     retry: false,
     staleTime: 60_000,
   });
-  if (meta.data?.operations.import !== true || available.data === undefined) return null;
+  if (
+    meta.data?.operations.import !== true ||
+    available.data === undefined ||
+    available.data.allowed === false
+  )
+    return null;
   return (
     <>
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>

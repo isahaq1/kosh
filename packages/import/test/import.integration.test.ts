@@ -224,6 +224,11 @@ const GOOD = [
 
 test('only import users with the import and create permissions on the model reach it', async () => {
   expect((await upload('bob', 'shop.order', GOOD)).status).toBe(403); // no Import data level
+  // The list's Import button asks for mappings: he is told he may not import, not refused.
+  expect((await call('GET', '/api/v1/import-mappings?model=shop.order', 'bob')).json).toEqual({
+    allowed: false,
+    mappings: [],
+  });
   expect((await upload('rita', 'shop.order', GOOD)).status).toBe(403); // import, but no create
   expect((await upload('ana', 'shop.nothing', GOOD)).status).toBe(404);
   const anonymous = await server.app.inject({

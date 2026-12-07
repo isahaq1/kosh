@@ -39,13 +39,14 @@ export interface StudioInfo {
   }[];
 }
 
-/** Studio's mode and modules; undefined for users without Studio. */
-export function useStudioInfo(api: KoshApi): UseQueryResult<StudioInfo> {
+/** Studio's mode and modules; undefined for users without Studio (`enabled: false`: not asked). */
+export function useStudioInfo(api: KoshApi, enabled = true): UseQueryResult<StudioInfo> {
   return useQuery({
     queryKey: ['studio', 'info'],
     queryFn: () => api.call<StudioInfo>('GET', '/api/v1/studio'),
     retry: false,
     staleTime: 60_000,
+    enabled,
   });
 }
 
@@ -188,7 +189,13 @@ function AddDialog({
 export function StudioToggle({ api }: HeaderItemProps): ReactElement | null {
   const { t } = useTranslation('studio');
   const design = useDesign();
-  const info = useStudioInfo(api);
+  // Only someone who has the Studio app (installed, and theirs) is asked about: the button is on every page.
+  const apps = useQuery({
+    queryKey: ['apps', 'launcher'],
+    queryFn: () => api.apps(),
+    staleTime: 60_000,
+  });
+  const info = useStudioInfo(api, apps.data?.some((a) => a.code === 'studio') === true);
   if (info.data === undefined) return null;
   return (
     <>

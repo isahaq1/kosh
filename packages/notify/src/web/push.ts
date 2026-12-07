@@ -35,10 +35,10 @@ export function usePush(api: KoshApi): { readonly state: PushState; toggle(): Pr
         return;
       }
       const server = await api
-        .call<{ publicKey: string }>('GET', '/api/v1/notifications/push/key')
+        .call<{ publicKey: string | null }>('GET', '/api/v1/notifications/push/key')
         .catch(() => null);
       if (!alive) return;
-      if (server === null) {
+      if (server === null || server.publicKey === null) {
         setState('unavailable');
         return;
       }

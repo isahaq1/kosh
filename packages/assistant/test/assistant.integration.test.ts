@@ -213,7 +213,13 @@ afterAll(async () => {
 
 test('only assistant users reach it; it is off until an administrator switches it on', async () => {
   expect((await call('GET', '/api/v1/assistant')).status).toBe(401);
-  expect((await call('GET', '/api/v1/assistant', 'bob')).status).toBe(403);
+  // Its status says it is off for him (the search bar asks on every page); its routes refuse him.
+  expect((await call('GET', '/api/v1/assistant', 'bob')).json).toEqual({
+    available: false,
+    enabled: false,
+    model: null,
+    usage: { tokens: 0, budget: 0 },
+  });
   expect((await search('bob', 'big ones in dhaka')).status).toBe(403);
   const status = await call('GET', '/api/v1/assistant', 'ana');
   expect(status.json).toEqual({

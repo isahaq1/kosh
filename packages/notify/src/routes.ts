@@ -8,7 +8,7 @@
  * - `POST /api/v1/notifications/read-all`
  * - `GET  /api/v1/notifications/preferences`            per kind: whether the inbox gets it
  * - `PUT  /api/v1/notifications/preferences`            `{ kind, channel, enabled }`
- * - `GET  /api/v1/notifications/push/key`               the public VAPID key (404 when push is not set up)
+ * - `GET  /api/v1/notifications/push/key`               the public VAPID key (`null` when push is not set up)
  * - `POST /api/v1/notifications/push`                   `{ endpoint, keys: { p256dh, auth } }`: this device
  * - `DELETE /api/v1/notifications/push`                 `{ endpoint }`
  */
@@ -86,15 +86,9 @@ export function registerNotifyRoutes(
 ): void {
   app.get('/api/v1/notifications/push/key', async (request) => {
     await request.env(async () => undefined); // signed in
-    if (options.pusher === undefined)
-      throw new HttpProblem(
-        404,
-        'push-not-configured',
-        'Push is not set up',
-        'This installation has no VAPID keys.',
-        'Set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT (shutro-erp init writes them).',
-      );
-    return { publicKey: options.pusher.publicKey };
+    // Not set up (no VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT; `shutro-erp init` writes them): no key, so
+    // the browser offers no push. An answer, not an error: every page asks.
+    return { publicKey: options.pusher?.publicKey ?? null };
   });
 
   app.post('/api/v1/notifications/push', async (request) => {
