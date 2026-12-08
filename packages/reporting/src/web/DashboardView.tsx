@@ -150,6 +150,8 @@ function CardBody({
   if (card.kind === 'list') {
     if (top.isError) return <Alert>{top.error.message}</Alert>;
     const field = card.measure.split(':')[1];
+    if (top.data !== undefined && top.data.items.length === 0)
+      return <p className="text-sm text-muted-foreground">{t('empty')}</p>;
     return (
       <ol className="grid gap-1 text-sm">
         {(top.data?.items ?? []).map((r) => (
@@ -170,6 +172,11 @@ function CardBody({
   const data = report.data;
   if (card.kind === 'kpi') {
     const value = data.cells['[]']?.['[]']?.['v'];
+    // Nothing counted is 0; the average, least or most of nothing is no figure at all (an unrated helpdesk).
+    const kpiText =
+      (value === null || value === undefined) && /^(avg|min|max):/.test(card.measure)
+        ? '—'
+        : formatValue(value ?? 0, format);
     const delta =
       data.comparison === undefined
         ? null
@@ -177,8 +184,8 @@ function CardBody({
     return (
       <div>
         <p className="text-3xl font-semibold tabular-nums">
-          <Flash watch={formatValue(value ?? 0, format)} identity={card.title}>
-            {formatValue(value ?? 0, format)}
+          <Flash watch={kpiText} identity={card.title}>
+            {kpiText}
           </Flash>
         </p>
         {delta === null ? null : (
@@ -187,6 +194,8 @@ function CardBody({
       </div>
     );
   }
+  if (data.rows.children.length === 0)
+    return <p className="text-sm text-muted-foreground">{t('empty')}</p>;
   return (
     <table className="w-full text-sm">
       <tbody>

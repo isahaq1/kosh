@@ -368,6 +368,32 @@ function mustFill(field: ViewField): boolean {
   );
 }
 
+/** The kinds whose empty value reads as a dash when read-only; a checkbox, a state or a custom widget shows itself. */
+const PLAIN_KINDS = new Set([
+  'char',
+  'text',
+  'html',
+  'integer',
+  'bigint',
+  'decimal',
+  'float',
+  'monetary',
+  'date',
+  'datetime',
+  'selection',
+  'many2one',
+  'many2many',
+]);
+function nothingToRead(node: FieldNode, field: ViewField, value: unknown): boolean {
+  if (node.widget !== undefined || !PLAIN_KINDS.has(field.kind)) return false;
+  return (
+    value === null ||
+    value === undefined ||
+    value === '' ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
 function flatFieldNodes(nodes: readonly FormNode[]): FieldNode[] {
   return nodes.flatMap((n) =>
     n.kind === 'field'
@@ -854,17 +880,24 @@ export function FormView({
         <div className="min-h-9 py-1.5 text-sm">
           {/* The saved value changing (someone else's edit, a transition) flashes once. */}
           <Flash watch={record?.[node.field]} identity={recordId}>
-            <Widget
-              id={id}
-              node={node}
-              field={field}
-              value={values[node.field]}
-              record={values}
-              model={model}
-              readonly={readonly}
-              onChange={(v) => change(node.field, v)}
-              invalid={invalid}
-            />
+            {readonly && nothingToRead(node, field, values[node.field]) ? (
+              // An empty value read, not left blank: a reader tells "nothing" from "not loaded".
+              <span id={id} className="text-muted-foreground">
+                —
+              </span>
+            ) : (
+              <Widget
+                id={id}
+                node={node}
+                field={field}
+                value={values[node.field]}
+                record={values}
+                model={model}
+                readonly={readonly}
+                onChange={(v) => change(node.field, v)}
+                invalid={invalid}
+              />
+            )}
           </Flash>
         </div>
         {(node.help ?? field.help) === undefined ? null : (
