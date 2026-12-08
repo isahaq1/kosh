@@ -4,7 +4,7 @@
  * task to what waits for it, milestones as diamonds. "Move waiting tasks" puts tasks that start before what they wait
  * for is finished after it, keeping their length (`POST /api/v1/projects/:id/schedule/apply`). Read as the user.
  */
-import { Alert, Button, type NodeComponentProps, useKosh } from '@kosh/ui';
+import { Alert, Button, type NodeComponentProps, ScrollX, useKosh } from '@kosh/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -109,7 +109,7 @@ export function Schedule({
           {t('schedule.moved', { count: moved })}
         </p>
       )}
-      <div className="overflow-x-auto rounded-md border border-border">
+      <ScrollX className="rounded-md border border-border">
         <div className="relative min-w-[720px]" style={{ height: (tasks.length + 1) * ROW }}>
           {/* The weeks */}
           <div className="absolute inset-y-0 end-0" style={{ insetInlineStart: LABEL }}>
@@ -219,7 +219,7 @@ export function Schedule({
             )}
           </svg>
         </div>
-      </div>
+      </ScrollX>
       <p className="text-xs text-muted-foreground">{t('schedule.legend')}</p>
     </section>
   );

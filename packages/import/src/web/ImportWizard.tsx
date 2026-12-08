@@ -14,6 +14,7 @@ import {
   Input,
   type KoshApi,
   Label,
+  ScrollX,
   Select,
 } from '@kosh/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -410,7 +411,7 @@ export function ImportWizard({
                   : t('running', session.progress)}
               </Alert>
             ) : null}
-            <div className="overflow-x-auto">
+            <ScrollX>
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-start text-muted-foreground">
@@ -453,7 +454,7 @@ export function ImportWizard({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollX>
             {missing.length > 0 ? (
               <Alert tone="warning">
                 {t('missing', { fields: missing.map((f) => f.label).join(', ') })}

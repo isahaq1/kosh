@@ -1,5 +1,5 @@
 /** What I decided (RFC 0025 §3.1): each decision with the record, my answer, my comment and when. */
-import { Badge, EmptyState, type PageProps, useKosh } from '@kosh/ui';
+import { Badge, EmptyState, type PageProps, ScrollX, useKosh } from '@kosh/ui';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +16,7 @@ export function History({ api }: PageProps): ReactElement {
       {rows.length === 0 ? (
         <EmptyState title={cards.isLoading ? t('loading') : t('history.empty')} />
       ) : (
-        <div className="overflow-x-auto">
+        <ScrollX>
           <table className="w-full text-sm">
             <thead className="bg-muted">
               <tr>
@@ -46,7 +46,7 @@ export function History({ api }: PageProps): ReactElement {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollX>
       )}
     </div>
   );

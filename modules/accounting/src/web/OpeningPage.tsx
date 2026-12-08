@@ -4,7 +4,7 @@
  * load it when every check is equal, and undo it until the first posting after it. The server decides everything;
  * this page shows its answers.
  */
-import { Badge, Button, Dialog, Input, Label, type PageProps, useKosh } from '@kosh/ui';
+import { Badge, Button, Dialog, Input, Label, type PageProps, ScrollX, useKosh } from '@kosh/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -81,7 +81,7 @@ function Checks({ checks }: { readonly checks: readonly Check[] }): ReactElement
             <span className="text-sm text-muted-foreground">{c.summary}</span>
           </div>
           {c.differences.length > 0 ? (
-            <div className="mt-2 overflow-x-auto">
+            <ScrollX className="mt-2">
               <table className="w-full text-sm">
                 <thead className="bg-muted">
                   <tr>
@@ -100,7 +100,7 @@ function Checks({ checks }: { readonly checks: readonly Check[] }): ReactElement
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollX>
           ) : null}
         </li>
       ))}
@@ -366,7 +366,7 @@ export function OpeningPage({ api }: PageProps): ReactElement {
             {t(`opening.result.${report.status}`, { date: report.cutoff ?? '' })}
           </h2>
           {report.errors.length > 0 ? (
-            <div className="overflow-x-auto">
+            <ScrollX>
               <table className="w-full text-sm">
                 <thead className="bg-muted">
                   <tr>
@@ -385,7 +385,7 @@ export function OpeningPage({ api }: PageProps): ReactElement {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollX>
           ) : (
             <p className="text-sm text-muted-foreground">
               {t('opening.made', {

@@ -4,7 +4,7 @@
  * rejected; for Approvals managers also how long each level takes and who has the most requests late. The waiting
  * counts open the inbox.
  */
-import { Badge, Card, EmptyState, type PageProps, Select } from '@kosh/ui';
+import { Badge, Card, EmptyState, type PageProps, ScrollX, Select } from '@kosh/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -127,7 +127,7 @@ export function Matrix({ api, label }: PageProps): ReactElement {
           <h2 id={`${id}-levels`} className="font-semibold">
             {t('matrix.levels')}
           </h2>
-          <div className="overflow-x-auto">
+          <ScrollX>
             <table className="w-full text-sm">
               <thead className="bg-muted">
                 <tr>
@@ -148,7 +148,7 @@ export function Matrix({ api, label }: PageProps): ReactElement {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollX>
         </section>
       )}
 

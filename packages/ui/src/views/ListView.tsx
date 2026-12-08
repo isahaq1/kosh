@@ -75,6 +75,7 @@ import {
 import { type CardAction, type CardTone, ListCards, useNarrow } from './ListCards.js';
 import { FilterByCell, QuickAdd, SetFieldDialog, settable } from './listActs.js';
 import { rememberList } from './listMemory.js';
+import { NamedControls } from './NamedControls.js';
 import { PrefetchedNames, useRowNames } from './widgets.js';
 
 const features = tableFeatures({});
@@ -309,16 +310,18 @@ function CellEditor({
         e.stopPropagation();
       }}
     >
-      <Widget
-        id={`${row.id}-${node.id}`}
-        node={node}
-        field={field}
-        value={draft}
-        record={row}
-        readonly={false}
-        onChange={setDraft}
-        invalid={error !== null}
-      />
+      <NamedControls label={node.label ?? field.label}>
+        <Widget
+          id={`${row.id}-${node.id}`}
+          node={node}
+          field={field}
+          value={draft}
+          record={row}
+          readonly={false}
+          onChange={setDraft}
+          invalid={error !== null}
+        />
+      </NamedControls>
       {error === null ? null : <p className="mt-1 text-xs text-danger">{error}</p>}
     </div>
   );

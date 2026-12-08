@@ -1,5 +1,5 @@
 /** The portal's home (what needs the user) and a document type's list. */
-import { Button, Card, EmptyState, Input, Skeleton } from '@kosh/ui';
+import { Button, Card, EmptyState, Input, ScrollX, Skeleton } from '@kosh/ui';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { type ReactElement, useId, useState } from 'react';
@@ -22,7 +22,7 @@ function Rows({
   const [first, ...rest] = fields;
   return (
     <>
-      <div className="hidden overflow-x-auto sm:block">
+      <ScrollX className="hidden sm:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-muted-foreground">
@@ -55,7 +55,7 @@ function Rows({
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollX>
       <ul className="grid gap-2 sm:hidden">
         {items.map((item) => (
           <li key={item.id}>

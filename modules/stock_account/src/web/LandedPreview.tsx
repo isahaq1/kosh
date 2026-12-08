@@ -2,7 +2,7 @@
  * On a draft landed cost (RFC 0030 §3.3): each receipt line's share of the costs, what goes to the stock on hand and
  * what to the cost of goods sold, before posting. The server splits; this shows it, or why it cannot yet.
  */
-import { ApiError, type NodeComponentProps } from '@kosh/ui';
+import { ApiError, type NodeComponentProps, ScrollX } from '@kosh/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactElement, useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -40,7 +40,7 @@ export function LandedPreview({ record, api, version }: NodeComponentProps): Rea
           {preview.error instanceof ApiError ? preview.error.message : String(preview.error)}
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <ScrollX>
           <table className="w-full">
             <thead className="text-muted-foreground">
               <tr>
@@ -67,7 +67,7 @@ export function LandedPreview({ record, api, version }: NodeComponentProps): Rea
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollX>
       )}
     </section>
   );

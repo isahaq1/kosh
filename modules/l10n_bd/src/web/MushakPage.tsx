@@ -2,7 +2,7 @@
  * Accounting › Reporting › Mushak returns (RFC 0016 §5.3): the sales register (6.2), the purchase register (6.1) and
  * the monthly return's summary (9.1) of a month, as the server computes them, with their XLSX and PDF files.
  */
-import { ApiError, Button, Input, Label, type PageProps, useKosh } from '@kosh/ui';
+import { ApiError, Button, Input, Label, type PageProps, ScrollX, useKosh } from '@kosh/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -138,7 +138,7 @@ export function MushakPage({ api }: PageProps): ReactElement {
     if (rows.length === 0)
       return <p className="text-sm text-muted-foreground">{t('mushak.empty')}</p>;
     return (
-      <div className="overflow-x-auto">
+      <ScrollX>
         <table className="w-full text-sm">
           <thead className="bg-muted">
             <tr>
@@ -177,7 +177,7 @@ export function MushakPage({ api }: PageProps): ReactElement {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollX>
     );
   }
 

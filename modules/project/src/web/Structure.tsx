@@ -128,7 +128,7 @@ export function Structure({ api, record, version }: NodeComponentProps): ReactEl
       progress={task['progress']}
       extra={
         task['blocked'] === true ? (
-          <span className="rounded bg-warning/15 px-1.5 text-xs text-warning">
+          <span className="rounded bg-warning/15 px-1.5 text-xs text-warning-text">
             {t('structure.waiting')}
           </span>
         ) : undefined

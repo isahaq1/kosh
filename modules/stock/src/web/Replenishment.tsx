@@ -3,7 +3,7 @@
  * words. Quantities can be changed before ordering; the chosen rules are ordered by their method (a transfer, a
  * request for quotation, a production order) or snoozed. The server reckons and orders; this page only shows it.
  */
-import { Alert, Button, Checkbox, Input, Label, type PageProps, useKosh } from '@kosh/ui';
+import { Alert, Button, Checkbox, Input, Label, type PageProps, ScrollX, useKosh } from '@kosh/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -141,7 +141,7 @@ export function Replenishment({ api }: PageProps): ReactElement {
           {rules.isLoading ? t('replenish.loading') : t('replenish.empty')}
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <ScrollX>
           <table className="w-full text-sm">
             <thead className="bg-muted">
               <tr>
@@ -201,7 +201,7 @@ export function Replenishment({ api }: PageProps): ReactElement {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollX>
       )}
     </div>
   );

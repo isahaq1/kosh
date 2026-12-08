@@ -3,7 +3,17 @@
  * and days off, the daily digest's hour, the fallback channel, and per kind the channels it reaches — email as
  * instant, daily (in the digest) or off. The server validates and stores everything; this dialog shows its answer.
  */
-import { Alert, Button, Checkbox, Dialog, Input, type KoshApi, Label, Select } from '@kosh/ui';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Dialog,
+  Input,
+  type KoshApi,
+  Label,
+  ScrollX,
+  Select,
+} from '@kosh/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactElement, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -204,7 +214,7 @@ export function NotificationSettings({
           {t('settings.byKind')}
         </h3>
         {setPref.isError ? <Alert>{problem(setPref.error)}</Alert> : null}
-        <div className="overflow-x-auto">
+        <ScrollX>
           <table className="w-full min-w-[36rem] text-sm">
             <thead>
               <tr className="border-b text-start text-xs text-muted-foreground">
@@ -254,7 +264,7 @@ export function NotificationSettings({
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollX>
         <p className="text-xs text-muted-foreground">{t('settings.optIn')}</p>
       </section>
     </Dialog>

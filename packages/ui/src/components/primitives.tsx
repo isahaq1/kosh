@@ -14,7 +14,14 @@ import {
   Tabs as RTabs,
   Slot,
 } from 'radix-ui';
-import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { cn } from '../lib/cn.js';
 
 const buttonVariants = cva(
@@ -421,6 +428,36 @@ export function Card({ className, ...props }: ComponentProps<'div'>): ReactEleme
   return (
     <div
       className={cn('rounded-lg border bg-surface text-surface-foreground', className)}
+      {...props}
+    />
+  );
+}
+
+/**
+ * A box that scrolls sideways (a wide table): reachable by the keyboard — so its arrows scroll it — only while its
+ * content is wider than it (WCAG 2.1.1), never an extra Tab stop otherwise.
+ */
+export function ScrollX({ className, ...props }: ComponentProps<'div'>): ReactElement {
+  const box = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (el === null || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setWide(el.scrollWidth > el.clientWidth + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    if (el.firstElementChild !== null) observer.observe(el.firstElementChild);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div
+      ref={box}
+      tabIndex={wide ? 0 : undefined}
+      className={cn(
+        'overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring',
+        className,
+      )}
       {...props}
     />
   );

@@ -49,6 +49,7 @@ import {
   MenuContent,
   MenuItem,
   MenuTrigger,
+  ScrollX,
   Tabs,
   TabsContent,
   TabsList,
@@ -63,6 +64,7 @@ import { setPrefill } from '../prefill.js';
 import type { FormProps } from '../registry.js';
 import { useToast } from '../shell/toast.js';
 import { columnBasis } from './columns.js';
+import { NamedControls } from './NamedControls.js';
 import { StatsRow } from './StatsRow.js';
 import { StatusChip } from './StatusChip.js';
 import { PrefetchedNames, useRowNames } from './widgets.js';
@@ -239,7 +241,7 @@ function Lines({
     onState({ rows: next, deleted });
   return (
     <PrefetchedNames.Provider value={names}>
-      <div className="col-span-full overflow-x-auto">
+      <ScrollX className="col-span-full">
         {/* The columns fill the width from a start by what they hold; it scrolls only when they cannot fit. */}
         <table
           className="w-full table-fixed text-sm"
@@ -279,32 +281,34 @@ function Lines({
                   const Widget = registry.widget(c, meta);
                   return (
                     <td key={c.id} className="px-2 py-1">
-                      <Widget
-                        id={`${row.key}-${c.id}`}
-                        node={c}
-                        field={meta}
-                        value={row.values[c.field]}
-                        record={row.values}
-                        readonly={
-                          readonly ||
-                          meta.readonly ||
-                          holds(c.readonlyWhen, row.values, { uid, companyId })
-                        }
-                        onChange={(value) =>
-                          set(
-                            rows.map((r, i) =>
-                              i === index
-                                ? {
-                                    ...r,
-                                    values: { ...r.values, [c.field]: value },
-                                    dirty: true,
-                                    edited: [...new Set([...(r.edited ?? []), c.field])],
-                                  }
-                                : r,
-                            ),
-                          )
-                        }
-                      />
+                      <NamedControls label={c.label ?? meta.label ?? c.field}>
+                        <Widget
+                          id={`${row.key}-${c.id}`}
+                          node={c}
+                          field={meta}
+                          value={row.values[c.field]}
+                          record={row.values}
+                          readonly={
+                            readonly ||
+                            meta.readonly ||
+                            holds(c.readonlyWhen, row.values, { uid, companyId })
+                          }
+                          onChange={(value) =>
+                            set(
+                              rows.map((r, i) =>
+                                i === index
+                                  ? {
+                                      ...r,
+                                      values: { ...r.values, [c.field]: value },
+                                      dirty: true,
+                                      edited: [...new Set([...(r.edited ?? []), c.field])],
+                                    }
+                                  : r,
+                              ),
+                            )
+                          }
+                        />
+                      </NamedControls>
                     </td>
                   );
                 })}
@@ -344,7 +348,7 @@ function Lines({
             {t('views.addLine')}
           </Button>
         )}
-      </div>
+      </ScrollX>
     </PrefetchedNames.Provider>
   );
 }

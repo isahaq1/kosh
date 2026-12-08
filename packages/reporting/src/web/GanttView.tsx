@@ -2,7 +2,7 @@
  * The gantt (timeline) view: records as bars from their start to their stop date over a day / week / month scale,
  * in rows by a group field (e.g. the responsible), with progress inside the bar. Opening a bar opens the record.
  */
-import { Alert, Button, Spinner, useKosh, useRowNames, type ViewProps } from '@kosh/ui';
+import { Alert, Button, ScrollX, Spinner, useKosh, useRowNames, type ViewProps } from '@kosh/ui';
 import type { GanttView as GanttDefinition } from '@kosh/views';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -103,7 +103,7 @@ export function GanttView(props: ViewProps): ReactElement {
       </div>
       {records.isError ? <Alert>{records.error.message}</Alert> : null}
       {records.isPending ? <Spinner label="…" /> : null}
-      <div className="overflow-x-auto rounded-lg border bg-surface">
+      <ScrollX className="rounded-lg border bg-surface">
         <div className="min-w-[48rem]">
           <div className="grid grid-cols-[12rem_1fr] border-b bg-muted text-xs text-muted-foreground">
             <div className="px-2 py-1">
@@ -181,7 +181,7 @@ export function GanttView(props: ViewProps): ReactElement {
             <p className="p-6 text-sm text-muted-foreground">{t('empty')}</p>
           ) : null}
         </div>
-      </div>
+      </ScrollX>
     </div>
   );
 }

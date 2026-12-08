@@ -2,7 +2,7 @@
  * One document: its fields, lines and totals, the PDF, the actions that apply now (signing in a dialog), Pay now
  * when it is open for payment online (and the outcome on the way back), and its thread. The server decides what applies; the page shows what it says.
  */
-import { Alert, Button, Card, Dialog, Input, Label, Skeleton, Textarea } from '@kosh/ui';
+import { Alert, Button, Card, Dialog, Input, Label, ScrollX, Skeleton, Textarea } from '@kosh/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { ArrowLeft, Download, Send } from 'lucide-react';
@@ -245,7 +245,7 @@ export function Document(): ReactElement {
       {lineFields === undefined || lines === undefined ? null : (
         <Card className="grid gap-2 p-4">
           <h2 className="font-semibold">{t('lines')}</h2>
-          <div className="overflow-x-auto">
+          <ScrollX>
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-muted-foreground">
@@ -268,7 +268,7 @@ export function Document(): ReactElement {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollX>
         </Card>
       )}
       {view.data.optionFields === undefined ||

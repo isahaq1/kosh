@@ -3,7 +3,7 @@
  * server lays its variants out as a size × colour matrix, type the quantities — and one line is added per variant
  * through the record's own lines field (the server prices them as it does any line).
  */
-import { Alert, Button, Dialog, Input, Label, type NodeComponentProps } from '@kosh/ui';
+import { Alert, Button, Dialog, Input, Label, type NodeComponentProps, ScrollX } from '@kosh/ui';
 import { type ReactElement, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -160,7 +160,7 @@ export function VariantGrid({
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <ScrollX>
             <table className="w-full text-sm">
               <thead>
                 <tr>
@@ -208,7 +208,7 @@ export function VariantGrid({
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollX>
         )}
       </Dialog>
     </div>

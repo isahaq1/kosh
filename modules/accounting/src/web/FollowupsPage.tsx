@@ -3,7 +3,7 @@
  * reached and the last one sent, a pause with its promise. Send now sends the reminder of the level reached; Pause
  * holds reminders until a date. The server decides what is due, sends and refuses.
  */
-import { Alert, Button, Input, Label, type PageProps, useKosh } from '@kosh/ui';
+import { Alert, Button, Input, Label, type PageProps, ScrollX, useKosh } from '@kosh/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -71,7 +71,7 @@ export function FollowupsPage({ api, label }: PageProps): ReactElement {
       {list.length === 0 && !rows.isPending ? (
         <p className="text-sm text-muted-foreground">{t('followups.nobody')}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <ScrollX>
           <table className="w-full text-sm">
             <thead className="text-start text-muted-foreground">
               <tr>
@@ -180,7 +180,7 @@ export function FollowupsPage({ api, label }: PageProps): ReactElement {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollX>
       )}
     </section>
   );

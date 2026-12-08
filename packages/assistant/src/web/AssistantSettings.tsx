@@ -3,7 +3,17 @@
  * (its data goes to the Anthropic API only once it is on), sees the month's usage against the budget, and the latest
  * calls — who, what for, which model, the tokens; never what was asked.
  */
-import { Alert, Badge, Button, Card, EmptyState, type PageProps, Spinner, useKosh } from '@kosh/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  type PageProps,
+  ScrollX,
+  Spinner,
+  useKosh,
+} from '@kosh/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -104,7 +114,7 @@ export function AssistantSettings({ api, label }: PageProps): ReactElement {
         {(calls.data?.calls ?? []).length === 0 ? (
           <EmptyState title={t('noCalls')} />
         ) : (
-          <div className="overflow-x-auto">
+          <ScrollX>
             <table className="w-full min-w-[36rem] text-sm">
               <thead>
                 <tr className="border-b text-xs text-muted-foreground">
@@ -147,7 +157,7 @@ export function AssistantSettings({ api, label }: PageProps): ReactElement {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollX>
         )}
       </section>
     </div>

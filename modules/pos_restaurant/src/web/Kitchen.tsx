@@ -120,7 +120,9 @@ export function Kitchen({ api }: PageProps): ReactElement {
                         {t('course', { n: l.course })} · {t('waited', { count: waited(l.sentAt) })}
                       </span>
                       {l.note === '' ? null : (
-                        <span className="block text-sm font-medium text-warning">{l.note}</span>
+                        <span className="block text-sm font-medium text-warning-text">
+                          {l.note}
+                        </span>
                       )}
                     </span>
                     {l.state === 'sent' ? (

@@ -3,7 +3,7 @@
  * projects, tinted by how full it is — over 100 % in red, with the projects behind it in the cell's title. Projects
  * managers see everyone; others see themselves (the server decides). Earlier and later move by the span shown.
  */
-import { Button, EmptyState, type PageProps, useKosh } from '@kosh/ui';
+import { Button, EmptyState, type PageProps, ScrollX, useKosh } from '@kosh/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -70,7 +70,7 @@ export function Workload({ api }: PageProps): ReactElement {
       ) : people.length === 0 ? (
         <EmptyState title={data.isLoading ? t('workload.loading') : t('workload.empty')} />
       ) : (
-        <div className="overflow-x-auto rounded-md border border-border">
+        <ScrollX className="rounded-md border border-border">
           <table className="w-full text-sm">
             <caption className="sr-only">{t('workload.caption')}</caption>
             <thead className="bg-muted">
@@ -113,7 +113,7 @@ export function Workload({ api }: PageProps): ReactElement {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollX>
       )}
     </div>
   );

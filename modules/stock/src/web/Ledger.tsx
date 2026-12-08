@@ -4,7 +4,7 @@
  * stock report (on hand, reserved, available, incoming, outgoing per product and location), as the server computes
  * them, with their XLSX and PDF files.
  */
-import { ApiError, Button, Dialog, Input, Label, type PageProps, useKosh } from '@kosh/ui';
+import { ApiError, Button, Dialog, Input, Label, type PageProps, ScrollX, useKosh } from '@kosh/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -307,7 +307,7 @@ export function Ledger({ api }: PageProps): ReactElement {
         {matrix.data === undefined ? null : (
           <div className="grid gap-2">
             <p className="text-sm text-muted-foreground">{t('ledger.matrixHint')}</p>
-            <div className="overflow-x-auto">
+            <ScrollX>
               <table className="w-full text-sm">
                 <thead className="bg-muted">
                   <tr>
@@ -360,7 +360,7 @@ export function Ledger({ api }: PageProps): ReactElement {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollX>
             <p className="text-sm">
               {t('ledger.matrixTotal', {
                 available: format.decimal(matrix.data.total.available, 3),
@@ -392,7 +392,7 @@ export function Ledger({ api }: PageProps): ReactElement {
       return <p className="text-sm text-muted-foreground">{t('ledger.empty')}</p>;
     const q = (f: Figure) => format.decimal(f.qty, 3);
     return (
-      <div className="overflow-x-auto">
+      <ScrollX>
         <table className="w-full text-sm">
           <thead className="bg-muted">
             <tr>
@@ -441,7 +441,7 @@ export function Ledger({ api }: PageProps): ReactElement {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollX>
     );
   }
 
@@ -450,7 +450,7 @@ export function Ledger({ api }: PageProps): ReactElement {
     if (rows.length === 0)
       return <p className="text-sm text-muted-foreground">{t('ledger.empty')}</p>;
     return (
-      <div className="overflow-x-auto">
+      <ScrollX>
         <table className="w-full text-sm">
           <thead className="bg-muted">
             <tr>
@@ -484,7 +484,7 @@ export function Ledger({ api }: PageProps): ReactElement {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollX>
     );
   }
 
@@ -492,7 +492,7 @@ export function Ledger({ api }: PageProps): ReactElement {
     if (rows.length === 0)
       return <p className="text-sm text-muted-foreground">{t('ledger.empty')}</p>;
     return (
-      <div className="overflow-x-auto">
+      <ScrollX>
         <table className="w-full text-sm">
           <thead className="bg-muted">
             <tr>
@@ -524,7 +524,7 @@ export function Ledger({ api }: PageProps): ReactElement {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollX>
     );
   }
 }

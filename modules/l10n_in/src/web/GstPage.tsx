@@ -2,7 +2,7 @@
  * Accounting › Reporting › GST returns (RFC 0016 step 5, part 3): GSTR-1 by section and GSTR-3B by table for a
  * month, as the server computes them, with their XLSX and PDF files and GSTR-1's JSON for the GST portal.
  */
-import { ApiError, Button, Input, Label, type PageProps, useKosh } from '@kosh/ui';
+import { ApiError, Button, Input, Label, type PageProps, ScrollX, useKosh } from '@kosh/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -160,7 +160,7 @@ export function GstPage({ api }: PageProps): ReactElement {
         </p>
       )}
       {data.data === undefined ? null : 'summary' in data.data ? (
-        <div className="grid gap-2 overflow-x-auto">
+        <ScrollX className="grid gap-2">
           <table className="w-full text-sm">
             {header(t('gst.section'))}
             <tbody>
@@ -176,11 +176,11 @@ export function GstPage({ api }: PageProps): ReactElement {
             </tbody>
           </table>
           {data.data.unclassified > 0 ? (
-            <p role="status" className="text-sm text-warning">
+            <p role="status" className="text-sm text-warning-text">
               {t('gst.unclassified', { count: data.data.unclassified })}
             </p>
           ) : null}
-        </div>
+        </ScrollX>
       ) : (
         <Gstr3bTables data={data.data} />
       )}
@@ -190,7 +190,7 @@ export function GstPage({ api }: PageProps): ReactElement {
 
   function Gstr3bTables({ data }: { readonly data: Gstr3b }): ReactElement {
     return (
-      <div className="grid gap-4 overflow-x-auto">
+      <ScrollX className="grid gap-4">
         <table className="w-full text-sm">
           {header(t('gst.table'))}
           <tbody>
@@ -246,7 +246,7 @@ export function GstPage({ api }: PageProps): ReactElement {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollX>
     );
   }
 }

@@ -3,7 +3,17 @@
  * scopes and expiry, its secret shown once, revocation. The server decides what each key may do; scopes only narrow
  * the user's own rights.
  */
-import { Alert, ApiError, Button, Input, Label, type PageProps, Select, useKosh } from '@kosh/ui';
+import {
+  Alert,
+  ApiError,
+  Button,
+  Input,
+  Label,
+  type PageProps,
+  ScrollX,
+  Select,
+  useKosh,
+} from '@kosh/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -167,7 +177,7 @@ export function ApiKeysPage({ api }: PageProps): ReactElement {
       {(keys.data?.keys ?? []).length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('apiKeys.none')}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <ScrollX>
           <table className="w-full text-sm">
             <thead className="bg-muted">
               <tr>
@@ -217,7 +227,7 @@ export function ApiKeysPage({ api }: PageProps): ReactElement {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollX>
       )}
     </div>
   );

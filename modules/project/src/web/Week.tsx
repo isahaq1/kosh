@@ -378,7 +378,7 @@ export function Week({ api }: PageProps): ReactElement {
                   <span
                     className={
                       Number(d.expected) > 0 && Number(d.logged) < Number(d.expected)
-                        ? 'text-warning'
+                        ? 'text-warning-text'
                         : ''
                     }
                   >

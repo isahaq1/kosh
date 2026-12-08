@@ -12,6 +12,7 @@ import {
   Input,
   Label,
   type PageProps,
+  ScrollX,
   Select,
   useKosh,
 } from '@kosh/ui';
@@ -114,7 +115,7 @@ export function RecordActivity({
         </div>
       </div>
       {rows.error === null ? null : <Alert tone="danger">{message(rows.error)}</Alert>}
-      <div className="overflow-x-auto rounded-lg border bg-surface">
+      <ScrollX className="rounded-lg border bg-surface">
         <table className="w-full text-sm">
           <caption className="sr-only">{t('activity.title')}</caption>
           <thead className="border-b bg-muted/40 text-start text-xs text-muted-foreground">
@@ -171,7 +172,7 @@ export function RecordActivity({
             ) : null}
           </tbody>
         </table>
-      </div>
+      </ScrollX>
       {rows.hasNextPage ? (
         <div className="flex justify-center">
           <Button busy={rows.isFetchingNextPage} onClick={() => void rows.fetchNextPage()}>
