@@ -235,7 +235,7 @@ export function CardFrame({
         drop.setNodeRef(node);
       }}
       aria-label={card.title}
-      className={`col-span-12 rounded-lg border bg-surface p-4 ${SPAN[card.w]} ${drop.isOver ? 'ring-2 ring-ring' : ''}`}
+      className={`col-span-12 rounded-lg border bg-surface p-4 ${SPAN[card.w]} ${card.kind === 'kpi' ? 'self-start' : ''} ${drop.isOver ? 'ring-2 ring-ring' : ''}`}
       style={
         drag.transform === null
           ? undefined

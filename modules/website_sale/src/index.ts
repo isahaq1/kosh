@@ -950,17 +950,33 @@ export function websiteSaleModule(options: ShopOptions = {}): ReturnType<typeof 
       {
         view: 'sale.order.form',
         operations: [
+          // Sections of their own after the dates, not among the customer's fields: how it is delivered (a
+          // back-office order too, for a courier), and the online order's facts, shown only for an order the
+          // Shop placed.
           {
-            insertAfter: 'partner',
+            insertAfter: 'dates',
             nodes: [
-              field({ field: 'website', id: 'order_site' }),
-              field({ field: 'carrier', id: 'order_carrier' }),
-              field({ field: 'shopPayment', id: 'order_shop_payment' }),
-              field({ field: 'placedAt', id: 'order_placed_at' }),
-              field({ field: 'shopNote', id: 'order_shop_note' }),
-              field({ field: 'coupon', id: 'order_coupon' }),
-              field({ field: 'contactEmail', id: 'order_contact_email' }),
-              field({ field: 'remindedAt', id: 'order_reminded_at' }),
+              {
+                kind: 'group',
+                id: 'order_delivery',
+                label: 'Delivery',
+                children: [field({ field: 'carrier', id: 'order_carrier' })],
+              },
+              {
+                kind: 'group',
+                id: 'order_online',
+                label: 'Online order',
+                visibleWhen: { website: { ne: null } },
+                children: [
+                  field({ field: 'website', id: 'order_site' }),
+                  field({ field: 'shopPayment', id: 'order_shop_payment' }),
+                  field({ field: 'placedAt', id: 'order_placed_at' }),
+                  field({ field: 'coupon', id: 'order_coupon' }),
+                  field({ field: 'contactEmail', id: 'order_contact_email' }),
+                  field({ field: 'remindedAt', id: 'order_reminded_at' }),
+                  field({ field: 'shopNote', id: 'order_shop_note' }),
+                ],
+              },
             ],
           },
         ],

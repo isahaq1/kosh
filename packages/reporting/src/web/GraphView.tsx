@@ -139,7 +139,9 @@ export function ReportChart({
             ? [
                 {
                   type: 'pie',
-                  radius: ['35%', '70%'],
+                  // Room for the labels around the ring and the legend under it: they never meet.
+                  radius: ['32%', '58%'],
+                  center: ['50%', '45%'],
                   data: data.labels.map((name, i) => ({
                     name,
                     value: data.series[0]?.values[i] ?? 0,
@@ -174,7 +176,11 @@ export function ReportChart({
             textStyle: { color: fg },
             tooltip: { trigger: kind === 'pie' ? 'item' : 'axis' },
             legend:
-              data.series.length > 1 || kind === 'pie' ? { textStyle: { color: fg } } : undefined,
+              kind === 'pie'
+                ? { type: 'scroll', bottom: 0, textStyle: { color: fg } }
+                : data.series.length > 1
+                  ? { textStyle: { color: fg } }
+                  : undefined,
             grid: { left: 48, right: 16, top: 32, bottom: 48, containLabel: true },
             xAxis:
               kind === 'pie'

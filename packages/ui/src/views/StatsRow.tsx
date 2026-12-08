@@ -55,6 +55,18 @@ function textOf(
   return { text: String(raw) };
 }
 
+/** Nothing to count yet: no rows, a zero, or amounts that are all zero. */
+function isZero(raw: unknown): boolean {
+  if (raw === null || raw === undefined) return true;
+  if (typeof raw === 'number') return raw === 0;
+  if (typeof raw === 'string') return Number(raw) === 0;
+  if (Array.isArray(raw))
+    return (raw as { amount?: unknown }[]).every((a) => Number(a.amount ?? 0) === 0);
+  if (typeof raw === 'object' && 'amount' in raw)
+    return Number((raw as { amount: unknown }).amount) === 0;
+  return false;
+}
+
 export function StatsRow({
   node,
   values,
@@ -101,65 +113,80 @@ export function StatsRow({
       search: { q: JSON.stringify({ c: wheres[i], cl: tile.label }) } as never,
     });
   };
+  // A tile with a figure is a card; one with nothing yet (or still counting) a small pill on one line, so a new
+  // record is not a wall of zeros — still there, still a jump to its list.
+  const quiet = tiles.map((_, i) => results[i]?.isPending === true || isZero(results[i]?.data));
+  const tile = (i: number, pill: boolean): ReactElement | null => {
+    const t = tiles[i];
+    if (t === undefined) return null;
+    const result = results[i];
+    const value = textOf(result?.data, format);
+    const clickable = routes.data?.[t.model]?.app !== undefined;
+    const label = (
+      <Explain model={t.model} focusable={false} target={{ action: t.id, domain: wheres[i] }}>
+        {t.label}
+      </Explain>
+    );
+    const figure =
+      result?.isPending === true ? (
+        '…'
+      ) : (
+        <Flash watch={value.text} identity={`${t.id}:${JSON.stringify(wheres[i])}`}>
+          {value.text}
+        </Flash>
+      );
+    const body = pill ? (
+      <>
+        <span>{label}</span>
+        <span className="tabular-nums">{figure}</span>
+      </>
+    ) : (
+      <>
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        <span
+          className={cn(
+            'text-xl font-semibold tabular-nums leading-tight',
+            TONES[t.tone ?? 'neutral'],
+          )}
+        >
+          {figure}
+          {value.currency === undefined ? null : (
+            <span className="ms-1 text-xs font-normal text-muted-foreground">{value.currency}</span>
+          )}
+        </span>
+      </>
+    );
+    const className = pill
+      ? 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground transition-colors'
+      : 'grid gap-0.5 rounded-lg border bg-surface px-3 py-2 text-start transition-colors';
+    return clickable ? (
+      <button
+        key={t.id}
+        type="button"
+        data-kosh-record-link={t.label}
+        className={cn(className, 'hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring')}
+        onClick={() => open(i)}
+      >
+        {body}
+      </button>
+    ) : (
+      <div key={t.id} className={className}>
+        {body}
+      </div>
+    );
+  };
+  const cards = tiles.flatMap((_, i) => (quiet[i] === true ? [] : [i]));
+  const pills = tiles.flatMap((_, i) => (quiet[i] === true ? [i] : []));
   return (
-    <section
-      aria-label={node.id}
-      className="col-span-full grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
-    >
-      {tiles.map((tile, i) => {
-        const result = results[i];
-        const value = textOf(result?.data, format);
-        const clickable = routes.data?.[tile.model]?.app !== undefined;
-        const body = (
-          <>
-            <span className="text-xs font-medium text-muted-foreground">
-              <Explain
-                model={tile.model}
-                focusable={false}
-                target={{ action: tile.id, domain: wheres[i] }}
-              >
-                {tile.label}
-              </Explain>
-            </span>
-            <span
-              className={cn(
-                'text-xl font-semibold tabular-nums leading-tight',
-                TONES[tile.tone ?? 'neutral'],
-              )}
-            >
-              {result?.isPending === true ? (
-                '…'
-              ) : (
-                <Flash watch={value.text} identity={`${tile.id}:${JSON.stringify(wheres[i])}`}>
-                  {value.text}
-                </Flash>
-              )}
-              {value.currency === undefined ? null : (
-                <span className="ms-1 text-xs font-normal text-muted-foreground">
-                  {value.currency}
-                </span>
-              )}
-            </span>
-          </>
-        );
-        const className =
-          'grid gap-0.5 rounded-lg border bg-surface px-3 py-2 text-start transition-colors';
-        return clickable ? (
-          <button
-            key={tile.id}
-            type="button"
-            data-kosh-record-link={tile.label}
-            className={cn(className, 'hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring')}
-            onClick={() => open(i)}
-          >
-            {body}
-          </button>
-        ) : (
-          <div key={tile.id} className={className}>
-            {body}
-          </div>
-        );
-      })}
+    <section aria-label={node.id} className="col-span-full grid gap-2">
+      {cards.length === 0 ? null : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {cards.map((i) => tile(i, false))}
+        </div>
+      )}
+      {pills.length === 0 ? null : (
+        <div className="flex flex-wrap gap-2">{pills.map((i) => tile(i, true))}</div>
+      )}
     </section>
   );
 }
