@@ -1236,6 +1236,8 @@ export function FormView({
     (v) => typeof v === 'string' && v.trim() !== '',
   );
   const title = named === undefined ? (isNew ? t('views.new') : `#${recordId}`) : String(named);
+  // A fact that only says the title again (an employee's user of the same name) is left out.
+  const factsShown = facts.filter((node) => shown(values[node.field]) !== title);
 
   return (
     <PrefetchedNames.Provider value={names}>
@@ -1282,9 +1284,9 @@ export function FormView({
                   </span>
                 ) : null}
               </div>
-              {facts.length === 0 ? null : (
+              {factsShown.length === 0 ? null : (
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-                  {facts.map((node, i) => {
+                  {factsShown.map((node, i) => {
                     const field = fields[node.field] as NonNullable<(typeof fields)[string]>;
                     const Widget = registry.widget(node, field);
                     return (

@@ -1066,6 +1066,8 @@ function Rows({
                         <button
                           type="button"
                           className="inline-flex min-w-0 max-w-full items-center gap-1"
+                          // A narrow column cuts its label: the whole of it on hover.
+                          title={node.label ?? fields[node.field]?.label ?? node.field}
                           onClick={() => toggleOrder(node.field)}
                         >
                           <span className="truncate">

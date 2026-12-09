@@ -77,6 +77,8 @@ describe('CRUD', () => {
       email: 'hello@acme.test',
       stage: 'lead',
       isCompany: false,
+      // A record comes with the name its pages show, whatever field it is made of.
+      displayName: 'Acme',
     });
     expect(created.headers['location']).toBe(`${P}/${acme.id}`);
     const etag = String(created.headers['etag']);

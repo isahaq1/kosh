@@ -45,6 +45,7 @@ import {
   Mail,
   Paperclip,
   Phone,
+  Settings2,
   Type,
   Upload,
   UserPlus,
@@ -116,7 +117,7 @@ export function Avatar({ user }: { readonly user: UserRef | null }): ReactElemen
       aria-hidden
       className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
     >
-      {user === null ? '·' : initials(user.name)}
+      {user === null ? <Settings2 className="size-4" /> : initials(user.name)}
     </span>
   );
 }

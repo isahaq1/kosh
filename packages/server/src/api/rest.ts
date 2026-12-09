@@ -212,6 +212,13 @@ async function record(
 ): Promise<Outcome> {
   const set = await ref(env, model.name).browse([id]).load(['id', 'updatedAt']);
   const [row] = await rows(set, fields ?? fieldsOf(model, env, undefined));
+  // The record's name as its pages title it, also when it is computed (a bill of materials is named by its
+  // product and version): the default fields leave computed ones out.
+  if (row !== undefined && fields === undefined && !('displayName' in row)) {
+    const [named] = (await set.load(['displayName'])).read(['displayName']);
+    if (typeof named?.['displayName'] === 'string' && named['displayName'] !== '')
+      row['displayName'] = named['displayName'];
+  }
   const etag = etagOf(set);
   return { status: 200, body: row, ...(etag === undefined ? {} : { headers: { etag } }) };
 }
