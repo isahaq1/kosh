@@ -1020,7 +1020,8 @@ export function FormView({
               </Alert>
             );
           return (
-            <div key={node.id} className="col-span-full">
+            // A component with nothing to show (a scorecard without orders) takes no room.
+            <div key={node.id} className="col-span-full empty:hidden">
               <Component
                 node={node}
                 record={isNew ? null : (record ?? null)}
@@ -1669,7 +1670,11 @@ export function FormView({
                   {renderNodes(section.nodes)}
                 </div>
               ) : (
-                <section key={section.key} className="rounded-lg border bg-surface p-5">
+                <section
+                  key={section.key}
+                  // A card whose every piece is empty (its fields hidden, its components showing nothing) is left out.
+                  className="rounded-lg border bg-surface p-5 [&:not(:has(>div>:not(:empty)))]:hidden"
+                >
                   <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
                     {renderNodes(section.nodes)}
                   </div>

@@ -70,3 +70,11 @@ test('fields: secrets and bulky values are left out, the rest is tracked', () =>
     expect(out(key), key).toBe(false);
   expect(out('note', 'text')).toBe(false);
 });
+
+test("fields: an entry's posting transaction and number counters are left out, its number and rate are not", () => {
+  const out = (key: string) => leftOutOfTrail('account.move', { key, kind: 'char' });
+  for (const key of ['postedTx', 'numberSale', 'numberPurchase', 'numberBank'])
+    expect(out(key), key).toBe(true);
+  for (const key of ['name', 'rate', 'postedAt', 'state']) expect(out(key), key).toBe(false);
+  expect(leftOutOfTrail('sale.order', { key: 'numberSale', kind: 'char' })).toBe(false);
+});

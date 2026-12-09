@@ -48,6 +48,15 @@ const MODELS: readonly RegExp[] = [
 /** Fields whose value is a secret the server keeps, by key. */
 const SECRET = /(secret|token|hash|sealed|password|passcode|pin|otp|signature)$/i;
 
+/**
+ * The server's own bookkeeping on a model, by model and key: an entry's posting transaction and the per-journal
+ * counters its number is drawn from (the number itself, `name`, is logged). A person reading the timeline cannot act
+ * on them.
+ */
+const INTERNAL: Readonly<Record<string, RegExp>> = {
+  'account.move': /^(postedTx|number(Sale|Purchase|Cash|Bank|General))$/,
+};
+
 /** Kinds whose values are too large to keep twice. */
 const BULKY: ReadonlySet<string> = new Set(['binary', 'json', 'html']);
 
@@ -57,5 +66,7 @@ export function leftOutOfTrail(
   field?: { readonly key: string; readonly kind: string },
 ): boolean {
   if (field === undefined) return MODELS.some((pattern) => pattern.test(model));
-  return BULKY.has(field.kind) || SECRET.test(field.key);
+  return (
+    BULKY.has(field.kind) || SECRET.test(field.key) || INTERNAL[model]?.test(field.key) === true
+  );
 }
