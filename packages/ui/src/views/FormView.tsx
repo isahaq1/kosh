@@ -465,14 +465,32 @@ export function FormView({
     queryKey: ['record', model, recordId, ...(isNew ? [JSON.stringify(base)] : [])],
     queryFn: async () =>
       isNew
-        ? {
-            record: {
-              id: 0,
-              ...(await api.onchange(model, { values: base, changed: [] })).values,
-              ...base, // what was asked for wins over the server's defaults
-            } as Row,
-            etag: null,
-          }
+        ? await (async () => {
+            // What was filled in for it counts as typed: its onchanges run (a deal's customer brings their price
+            // list to the new quotation, an applicant names the interview).
+            const keys = Object.keys(base);
+            const filled = (await api.onchange(model, { values: base, changed: keys })).values;
+            // What those onchanges set, beyond the defaults, is saved with the record as `base` is.
+            const plain =
+              keys.length === 0
+                ? filled
+                : (await api.onchange(model, { values: base, changed: [] })).values;
+            const made = Object.fromEntries(
+              Object.entries(filled).filter(
+                ([k, v]) =>
+                  // Only what the form may write: computed values (the name) follow on the server.
+                  fields[k] !== undefined &&
+                  fields[k]?.readonly !== true &&
+                  !(k in base) &&
+                  JSON.stringify(plain[k] ?? null) !== JSON.stringify(v ?? null),
+              ),
+            );
+            return {
+              record: { id: 0, ...filled, ...base } as Row, // what was asked for wins over the server's
+              etag: null,
+              made,
+            };
+          })()
         : (async () => {
             // The defaults (what conditions and the header read), then the lines and tags the form shows.
             const relations = relationFieldsOf(view.sheet, fields);
@@ -609,13 +627,20 @@ export function FormView({
       setProblem(e instanceof ApiError ? e : null);
     }
   };
+  // A prefilled new record's values its onchanges set: saved with it.
+  const madeOnNew: Values = (loaded.data as { readonly made?: Values } | undefined)?.made ?? {};
   const save = useMutation({
     mutationFn: async (): Promise<Versioned & { readonly queued?: true }> => {
       // A new record is created with the action's defaults too (a bill from Bills, a delivery from Deliveries):
       // they are part of it without being changes.
       const payload = payloadOf(
         isNew
-          ? { ...Object.fromEntries(Object.entries(base).filter(([k]) => !isLines(k))), ...changes }
+          ? {
+              ...Object.fromEntries(
+                Object.entries({ ...madeOnNew, ...base }).filter(([k]) => !isLines(k)),
+              ),
+              ...changes,
+            }
           : changes,
         fields,
         lines,
