@@ -288,6 +288,26 @@ reviewed steps.
   hires and the opening closes.
 
 
+## Implementation notes (2026-12-13): Workforce, step 2 part 1 — employee documents
+
+- **`hr.employee.document`**: the kind (passport, visa, work permit, residence permit, national ID, driving licence,
+  certificate, medical fitness, other), number, issuer, issue and expiry dates, reminder days; archivable, with the
+  chatter for the scan. HR managers keep them; a person reads their own (record rule), others nothing; the
+  employee's `documents` are field-secured to HR.
+- **The status by the calendar**, as Fleet's papers: stored, computed from the expiry, the reminder days and the
+  day the server last looked; a document without an expiry stays valid. Every six hours per company (and on demand
+  for HR managers) the documents are looked at; the first time one is expiring or expired, the named event and a
+  notification to the person and their line manager in their language (*expires on* / *expired on*), once per
+  document and expiry.
+- **Screens**: Employee documents (list with days left and tones, a calendar of expiries, the form), the lines on the
+  employee form, the *Documents expiring* tile, an overview KPI, an import template, Bangla; demo data (Rahim's
+  passport, Sumi's work permit expiring).
+- **Tests**: on real PostgreSQL — the status function and the notices, statuses on create, dates in order, a person
+  reading their own only and changing nothing, others refused, HR alone refreshing, announcements once and again after
+  a renewal, the events and notices to the person and their manager. E2E (apps): HR adds an expiring document; it is
+  marked expiring and counted on the employee.
+- **Next for Workforce**: allocations per person and *Approve* / *Refuse* for line managers on the leave form.
+
 ## Implementation notes (2026-12-13): Hiring, step 2 part 1 — interviews in Agenda
 
 - **`@kosh/recruitment_calendar`**, a bridge proposed with Hiring and Agenda: `calendar.event.applicant` (read and

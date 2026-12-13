@@ -172,3 +172,29 @@ test('the Workforce overview (RFC 0022 step 2)', async ({ page }) => {
   for (const title of ['Employees', 'Leave waiting approval', 'By department'])
     await expect(page.getByRole('region', { name: title, exact: true })).toBeVisible();
 });
+
+test('an employee document that expires soon: kept by HR, marked expiring, counted on the employee (RFC 0021)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina'); // HR manager
+  await page.goto('/workforce/a/workforce.action_employees/new');
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('E2E Papers Person');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/workforce\.action_employees\/\d+$/);
+  const employee = page.url().replace(/^https?:\/\/[^/]+/, '');
+
+  await page.goto('/workforce/a/workforce.action_documents/new');
+  await pick(page, 'Employee', 'E2E Papers Person');
+  await page.getByRole('textbox', { name: 'Number', exact: true }).fill('E2E-V-1');
+  const soon = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+  const expires = page.getByRole('textbox', { name: 'Expires on', exact: true });
+  await expires.fill(soon);
+  await expires.blur();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/workforce\.action_documents\/\d+$/);
+  await expect(page.getByText('Expiring').first()).toBeVisible();
+
+  await page.goto(employee);
+  await expect(page.locator('[data-kosh-record-link="Documents expiring"]')).toContainText('1');
+  await expect(page.getByRole('cell', { name: 'E2E-V-1' })).toBeVisible();
+});

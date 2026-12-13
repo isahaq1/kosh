@@ -21,7 +21,7 @@ import { type Driver, orm, pg } from '@kosh/server/orm';
 import { type TestDatabase, testDatabase } from '@kosh/server/testing';
 import { settings } from '@kosh/settings';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { hr, workingDays } from '../src/index.js';
+import { documentNotice, documentStatus, hr, workingDays } from '../src/index.js';
 
 const PASSWORD = 'correct horse battery';
 const catalogue = [base, settings, hr];
@@ -481,5 +481,108 @@ test('the Workforce overview (RFC 0022 step 2) to a user; the employee form has 
     'employee_team',
     'employee_leave_days',
     'employee_contracts',
+    'employee_documents_due',
   ]);
+});
+
+test('a document is valid, expiring within its reminder days or expired; one without an end stays valid', () => {
+  expect(documentStatus(null, 60, '2026-12-13')).toBe('valid');
+  expect(documentStatus('2027-06-01', 60, '2026-12-13')).toBe('valid');
+  expect(documentStatus('2027-01-20', 60, '2026-12-13')).toBe('expiring');
+  expect(documentStatus('2026-12-13', 0, '2026-12-13')).toBe('expiring');
+  expect(documentStatus('2026-12-12', 60, '2026-12-13')).toBe('expired');
+  expect(documentNotice('bn', 'visa', 'V-1', 'Rahim', '2027-01-20', true)).toContain('ভিসা');
+  expect(documentNotice('en', 'work_permit', 'WP-1', 'Rahim', '2027-01-20', false)).toBe(
+    'Rahim’s work permit (WP-1) expires on 2027-01-20.',
+  );
+});
+
+test('employee documents: kept by HR, read by their person only, announced once per expiry to the person and their manager', async () => {
+  const D = '/api/v1/models/hr.employee.document';
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const make = async (values: Record<string, unknown>) => {
+    const made = await call('POST', D, 'hana', { employee: employees['rahim'], ...values });
+    expect(made.status, JSON.stringify(made.json)).toBe(201);
+    return made.json as Json;
+  };
+  const visa = await make({ kind: 'visa', name: 'V-1', expiresOn: day(20) });
+  const permit = await make({ kind: 'work_permit', name: 'WP-1', expiresOn: day(-3) });
+  const passport = await make({ kind: 'passport', name: 'P-1', expiresOn: day(900) });
+  const nid = await make({ kind: 'national_id', name: 'NID-1' });
+  expect([visa.status, permit.status, passport.status, nid.status]).toEqual([
+    'expiring',
+    'expired',
+    'valid',
+    'valid',
+  ]);
+  expect(
+    (
+      await call('POST', D, 'hana', {
+        employee: employees['rahim'],
+        name: 'X',
+        issuedOn: day(5),
+        expiresOn: day(1),
+      })
+    ).status,
+  ).toBe(422);
+
+  // Rahim reads his own and changes nothing; Sumi sees none of his; people outside Workforce are refused.
+  const own = await call('GET', `${D}?fields=name`, 'rahim');
+  // Beside the demo's passport of his.
+  expect(own.json.items.map((d: Json) => d.name).sort()).toEqual([
+    'A01234567',
+    'NID-1',
+    'P-1',
+    'V-1',
+    'WP-1',
+  ]);
+  expect((await call('PATCH', `${D}/${visa.id}`, 'rahim', { name: 'V-2' })).status).toBe(403);
+  expect((await call('POST', D, 'rahim', { employee: employees['rahim'], name: 'Y' })).status).toBe(
+    403,
+  );
+  // Sumi sees her own (the demo's work permit), none of his.
+  expect(
+    (await call('GET', `${D}?fields=name`, 'sumi')).json.items.map((d: Json) => d.name),
+  ).toEqual(['WP-2026-0418']);
+  expect((await call('GET', D, 'bob')).status).toBe(403);
+  // The employee form's list is HR's only.
+  const seen = await call('GET', `/api/v1/models/hr.employee/${employees['rahim']}`, 'dina');
+  expect(seen.json).not.toHaveProperty('documents');
+
+  // Only HR brings them up to date; the visa and the permit are announced once each (and the demo's work permit
+  // of Sumi's, expiring too).
+  const R = '/api/v1/workforce/documents/refresh';
+  expect((await call('POST', R, 'rahim')).status).toBe(403);
+  expect((await call('POST', R, 'hana')).json).toEqual({ announced: 3 });
+  expect((await call('POST', R, 'hana')).json).toEqual({ announced: 0 });
+  // Renewed to another date still within the reminder days: told again.
+  await call('PATCH', `${D}/${visa.id}`, 'hana', { expiresOn: day(25) });
+  expect((await call('POST', R, 'hana')).json).toEqual({ announced: 1 });
+
+  const sql = (text: string) => driver.query({ text, params: [] });
+  const events = await sql(
+    "SELECT payload FROM shutro_outbox WHERE topic = 'hr.employee.document.expiring' ORDER BY id",
+  );
+  const ours = (id: unknown) => id === visa.id || id === permit.id;
+  // The expired permit first (by its date), then the visa, then the renewed visa.
+  expect((events as unknown as Json[]).map((r) => (r as Json).payload.id).filter(ours)).toEqual([
+    permit.id,
+    visa.id,
+    visa.id,
+  ]);
+  const notices = (
+    (await sql(
+      "SELECT payload FROM shutro_outbox WHERE topic = 'automation.notify' ORDER BY id",
+    )) as unknown as Json[]
+  )
+    .map((r) => (r as Json).payload)
+    .filter((p: Json) => p.model === 'hr.employee.document' && ours(p.id));
+  // Rahim and his manager Dina, for each announcement.
+  expect(notices).toHaveLength(6);
+  expect(notices[0]).toMatchObject({ users: [users['rahim']], id: permit.id });
+  expect(notices[0].text).toContain('Your work permit (WP-1) expired on');
+  expect(notices[1]).toMatchObject({ users: [users['dina']], id: permit.id });
+  expect(notices[1].text).toContain('rahim’s work permit (WP-1) expired on');
+  expect(notices[2]).toMatchObject({ users: [users['rahim']], id: visa.id });
+  expect(notices[2].text).toContain('Your visa (V-1) expires on');
 });

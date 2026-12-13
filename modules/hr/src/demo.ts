@@ -2,7 +2,7 @@
  * Workforce's demo data (RFC 0008 §5.8): two departments with their approvers, four positions, three employees with
  * their joining dates and tags — Dina heads Operations and manages Rahim and Sumi —, Rahim's casual leave waiting for
  * Dina's decision, his tour to Chattogram approved and Sumi's to Sylhet waiting, Sumi's day of home office approved
- * and Rahim's waiting. People who are already employees are reused.
+ * and Rahim's waiting, Rahim's passport and Sumi's work permit about to expire. People who are already employees are reused.
  */
 import type { DemoContext } from '@kosh/modules-sdk';
 import { idByName } from '@kosh/modules-sdk';
@@ -102,6 +102,28 @@ export async function hrDemo(ctx: DemoContext): Promise<string> {
   });
   const rahim = people.rahim;
   const sumi = people.sumi;
+  // Their papers: Rahim's passport valid for years, Sumi's work permit expiring within its reminder days.
+  await ctx.as(DINA, async (raw) => {
+    const env = raw as Env;
+    await env.model('hr.employee.document').create([
+      {
+        employee: rahim as never,
+        kind: 'passport',
+        name: 'A01234567',
+        issuedBy: 'Bangladesh',
+        issuedOn: ctx.date(-400),
+        expiresOn: ctx.date(3000),
+      },
+      {
+        employee: sumi as never,
+        kind: 'work_permit',
+        name: 'WP-2026-0418',
+        issuedBy: 'BIDA',
+        issuedOn: ctx.date(-330),
+        expiresOn: ctx.date(35),
+      },
+    ] as never);
+  });
   // Tours and home office: asked by the person, decided by Dina, their manager.
   const asked = await ctx.as(RAHIM, async (raw) => {
     const env = raw as Env;
@@ -186,5 +208,5 @@ export async function hrDemo(ctx: DemoContext): Promise<string> {
     ]);
     await env.model('hr.leave').browse(made.ids).submit();
   });
-  return 'Workforce: 2 departments with their approvers, 4 positions, 3 tags, 3 employees, a leave request waiting, 2 tours and 2 home-office requests (one of each approved).';
+  return 'Workforce: 2 departments with their approvers, 4 positions, 3 tags, 3 employees, a leave request waiting, 2 tours and 2 home-office requests (one of each approved), 2 employee documents (a work permit expiring).';
 }

@@ -24,6 +24,7 @@ import {
   record,
   records,
 } from './.kosh/bindings.js';
+import { HrEmployeeDocument } from './documents.js';
 
 const READ = ['read'] as const;
 const ALL = ['read', 'write', 'create', 'unlink'] as const;
@@ -225,6 +226,7 @@ export const HrEmployee = defineModel('hr.employee', {
     nationalId: f.char({ label: 'National ID', groups: HR }),
     privateAddress: f.text({ label: 'Home address', groups: HR }),
     emergencyContact: f.char({ label: 'Emergency contact', groups: HR }),
+    documents: f.one2many('hr.employee.document', 'employee', { label: 'Documents', groups: HR }),
   },
   constraints: {
     oneEmployeePerUser: {
@@ -957,6 +959,7 @@ export const hrShutro = defineModule({
     HrLeave,
     HrTour,
     HrRemote,
+    HrEmployeeDocument,
   ],
   sequences: [
     orm.defineSequence({ code: 'hr.tour', prefix: 'TOUR/{year}/', padding: 4, reset: 'yearly' }),

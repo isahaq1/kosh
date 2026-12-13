@@ -3,6 +3,7 @@ export const bn: Readonly<Record<string, string>> = {
   'A contract ends after it starts.': 'চুক্তি শুরুর পরে শেষ হয়।',
   'A contract runs once started, until it is ended or cancelled.':
     'শুরু করার পর চুক্তিটি চলমান থাকে, যতক্ষণ না তা শেষ বা বাতিল করা হয়।',
+  'A document expires on or after the day it was issued.': 'নথির মেয়াদ ইস্যুর দিন বা তার পরে শেষ হয়।',
   'A home-office request ends on or after it starts.': 'হোম অফিসের অনুরোধ শুরুর দিনে বা তার পরে শেষ হয়।',
   'A leave ends on or after it starts.': 'ছুটি শুরুর দিন বা তার পরে শেষ হয়।',
   'A request waits once submitted, and someone other than the requester approves or refuses it.':
@@ -31,6 +32,8 @@ export const bn: Readonly<Record<string, string>> = {
   'Back to draft': 'খসড়ায় ফেরত নিন',
   Birthday: 'জন্মদিন',
   'By department': 'বিভাগ অনুযায়ী',
+  'By the calendar: expiring from its reminder days before the last day, expired after it; one without an end stays valid.':
+    'ক্যালেন্ডার অনুযায়ী: শেষ দিনের আগে রিমাইন্ডারের দিনগুলো থেকে মেয়াদ শেষ হচ্ছে, তারপরে মেয়াদোত্তীর্ণ; যার শেষ নেই তা বৈধ থাকে।',
   Cancel: 'বাতিল করুন',
   'Cancel the home office': 'হোম অফিস বাতিল করুন',
   'Cancel the tour': 'ট্যুর বাতিল করুন',
@@ -40,6 +43,8 @@ export const bn: Readonly<Record<string, string>> = {
   Cancelled: 'বাতিল',
   'Cash the person needs before leaving; with Spend, an approved tour drafts the cash advance.':
     'যাওয়ার আগে ব্যক্তির যে নগদ দরকার; স্পেন্ড থাকলে অনুমোদিত ট্যুর নগদ অগ্রিমের খসড়া তৈরি করে।',
+  'Certificate or licence': 'সনদ বা লাইসেন্স',
+  'Checked On': 'সর্বশেষ দেখা হয়েছে',
   Coach: 'কোচ',
   Code: 'কোড',
   Colour: 'রং',
@@ -58,10 +63,18 @@ export const bn: Readonly<Record<string, string>> = {
   Department: 'বিভাগ',
   Departments: 'বিভাগসমূহ',
   'Display Name': 'প্রদর্শিত নাম',
+  Document: 'নথি',
+  Documents: 'নথিপত্র',
+  'Documents expiring': 'মেয়াদ শেষ হচ্ছে এমন নথি',
+  'Documents expiring or expired': 'মেয়াদ শেষ হচ্ছে বা শেষ হয়েছে এমন নথি',
   Draft: 'খসড়া',
+  'Driving licence': 'ড্রাইভিং লাইসেন্স',
   'Emergency contact': 'জরুরি যোগাযোগ',
   Employee: 'কর্মী',
   'Employee (directory, own leave, team’s leave)': 'কর্মী (তালিকা, নিজের ছুটি, দলের ছুটি)',
+  'Employee document': 'কর্মীর নথি',
+  'Employee document about to expire': 'কর্মীর নথির মেয়াদ শেষ হতে চলেছে',
+  'Employee documents': 'কর্মীদের নথিপত্র',
   'Employee tag': 'কর্মী ট্যাগ',
   'Employee tags': 'কর্মী ট্যাগসমূহ',
   Employees: 'কর্মীবৃন্দ',
@@ -72,6 +85,9 @@ export const bn: Readonly<Record<string, string>> = {
   Ended: 'শেষ হয়েছে',
   Ends: 'শেষ',
   'Expense approver': 'খরচ অনুমোদনকারী',
+  Expired: 'মেয়াদোত্তীর্ণ',
+  'Expires on': 'মেয়াদ শেষ',
+  Expiring: 'মেয়াদ শেষ হচ্ছে',
   'Fixed term': 'নির্দিষ্ট মেয়াদি',
   'For a month, a day or an hour, as *Paid* says.':
     'এক মাস, এক দিন বা এক ঘণ্টার জন্য — *পরিশোধ* যেমন বলে।',
@@ -96,6 +112,9 @@ export const bn: Readonly<Record<string, string>> = {
   'HR manager (everything, personal data)': 'মানবসম্পদ ব্যবস্থাপক (সবকিছু, ব্যক্তিগত তথ্য)',
   ID: 'আইডি',
   Internship: 'ইন্টার্নশিপ',
+  'Issued by': 'ইস্যুকারী',
+  'Issued on': 'ইস্যুর তারিখ',
+  'Its last valid day; empty: it does not expire.': 'এর শেষ বৈধ দিন; খালি: মেয়াদ শেষ হয় না।',
   'Job title': 'পদবি',
   Joined: 'যোগদান',
   'Joined by month': 'মাস অনুযায়ী যোগদান',
@@ -108,6 +127,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Leave types': 'ছুটির ধরনসমূহ',
   'Leave waiting approval': 'অনুমোদনের অপেক্ষায় ছুটি',
   Manager: 'ব্যবস্থাপক',
+  'Medical fitness': 'মেডিকেল ফিটনেস',
   Mine: 'আমার',
   'My team': 'আমার দল',
   Name: 'নাম',
@@ -115,12 +135,16 @@ export const bn: Readonly<Record<string, string>> = {
   'Needed to refuse or cancel: write it, then press the button.':
     'প্রত্যাখ্যান বা বাতিলের জন্য দরকার: আগে লিখুন, তারপর বোতাম চাপুন।',
   'Not enough days left of this leave type.': 'এই ধরনের ছুটির পর্যাপ্ত দিন বাকি নেই।',
+  Note: 'নোট',
   'Note of the decision': 'সিদ্ধান্তের নোট',
+  Number: 'নম্বর',
+  Other: 'অন্যান্য',
   Overview: 'সারসংক্ষেপ',
   'Own vehicle': 'নিজের গাড়ি',
   'Page {{page}} of {{pages}}': 'পৃষ্ঠা {{page}} / {{pages}}',
   Paid: 'পরিশোধ',
   'Part of': 'অন্তর্ভুক্ত',
+  Passport: 'পাসপোর্ট',
   People: 'জনবল',
   'People who approve for this department when an approval level asks for the department’s approvers.':
     'অনুমোদনের কোনো ধাপ বিভাগের অনুমোদনকারী চাইলে যাঁরা এই বিভাগের পক্ষে অনুমোদন দেন।',
@@ -138,7 +162,10 @@ export const bn: Readonly<Record<string, string>> = {
   Reference: 'রেফারেন্স',
   Refuse: 'নামঞ্জুর করুন',
   Refused: 'নামঞ্জুর',
+  'Remind (days before)': 'রিমাইন্ডার (কত দিন আগে)',
+  'Reminded For': 'যে মেয়াদের জন্য জানানো হয়েছে',
   'Reports to': 'যাঁর কাছে জবাবদিহি',
+  'Residence permit': 'রেসিডেন্স পারমিট',
   Road: 'সড়কপথ',
   Running: 'চলমান',
   'Running contracts': 'চলমান চুক্তি',
@@ -153,10 +180,14 @@ export const bn: Readonly<Record<string, string>> = {
   Tags: 'ট্যাগ',
   Team: 'দল',
   'The afternoon': 'বিকেল',
+  'The country or authority that issued it.': 'যে দেশ বা কর্তৃপক্ষ এটি ইস্যু করেছে।',
   'The country whose labour law the type follows, as its two-letter code (BD, IN); empty: any.':
     'যে দেশের শ্রম আইন এই ধরন অনুসরণ করে, দুই অক্ষরের কোডে (BD, IN); খালি: যেকোনো।',
   'The days and hours this person works; empty: the company’s calendar. Leave counts its working days.':
     'এই ব্যক্তি যে দিন ও সময়ে কাজ করেন; খালি: কোম্পানির ক্যালেন্ডার। ছুটি এর কর্মদিবস গোনে।',
+  'The document is *expiring* from this many days before its last day: the person and their manager are told then.':
+    'শেষ দিনের এত দিন আগে থেকে নথিটির *মেয়াদ শেষ হচ্ছে*: তখন ব্যক্তি ও তাঁর ম্যানেজারকে জানানো হয়।',
+  'The document’s own number.': 'নথির নিজস্ব নম্বর।',
   'The head of the person’s unit (a plant, a depot, a farm), beside the line manager; approvals may ask them.':
     'ব্যক্তির ইউনিটের প্রধান (কারখানা, ডিপো, খামার), লাইন ম্যানেজারের পাশাপাশি; অনুমোদনে তাঁকে চাওয়া হতে পারে।',
   'The kind of employment the contract is for: permanent, a fixed term, probation or an internship.':
@@ -165,6 +196,9 @@ export const bn: Readonly<Record<string, string>> = {
   'The places visited, in order.': 'যেসব জায়গায় যাওয়া হবে, ক্রমানুসারে।',
   'The property or unit the person works for (a mill, a farm, a depot).':
     'ব্যক্তি যে প্রপার্টি বা ইউনিটে কাজ করেন (মিল, খামার, ডিপো)।',
+  'The reminder days are not negative.': 'রিমাইন্ডারের দিন ঋণাত্মক হতে পারে না।',
+  'The status follows the calendar: expiring from the reminder days before the last day, expired after it. The person and their manager are told once when it starts to expire. A renewed document is a new one; archive the old.':
+    'অবস্থা ক্যালেন্ডার অনুসরণ করে: শেষ দিনের আগে রিমাইন্ডারের দিনগুলো থেকে মেয়াদ শেষ হচ্ছে, তারপরে মেয়াদোত্তীর্ণ। মেয়াদ শেষ হতে শুরু করলে ব্যক্তি ও তাঁর ম্যানেজারকে একবার জানানো হয়। নবায়িত নথি একটি নতুন নথি; পুরোনোটি আর্কাইভ করুন।',
   'The working days do not match the dates (or none falls on a working day).':
     'কর্মদিবস তারিখের সাথে মেলে না (অথবা কোনো দিনই কর্মদিবস নয়)।',
   'The working days of the person’s calendar inside the request: what Attendance counts as home office.':
@@ -194,6 +228,9 @@ export const bn: Readonly<Record<string, string>> = {
   'Updated At': 'হালনাগাদের সময়',
   'Updated By': 'হালনাগাদ করেছেন',
   User: 'ব্যবহারকারী',
+  Valid: 'বৈধ',
+  Validity: 'বৈধতা',
+  Visa: 'ভিসা',
   Wage: 'মজুরি',
   Waiting: 'অপেক্ষমাণ',
   Water: 'নৌপথ',
@@ -204,6 +241,7 @@ export const bn: Readonly<Record<string, string>> = {
     'এই দিনগুলোতে ব্যক্তি বেতন পান কি না। পেরোল বেতনসহ ও বিনা বেতনের ছুটি আলাদা গোনে (PAID_LEAVE_DAYS, UNPAID_LEAVE_DAYS), তাই বিনা বেতনের ছুটি একটি নিয়ম দিয়ে কাটা যায়।',
   'Whether the wage is for a month, for each day worked or for each hour worked. Payroll reads it as PAID_BY_DAY and PAID_BY_HOUR.':
     'মজুরি এক মাসের, প্রতিটি কর্মদিবসের নাকি প্রতিটি কর্মঘণ্টার জন্য। পেরোল এটি PAID_BY_DAY ও PAID_BY_HOUR হিসেবে পড়ে।',
+  'Which document it is.': 'কোন নথি।',
   'Who approves this person’s expenses and leave first.':
     'এই ব্যক্তির খরচ ও ছুটি প্রথমে কে অনুমোদন করেন।',
   Why: 'কেন',
@@ -211,6 +249,7 @@ export const bn: Readonly<Record<string, string>> = {
     'কেন প্রত্যাখ্যান বা বাতিল হয়েছে (আবশ্যক), অথবা অনুমোদনের সাথে একটি কথা।',
   'Work email': 'অফিসের ইমেইল',
   'Work mobile': 'অফিসের মোবাইল',
+  'Work permit': 'ওয়ার্ক পারমিট',
   'Work phone': 'অফিসের ফোন',
   Workforce: 'ওয়ার্কফোর্স',
   'Working calendar': 'কর্ম-ক্যালেন্ডার',

@@ -17,6 +17,7 @@ import type { Env } from '@kosh/server/orm';
 import { action, calendar, form, hierarchy, kanban, list, search } from '@kosh/views';
 import { worktime } from '@kosh/worktime';
 import { hrDemo } from './demo.js';
+import { HrEmployeeDocument, refreshEmployeeDocuments } from './documents.js';
 import {
   HrContract,
   HrContractType,
@@ -31,6 +32,13 @@ import {
   hrShutro,
 } from './module.js';
 
+export {
+  documentNotice,
+  documentStatus,
+  EMPLOYEE_DOCUMENT_KINDS,
+  HrEmployeeDocument,
+  refreshEmployeeDocuments,
+} from './documents.js';
 export {
   HrContract,
   HrContractType,
@@ -65,7 +73,53 @@ const ref = (env: Env, model: string) =>
 const rows = async (set: Records, keys: readonly string[]) =>
   set.length === 0 ? [] : (await set.load(keys)).read(['id', ...keys]);
 
-function registerWorkforceRoutes({ app }: ModuleContext): void {
+function registerWorkforceRoutes(context: ModuleContext): void {
+  const { app } = context;
+  app.post('/api/v1/workforce/documents/refresh', async (request) =>
+    request.env(
+      async (raw) => {
+        const env = raw as unknown as Env;
+        if (!env.administrator && !env.groups.has('hr.manager'))
+          throw new HttpProblem(
+            403,
+            'access',
+            'HR managers only',
+            'Bringing the employee documents up to date needs the Workforce manager access.',
+          );
+        return { announced: await refreshEmployeeDocuments(env) };
+      },
+      { write: true },
+    ),
+  );
+  // Every six hours, company by company (off in the CLI and the tests that drive it): a document's status follows
+  // the calendar, and the ones that start to expire are announced once.
+  if (process.env['KOSH_SCHEDULES'] !== 'off') {
+    const run = async () => {
+      try {
+        const companies = await context.shutro.bootstrap(
+          { reason: 'employee documents' },
+          async (env) =>
+            (await (env as unknown as Env).sql<{ id: number }>`SELECT id FROM res_company`).map(
+              (r) => r.id,
+            ),
+        );
+        for (const company of companies)
+          await context.shutro.bootstrap({ reason: 'employee documents', company }, (env) =>
+            refreshEmployeeDocuments(env as unknown as Env),
+          );
+      } catch (error) {
+        app.log.error({ err: error }, 'employee documents');
+      }
+    };
+    const timer = setInterval(() => void run(), 6 * 3_600_000);
+    timer.unref();
+    const first = setTimeout(() => void run(), 5 * 60_000);
+    first.unref();
+    app.addHook('onClose', async () => {
+      clearInterval(timer);
+      clearTimeout(first);
+    });
+  }
   app.post('/api/v1/workforce/leaves/:id/decide', async (request) => {
     const id = Number((request.params as { id?: string }).id);
     const decision = (request.body as Row | null)?.['decision'];
@@ -269,6 +323,11 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
     { topic: 'hr.tour.submitted', model: 'hr.tour', label: 'Tour requested' },
     { topic: 'hr.tour.approved', model: 'hr.tour', label: 'Tour approved' },
     { topic: 'hr.tour.cancelled', model: 'hr.tour', label: 'Tour cancelled' },
+    {
+      topic: 'hr.employee.document.expiring',
+      model: 'hr.employee.document',
+      label: 'Employee document about to expire',
+    },
   ],
   importTemplates: [
     {
@@ -355,6 +414,21 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
         { header: 'National ID', field: 'nationalId' },
         { header: 'Home address', field: 'privateAddress' },
         { header: 'Emergency contact', field: 'emergencyContact' },
+      ],
+    },
+    {
+      key: 'hr_employee_document',
+      model: 'hr.employee.document',
+      label: 'Employee documents',
+      columns: [
+        { header: 'Employee', field: 'employee' },
+        { header: 'Document', field: 'kind' },
+        { header: 'Number', field: 'name' },
+        { header: 'Issued by', field: 'issuedBy' },
+        { header: 'Issued on', field: 'issuedOn' },
+        { header: 'Expires on', field: 'expiresOn' },
+        { header: 'Remind (days before)', field: 'remindDays' },
+        { header: 'Note', field: 'note' },
       ],
     },
     {
@@ -446,6 +520,15 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
         w: 6,
       },
       {
+        id: 'documents_due',
+        title: 'Documents expiring or expired',
+        kind: 'kpi',
+        model: 'hr.employee.document',
+        measure: 'count',
+        filter: { status: { in: ['expiring', 'expired'] } },
+        w: 3,
+      },
+      {
         id: 'contracts_running',
         title: 'Running contracts',
         kind: 'kpi',
@@ -486,6 +569,10 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
     'workforce.action_contracts': action(HrContract, {
       label: 'Contracts',
       views: ['list', 'form'],
+    }),
+    'workforce.action_documents': action(HrEmployeeDocument, {
+      label: 'Employee documents',
+      views: ['list', 'calendar', 'form'],
     }),
     'workforce.action_departments': action(HrDepartment, {
       label: 'Departments',
@@ -541,6 +628,13 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
       label: 'Contracts',
       action: 'workforce.action_contracts',
       sequence: 3,
+    },
+    {
+      id: 'workforce.documents',
+      parent: 'workforce.root',
+      label: 'Employee documents',
+      action: 'workforce.action_documents',
+      sequence: 4,
     },
     {
       id: 'workforce.configuration',
@@ -639,6 +733,14 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
             where: { employee: { $record: 'id' } },
             action: 'workforce.action_contracts',
           },
+          {
+            id: 'employee_documents_due',
+            label: 'Documents expiring',
+            model: HrEmployeeDocument,
+            where: { employee: { $record: 'id' }, status: { in: ['expiring', 'expired'] } },
+            action: 'workforce.action_documents',
+            tone: 'warning',
+          },
         ]),
         k.group('identity', ['name', 'jobTitle', 'user', 'hireDate']),
         // As Paragon's pg_employee lays it out: how to reach the person and where, beside whom they answer to.
@@ -659,6 +761,44 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
         }),
         k.group('schedule', ['calendar', 'timezone'], { label: 'Schedule' }),
         k.group('personal', ['birthday', 'nationalId', 'emergencyContact', 'privateAddress']),
+        k.lines('documents', [
+          'kind',
+          { field: 'name', id: 'document_number' },
+          'issuedBy',
+          { field: 'expiresOn', widget: 'daysLeft' },
+          { field: 'status', widget: 'badge' },
+        ]),
+      ],
+      chatter: true,
+    })),
+    'hr.employee.document.list': list(HrEmployeeDocument, {
+      columns: [
+        'employee',
+        'kind',
+        'name',
+        'issuedBy',
+        { field: 'expiresOn', widget: 'daysLeft' },
+        { field: 'status', widget: 'badge' },
+      ],
+      defaultOrder: ['expiresOn asc'],
+      decorations: { danger: { status: 'expired' }, warning: { status: 'expiring' } },
+    }),
+    'hr.employee.document.calendar': calendar(HrEmployeeDocument, {
+      dateStart: 'expiresOn',
+      title: 'employee',
+      color: 'kind',
+      mode: 'month',
+    }),
+    'hr.employee.document.form': form(HrEmployeeDocument, (k) => ({
+      header: { buttons: [] },
+      sheet: [
+        k.group('main', ['employee', 'kind', 'name', 'issuedBy']),
+        k.group('dates', ['issuedOn', 'expiresOn', 'remindDays', 'status'], {
+          label: 'Validity',
+          description:
+            'The status follows the calendar: expiring from the reminder days before the last day, expired after it. The person and their manager are told once when it starts to expire. A renewed document is a new one; archive the old.',
+        }),
+        k.group('notes', ['note'], { columns: 1 }),
       ],
       chatter: true,
     })),
@@ -873,6 +1013,14 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
     })),
   },
   search: {
+    'hr.employee.document': search(HrEmployeeDocument, {
+      fields: ['name', 'employee.name', 'issuedBy'],
+      filters: {
+        expiring: { label: 'Expiring', domain: { status: 'expiring' }, group: 'status' },
+        expired: { label: 'Expired', domain: { status: 'expired' }, group: 'status' },
+      },
+      groupBy: ['kind', 'status', 'employee'],
+    }),
     'hr.employee': search(HrEmployee, {
       fields: [
         'name',

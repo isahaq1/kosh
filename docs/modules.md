@@ -655,6 +655,20 @@ manager (HR managers still may), and their time zone. Contracts take an **employ
 Configuration › Employment types: name, code, country). In a manifest, `approver: { employee: 'unitHead' }` makes a
 level decided by a person on the requester's employee record.
 
+#### Employee documents (RFC 0021, Workforce step 2)
+
+**Workforce › Employee documents** keeps each person's passport, visa, work permit, residence permit, national ID,
+driving licence, certificates and medical fitness: the number, who issued it, when, its last valid day (empty: it
+does not expire) and how many days before it to remind (60 by default); the scan goes on the document's chatter.
+HR managers keep them; each person reads their own and nobody else's — the employee form's *Documents* are for HR.
+
+The **status** follows the calendar: *expiring* from the reminder days before the last day, *expired* after it. The
+server looks every six hours (`POST /api/v1/workforce/documents/refresh` for an HR manager does it at once); the
+first time a document is expiring or expired, `hr.employee.document.expiring` is emitted and the person and their
+line manager get a notification in their own language — once per document and expiry date. Renewed, a document is
+a new record (archive the old), or its new date is told of again. An Automation rule on the event can tell HR as
+well. The overview counts what is expiring or expired; an employee shows *Documents expiring* as a tile.
+
 #### The depot's screens (RFC 0032 §3.3)
 
 **My operations** (Stockroom's first menu, `GET /api/v1/stockroom/operations`): a card per warehouse and kind of
