@@ -538,6 +538,8 @@ export const recruitment: ReturnType<typeof defineModule> = defineModule({
     'hiring.applicant.form': form(HiringApplicant, (k) => ({
       header: { buttons: [] },
       sheet: [
+        // What relates to the application: other apps append their tiles (Agenda's interviews).
+        k.stats('related', []),
         k.component('hire', 'hiring.Hire'),
         // The assistant reads the attached CV and proposes what it says (RFC 0034 §2.6).
         k.component('read_cv', 'hiring.ReadCv'),

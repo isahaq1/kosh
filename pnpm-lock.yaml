@@ -281,6 +281,9 @@ importers:
       '@kosh/recruitment':
         specifier: workspace:*
         version: link:../../modules/recruitment
+      '@kosh/recruitment_calendar':
+        specifier: workspace:*
+        version: link:../../modules/recruitment_calendar
       '@kosh/rental':
         specifier: workspace:*
         version: link:../../modules/rental
@@ -580,6 +583,9 @@ importers:
       '@kosh/pos_stock':
         specifier: workspace:*
         version: link:../../modules/pos_stock
+      '@kosh/recruitment_calendar':
+        specifier: workspace:*
+        version: link:../../modules/recruitment_calendar
       '@kosh/reporting':
         specifier: workspace:*
         version: link:../../packages/reporting
@@ -3982,6 +3988,31 @@ importers:
         specifier: ^17.0.21
         version: 17.0.21(i18next@26.4.7(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
 
+  modules/recruitment_calendar:
+    dependencies:
+      '@kosh/calendar':
+        specifier: workspace:*
+        version: link:../calendar
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/recruitment':
+        specifier: workspace:*
+        version: link:../recruitment
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+    devDependencies:
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+
   modules/rental:
     dependencies:
       '@kosh/contacts':
@@ -5558,6 +5589,9 @@ importers:
       '@kosh/recruitment':
         specifier: workspace:*
         version: link:../../modules/recruitment
+      '@kosh/recruitment_calendar':
+        specifier: workspace:*
+        version: link:../../modules/recruitment_calendar
       '@kosh/rental':
         specifier: workspace:*
         version: link:../../modules/rental

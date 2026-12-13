@@ -82,6 +82,7 @@ import { qualityProduction } from '@kosh/quality_production';
 import { qualityStock } from '@kosh/quality_stock';
 import { realtime } from '@kosh/realtime';
 import { recruitment } from '@kosh/recruitment';
+import { recruitmentCalendar } from '@kosh/recruitment_calendar';
 import { rental } from '@kosh/rental';
 import { rentalAccount } from '@kosh/rental_account';
 import { rentalStock } from '@kosh/rental_stock';
@@ -257,6 +258,7 @@ export function demoCatalogue(): KoshModule[] {
     livechatAssistant,
     calendarSync,
     websiteHiring,
+    recruitmentCalendar,
     saleCrm,
     marketingSale,
     marketingJourney,

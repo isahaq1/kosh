@@ -65,6 +65,7 @@ export type AppName =
   | 'hr_onboarding'
   | 'hr_referral'
   | 'website_hiring'
+  | 'recruitment_calendar'
   | 'website_sale_loyalty'
   | 'pos_loyalty'
   | 'pos_restaurant'
@@ -492,6 +493,13 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'websiteHiring',
     bridge: ['website', 'recruitment'],
+  },
+  recruitment_calendar: {
+    label:
+      'Bridge: interviews booked in Agenda from an applicant and counted on it (Hiring ↔ Agenda)',
+    icon: '🔗',
+    server: 'recruitmentCalendar',
+    bridge: ['recruitment', 'calendar'],
   },
   website_sale_loyalty: {
     label: 'Loyalty in the Shop: promotions on every cart, promotion codes and gift cards',

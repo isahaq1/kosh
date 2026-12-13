@@ -153,6 +153,7 @@ const PACKAGES = [
   'survey',
   'appointment',
   'website_hiring',
+  'recruitment_calendar',
   'loyalty',
   'website_sale_loyalty',
   'pos_loyalty',

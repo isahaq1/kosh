@@ -101,6 +101,7 @@ import { qualityProduction } from '@kosh/quality_production';
 import { qualityStock } from '@kosh/quality_stock';
 import { realtime } from '@kosh/realtime';
 import { recruitment } from '@kosh/recruitment';
+import { recruitmentCalendar } from '@kosh/recruitment_calendar';
 import { rental } from '@kosh/rental';
 import { rentalAccount } from '@kosh/rental_account';
 import { rentalStock } from '@kosh/rental_stock';
@@ -306,6 +307,7 @@ const CATALOGUE = [
   livechatAssistant,
   calendarSync,
   websiteHiring,
+  recruitmentCalendar,
   saleCrm,
   marketingSale,
   marketingJourney,
@@ -499,6 +501,7 @@ for (const [login, name, groups] of [
       'production_subcontract.user',
       'hr_accrual.user',
       'website_hiring.user',
+      'recruitment_calendar.user',
       'subscription.manager',
       'survey.manager',
       'appointment.manager',

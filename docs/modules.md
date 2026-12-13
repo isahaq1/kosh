@@ -2309,6 +2309,19 @@ record. For Helpdesk: the survey's five-star question into `rating` — the tick
 satisfaction figures, then come from the survey. Switch off *Ask for a rating* on the team, so the customer gets
 one email and not two. Nothing is written back from an anonymous survey.
 
+## Interviews in Agenda
+
+`@kosh/recruitment_calendar` (RFC 0021, Hiring step 2) is proposed whenever Hiring and Agenda are installed. Give
+interviewers the **Interviews in Agenda** role (Hiring user and Agenda user together).
+
+- **Schedule interview** on an applicant who is neither refused nor hired opens a new Agenda event linked to them
+  and titled *Interview: <their name>* — a title typed first is kept. Pick the time, the room and the attendees as
+  for any meeting; *Send invitations* emails them.
+- **Interviews** on the applicant counts the events that interview them, cancelled ones left out; a click lists them.
+- **Interview of** on the event names the applicant — to Hiring users only. Someone with Agenda alone sees the
+  meeting (as its privacy allows), never whom it interviews; asking the API for the field is refused.
+- The candidate is not added as an attendee by themselves: add them as a contact when they should get the invitation.
+
 ## The careers page
 
 `@kosh/website_hiring` (RFC 0034 §2.6) is proposed whenever Sites and Hiring are installed. Give people the

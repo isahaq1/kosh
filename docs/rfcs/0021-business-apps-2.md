@@ -288,6 +288,22 @@ reviewed steps.
   hires and the opening closes.
 
 
+## Implementation notes (2026-12-13): Hiring, step 2 part 1 — interviews in Agenda
+
+- **`@kosh/recruitment_calendar`**, a bridge proposed with Hiring and Agenda: `calendar.event.applicant` (read and
+  written by Hiring users only — field security), its onchange titling an untitled event *Interview: <name>*, and
+  `hiring.applicant.interviews`. On the applicant: *Schedule interview* (a button opening a new event filled from
+  the record, hidden once refused or hired) and the *Interviews* tile, cancelled events left out; the applicant form
+  now has a `related` stats row of its own for such tiles.
+- **Found on the way**: a new record opened with values filled in (a quotation from a deal) never ran the onchanges
+  of those values, and what an onchange set on such a record was shown but not saved. The form now runs them as if
+  typed and saves what they set among the fields it may write.
+- **Tests**: on real PostgreSQL — the button and tile in the served view, the title set and a typed one kept, the
+  interview counted and no longer once cancelled, an Agenda user outside Hiring reading the event without its
+  applicant and refused the field. E2E (apps): Dina schedules an interview from an applicant, the title filled, saved
+  in Agenda, counted on the applicant.
+- **Next for Hiring**: the candidate invited from their email, offer letters as documents.
+
 ## Design note: Stockroom (`modules/stock`, app code `stockroom`)
 
 - **Models**: `stock.warehouse` (name, short code, company, its locations), `stock.location` (a tree through

@@ -119,3 +119,38 @@ test('the assistant reads an applicant’s CV: a proposal the recruiter checks a
   expect(kept.notes).toContain('From the CV (Karim CV.txt), read by the AI assistant:');
   expect(kept.notes).toContain('Skills: Selling, Excel');
 });
+
+test('an interview scheduled from the applicant: titled after them in Agenda, counted on the application (RFC 0021)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina');
+  await page.goto('/hiring/a/hiring.action_openings/new');
+  await page.getByRole('textbox', { name: 'Opening', exact: true }).fill('E2E Storekeeper');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/hiring\.action_openings\/\d+$/);
+  await page.goto('/hiring/a/hiring.action_applicants/new');
+  await page.getByRole('textbox', { name: 'Candidate', exact: true }).fill('Rupa Sen');
+  await page.getByRole('textbox', { name: 'Email', exact: true }).fill('rupa@example.test');
+  await pick(page, 'Opening', 'E2E Storekeeper');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/hiring\.action_applicants\/\d+$/);
+  const applicant = page.url().replace(/^https?:\/\/[^/]+/, '');
+
+  await page.getByRole('button', { name: 'Schedule interview' }).click();
+  await expect(page).toHaveURL(/action_events\/new/);
+  // The applicant names the event; the start brings the end by the default length.
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
+    'Interview: Rupa Sen',
+  );
+  const d = new Date(Date.now() + 86_400_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const start = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T10:00`;
+  await page.getByRole('textbox', { name: 'Start', exact: true }).fill(start);
+  await page.getByRole('textbox', { name: 'Start', exact: true }).blur();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/action_events\/\d+$/);
+  await expect(page.getByRole('heading', { name: 'Interview: Rupa Sen' })).toBeVisible();
+
+  await page.goto(applicant);
+  await expect(page.locator('[data-kosh-record-link="Interviews"]')).toContainText('1');
+});
