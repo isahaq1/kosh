@@ -342,7 +342,30 @@ reviewed steps.
   interview counted and no longer once cancelled, an Agenda user outside Hiring reading the event without its
   applicant and refused the field. E2E (apps): Dina schedules an interview from an applicant, the title filled, saved
   in Agenda, counted on the applicant.
-- **Next for Hiring**: the candidate invited from their email, offer letters as documents.
+- **Next for Hiring**: the candidate invited from their email, offer letters as documents (done: part 2).
+
+## Implementation notes (2026-12-15): Hiring, step 2 part 2 — offers and email to candidates
+
+- **`hiring.offer`**, a document for hiring managers only: the applicant, the candidate's name and address kept from
+  them, the monthly gross salary, the joining date, valid until, terms; *draft → offered → accepted / declined*,
+  *withdrawn*; one at a time per applicant, fixed once made, declined with a reason, not accepted once lapsed, not
+  made for a refused or hired applicant or with dates past. Named events, the *Offer letter* print template, an
+  import template, the Offers list and form, the applicant's *Make an offer* button and *Offers* tile, an overview
+  KPI, demo data.
+- **Hire** waits while an offer is drafted or offered; an accepted offer gives the employee's joining date and a draft
+  `hr.contract` with its wage — further than Odoo, where the offer and the contract are typed twice.
+- **Email to candidates** through the mail package's Send: `SendableSpec.recipient` names the record's own name,
+  email and language fields for people who are not contacts (`partner` stays for documents with one; `autoSend`
+  still needs it). The applicant is sendable with *Message to a candidate*; the made offer with the letter attached.
+- **Platform**: served forms keep an *open a new record* button only for users who may create that model, and stat
+  tiles only for models the user may read (an interviewer saw *Schedule interview* without Agenda's create right,
+  and would have seen an Offers tile that fails).
+- **Tests**: on real PostgreSQL — hiring managers only, the button and tile per role, dates in order, one at a time,
+  fixed once made, Hire waiting and then taking the joining date and drafting the contract, the named events,
+  declined with a reason, lapsed, refused applicants; Send to a candidate and the offer letter emailed with its PDF
+  through the in-memory mailer, a draft not sendable. E2E (apps): an offer made from the applicant, made, accepted,
+  counted on the application.
+- **Next for Hiring**: candidates applying and following through the portal.
 
 ## Design note: Stockroom (`modules/stock`, app code `stockroom`)
 

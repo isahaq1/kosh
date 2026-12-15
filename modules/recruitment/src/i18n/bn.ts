@@ -1,12 +1,23 @@
 /** Bangla for the module's labels, keyed by their English text (RFC 0023 §3.1; `pnpm i18n:extract`). */
 export const bn: Readonly<Record<string, string>> = {
+  '{{name}} · Page {{page}} of {{pages}}': '{{name}} · পৃষ্ঠা {{page}} / {{pages}}',
+  'A declined offer says why: write it, then press Declined.':
+    'প্রত্যাখ্যাত প্রস্তাবে কারণ লিখতে হয়: লিখুন, তারপর প্রত্যাখ্যাত চাপুন।',
   'A refused applicant says why.': 'নামঞ্জুর করা আবেদনকারীর ক্ষেত্রে কারণ লিখতে হবে।',
   'A score is from 1 to 5.': 'স্কোর ১ থেকে ৫ পর্যন্ত।',
+  Accepted: 'গৃহীত',
   Active: 'সক্রিয়',
   Agency: 'এজেন্সি',
+  'An offer goes to an applicant still in the running, valid until today or later, joining on or after today.':
+    'প্রস্তাব যায় এখনো বিবেচনাধীন আবেদনকারীর কাছে, আজ বা পরে পর্যন্ত বৈধ, আজ বা পরে যোগদান।',
+  'An offer made is not changed: withdraw it and make a new one.':
+    'দেওয়া প্রস্তাব বদলানো যায় না: প্রত্যাহার করে নতুন একটি দিন।',
+  'An offer pays a salary.': 'প্রস্তাবে একটি বেতন থাকে।',
   'An open opening takes applicants; it closes by hand or once its headcount is hired.':
     'খোলা শূন্যপদে আবেদন নেওয়া হয়; হাতে বন্ধ করলে বা নির্ধারিত সংখ্যক লোক নিয়োগ হলে এটি বন্ধ হয়।',
   'An opening hires at least one person.': 'একটি শূন্যপদে অন্তত একজন নিয়োগ হয়।',
+  'Anything else the letter says: probation, benefits, place.':
+    'চিঠিতে আর যা থাকে: শিক্ষানবিশকাল, সুবিধা, কর্মস্থল।',
   Applicant: 'আবেদনকারী',
   Applicants: 'আবেদনকারীরা',
   'Applicants › Candidate': 'আবেদনকারী › প্রার্থী',
@@ -19,6 +30,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Applicants by opening': 'শূন্যপদ অনুযায়ী আবেদনকারী',
   'Applicants by stage': 'ধাপ অনুযায়ী আবেদনকারী',
   'Applicants in process': 'প্রক্রিয়াধীন আবেদনকারী',
+  'Awaiting an answer': 'উত্তরের অপেক্ষায়',
   'Best rated applicants': 'সর্বোচ্চ রেটিংয়ের আবেদনকারী',
   Candidate: 'প্রার্থী',
   Close: 'বন্ধ করুন',
@@ -27,12 +39,20 @@ export const bn: Readonly<Record<string, string>> = {
   Configuration: 'কনফিগারেশন',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',
+  'Dear {{candidate}},': 'প্রিয় {{candidate}},',
+  Declined: 'প্রত্যাখ্যাত',
+  'Declined because': 'প্রত্যাখ্যানের কারণ',
   Department: 'বিভাগ',
   Description: 'বিবরণ',
   'Display Name': 'প্রদর্শিত নাম',
+  Draft: 'খসড়া',
+  'Drafted, then offered to the candidate (printed and emailed), and accepted or declined by them; withdrawn by the company.':
+    'খসড়া করা হয়, তারপর প্রার্থীকে দেওয়া হয় (ছাপা ও ইমেইল করা), তিনি গ্রহণ বা প্রত্যাখ্যান করেন; প্রতিষ্ঠান প্রত্যাহার করতে পারে।',
   Email: 'ইমেইল',
   Employee: 'কর্মী',
   'Expected salary': 'প্রত্যাশিত বেতন',
+  'Fixed once made. Accepted, Hire takes the joining date and drafts the contract with this salary.':
+    'দেওয়ার পর স্থির। গৃহীত হলে নিয়োগ যোগদানের তারিখ নেয় এবং এই বেতনে চুক্তির খসড়া করে।',
   'Folded on the board': 'বোর্ডে গুটানো',
   Headcount: 'জনসংখ্যা',
   Hired: 'নিয়োগপ্রাপ্ত',
@@ -50,10 +70,28 @@ export const bn: Readonly<Record<string, string>> = {
   'Job board': 'চাকরির বোর্ড',
   'Job opening': 'শূন্যপদ',
   'Job opening closed': 'শূন্যপদ বন্ধ',
+  'Joining date': 'যোগদানের তারিখ',
   LinkedIn: 'লিংকডইন',
+  'Make an offer': 'প্রস্তাব দিন',
+  'Make the offer': 'প্রস্তাবটি দিন',
+  'Make this offer? Its salary, dates and terms no longer change; Send emails the letter.':
+    'এই প্রস্তাব দেবেন? এর বেতন, তারিখ ও শর্ত আর বদলাবে না; পাঠান চিঠিটি ইমেইল করে।',
+  'Monthly gross salary': 'মাসিক মোট বেতন',
   Name: 'নাম',
+  'Needed when the candidate declines: write it, then press Declined.':
+    'প্রার্থী প্রত্যাখ্যান করলে লাগে: লিখুন, তারপর প্রত্যাখ্যাত চাপুন।',
   No: 'না',
   Notes: 'নোট',
+  Offer: 'প্রস্তাব',
+  'Offer accepted': 'প্রস্তাব গৃহীত',
+  'Offer declined': 'প্রস্তাব প্রত্যাখ্যাত',
+  'Offer letter': 'নিয়োগ প্রস্তাবপত্র',
+  'Offer made': 'প্রস্তাব দেওয়া হয়েছে',
+  'Offer of employment': 'চাকরির প্রস্তাব',
+  'Offer withdrawn': 'প্রস্তাব প্রত্যাহার',
+  Offered: 'প্রস্তাবিত',
+  Offers: 'প্রস্তাব',
+  'Offers awaiting an answer': 'উত্তরের অপেক্ষায় প্রস্তাব',
   Open: 'খোলা',
   'Open openings': 'খোলা শূন্যপদ',
   Opening: 'শূন্যপদ',
@@ -66,9 +104,12 @@ export const bn: Readonly<Record<string, string>> = {
   People: 'জনবল',
   'People to hire': 'নিয়োগযোগ্য জনসংখ্যা',
   Phone: 'ফোন',
+  'Please sign below and return this letter by {{validUntil}} to accept the offer.':
+    'প্রস্তাব গ্রহণ করতে অনুগ্রহ করে নিচে সই করে {{validUntil}}-এর মধ্যে চিঠিটি ফেরত দিন।',
   Position: 'পদ',
   Rating: 'রেটিং',
   Recommendation: 'সুপারিশ',
+  Reference: 'রেফারেন্স',
   Referral: 'রেফারেল',
   Refused: 'নামঞ্জুর',
   'Refused because': 'নামঞ্জুরের কারণ',
@@ -84,16 +125,34 @@ export const bn: Readonly<Record<string, string>> = {
   Status: 'অবস্থা',
   'Strong no': 'একেবারেই না',
   'Strong yes': 'অবশ্যই হ্যাঁ',
+  Terms: 'শর্তাবলি',
   'The average score of the interviewers’ scorecards, out of 5.':
     'সাক্ষাৎকারগ্রহীতাদের স্কোরকার্ডের গড় স্কোর, ৫-এর মধ্যে।',
+  'The last day the candidate may accept; after it the offer lapses.':
+    'প্রার্থী যে শেষ দিন পর্যন্ত গ্রহণ করতে পারেন; এরপর প্রস্তাবের মেয়াদ শেষ।',
+  'The offer': 'প্রস্তাব',
+  'The offer is accepted on or before the joining date.': 'প্রস্তাব যোগদানের তারিখে বা তার আগে গৃহীত হয়।',
+  'The offer lapsed: it was valid until a day that has passed. Make a new one.':
+    'প্রস্তাবের মেয়াদ শেষ: এটি যে দিন পর্যন্ত বৈধ ছিল তা পেরিয়ে গেছে। নতুন একটি দিন।',
+  'This applicant already has an offer: decline or withdraw it first.':
+    'এই আবেদনকারীর ইতিমধ্যে একটি প্রস্তাব আছে: আগে সেটি প্রত্যাখ্যাত বা প্রত্যাহার করুন।',
   'This person already applied to this opening.': 'এই ব্যক্তি ইতিমধ্যে এই শূন্যপদে আবেদন করেছেন।',
+  To: 'প্রাপক',
   'To hire': 'নিয়োগ বাকি',
   'Updated At': 'হালনাগাদের সময়',
   'Updated By': 'হালনাগাদ করেছেন',
+  'Valid until': 'বৈধ পর্যন্ত',
+  'We are pleased to offer you the position of {{applicant.opening.job.name}} in {{applicant.opening.department.name}}, on the terms below.':
+    'নিচের শর্তে {{applicant.opening.department.name}}-এ {{applicant.opening.job.name}} পদের প্রস্তাব দিতে পেরে আমরা আনন্দিত।',
   Website: 'ওয়েবসাইট',
+  'What the candidate is offered a month before deductions; Hire puts it on the contract it drafts.':
+    'কর্তনের আগে প্রার্থীকে মাসে যা প্রস্তাব করা হয়; নিয়োগ এটি খসড়া চুক্তিতে বসায়।',
   'Where applicants come from': 'আবেদনকারীরা কোথা থেকে আসেন',
   'Where the candidate heard of the opening.': 'প্রার্থী শূন্যপদটির কথা কোথা থেকে জেনেছেন।',
   'Whether the interviewer recommends hiring the candidate.':
     'সাক্ষাৎকারগ্রহীতা প্রার্থীকে নিয়োগের সুপারিশ করেন কি না।',
+  Withdraw: 'প্রত্যাহার',
+  'Withdraw this offer?': 'এই প্রস্তাব প্রত্যাহার করবেন?',
+  Withdrawn: 'প্রত্যাহৃত',
   Yes: 'হ্যাঁ',
 };

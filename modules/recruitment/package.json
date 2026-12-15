@@ -58,6 +58,7 @@
     "@kosh/storage": "workspace:*"
   },
   "devDependencies": {
+    "@kosh/mail": "workspace:*",
     "@kosh/settings": "workspace:*",
     "@testcontainers/postgresql": "^12.2.1",
     "@tanstack/react-query": "^5.104.3",

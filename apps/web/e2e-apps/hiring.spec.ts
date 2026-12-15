@@ -154,3 +154,48 @@ test('an interview scheduled from the applicant: titled after them in Agenda, co
   await page.goto(applicant);
   await expect(page.locator('[data-kosh-record-link="Interviews"]')).toContainText('1');
 });
+
+test('an offer made from the applicant, fixed once made, accepted; counted on the application (RFC 0021)', async ({
+  page,
+}) => {
+  const day = (days: number): string =>
+    new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  await signIn(page, 'dina'); // hiring manager
+  await page.goto('/hiring/a/hiring.action_openings/new');
+  await page.getByRole('textbox', { name: 'Opening', exact: true }).fill('E2E Offer Clerk');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/hiring\.action_openings\/\d+$/);
+
+  await page.goto('/hiring/a/hiring.action_applicants/new');
+  await page.getByRole('textbox', { name: 'Candidate', exact: true }).fill('Mitu Rahman');
+  await page.getByRole('textbox', { name: 'Email', exact: true }).fill('mitu@example.test');
+  await pick(page, 'Opening', 'E2E Offer Clerk');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/hiring\.action_applicants\/\d+$/);
+  const applicant = page.url().replace(/^https?:\/\/[^/]+/, '');
+
+  await page.getByRole('button', { name: 'Make an offer' }).click();
+  await expect(page).toHaveURL(/hiring\.action_offers\/new/);
+  await expect(page.getByRole('combobox', { name: 'Applicant' })).toContainText('Mitu Rahman');
+  await page.getByRole('textbox', { name: 'Monthly gross salary' }).fill('42000');
+  for (const [label, value] of [
+    ['Joining date', day(30)],
+    ['Valid until', day(10)],
+  ] as const) {
+    const box = page.getByRole('textbox', { name: label, exact: true });
+    await box.fill(value);
+    await box.blur();
+  }
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/hiring\.action_offers\/\d+$/);
+  await expect(page.getByRole('heading', { name: /^OFFER\/\d{4}\/\d{4}$/ })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Make the offer' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
+  await expect(page.getByRole('button', { name: /^State: Offered/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Accepted', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^State: Accepted/ })).toBeVisible();
+
+  await page.goto(applicant);
+  await expect(page.locator('[data-kosh-record-link="Offers"]')).toContainText('1');
+});

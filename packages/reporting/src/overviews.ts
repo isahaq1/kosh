@@ -57,8 +57,27 @@ export function registerOverviewRoutes(context: ModuleContext): void {
         'No overview',
         `The app '${code}' has no overview.`,
       );
-    // Signed in (the route is not public); the app's visibility is the menu's.
-    await request.env(async () => undefined);
+    // Signed in (the route is not public); the app's visibility is the menu's. A card counts records the user may
+    // read: the others are left out (an interviewer has no offers to count).
+    const models = [
+      ...new Set(
+        module.overview.cards
+          .map((c) => (c as { model?: unknown }).model)
+          .filter((m): m is string => typeof m === 'string'),
+      ),
+    ];
+    const readable = await request.env(
+      async (env) =>
+        new Set(
+          models.filter((m) => {
+            try {
+              return env.access.can(m as never, 'read');
+            } catch {
+              return false; // not installed
+            }
+          }),
+        ),
+    );
     const row = await shutro.bootstrap({ reason: `overview of ${code}` }, async (env) => {
       const found = await dashboards(env as unknown as Env).search({
         where: { key: module.name },
@@ -79,7 +98,9 @@ export function registerOverviewRoutes(context: ModuleContext): void {
       name: row['name'],
       app: code,
       label: module.app?.label ?? code,
-      cards: row['items'],
+      cards: (row['items'] as { model?: unknown }[]).filter(
+        (c) => typeof c.model !== 'string' || readable.has(c.model),
+      ),
     };
   });
 }

@@ -523,6 +523,9 @@ reason given. A customer whose contact has **Send invoices by email** (Accountin
 and credit note by itself when it is posted, as the user who posted it: a sendable document's
 `autoSend: { topic, flag }` sends it when `topic` is emitted for the record and the partner's boolean `flag` is set.
 
+A document addressed to someone who is not a contact — a job candidate — names its own fields instead of
+`partner`: `recipient: { name: 'candidate', email: 'email', lang?: … }` (Hiring's applicants and offers).
+
 `when` limits Send to records in a state (`{ state: 'posted' }`). The routes: `GET /api/v1/mail/sendable`,
 `GET /api/v1/mail/compose/:model/:id`, `POST /api/v1/mail/send/:model/:id` (`{ to, cc?, subject, body, attach? }`)
 and `POST /api/v1/mail/send-many/:model` (`{ ids }`), as the user: who cannot read the record cannot send it. Email needs `SMTP_URL` (and `MAIL_FROM`) and
@@ -2338,6 +2341,26 @@ events.
 record. For Helpdesk: the survey's five-star question into `rating` — the ticket's rating, and Helpdesk's own
 satisfaction figures, then come from the survey. Switch off *Ask for a rating* on the team, so the customer gets
 one email and not two. Nothing is written back from an anonymous survey.
+
+## Offers and email to candidates
+
+Hiring (RFC 0021, step 2) keeps **offers** for hiring managers only — the salary is theirs; interviewers see neither
+the offers nor the button, nor the tile.
+
+- **Make an offer** on an applicant still in the running opens a new offer for them: the monthly gross salary, the
+  joining date, the last day it may be accepted and the terms. Numbered `OFFER/<year>/<n>`; one at a time per
+  applicant (a new one once the last was declined or withdrawn); valid until the joining date at the latest.
+- **Make the offer** fixes it — salary, dates and terms no longer change (withdraw it and make another) — and
+  refuses an applicant refused or hired, or dates already past. **Accepted** is refused once the last valid day has
+  passed; **Declined** needs the reason. Each step is a named event (`hiring.offer.offered`, `.accepted`,
+  `.declined`, `.withdrawn`) for Automation rules.
+- Printed as the **Offer letter**; with Email installed, **Send** on a made offer emails it with the letter as a PDF.
+  **Send** on an applicant writes to the candidate from the application (an invitation to an interview, news of the
+  process); both go on the chatter. Candidates are not made contacts for it.
+- **Hire** waits while an offer is drafted or not answered; with an accepted offer, the employee joins on its joining
+  date and a draft Workforce contract is made with its salary, for HR to start.
+- The Offers list, the *Offers* tile on the applicant, *Offers awaiting an answer* on the overview, an import
+  template, Bangla; demo data (Nusrat's offer waiting for an answer).
 
 ## Interviews in Agenda
 

@@ -210,13 +210,18 @@ export interface SendableSpec {
   readonly model: string;
   /** The email template, as `module.key` (`accounting.invoice`). */
   readonly template: string;
-  /** The many-to-one field to `res.partner` the document is for. */
-  readonly partner: string;
+  /** The many-to-one field to `res.partner` the document is for; or `recipient`. */
+  readonly partner?: string;
+  /**
+   * For a document addressed to someone who is not a contact (a job candidate): its own fields holding the name,
+   * the email address and, optionally, the language.
+   */
+  readonly recipient?: { readonly name: string; readonly email: string; readonly lang?: string };
   /** A domain the record must match to be sent (`{ state: 'posted' }`); default: any record. */
   readonly when?: Readonly<Record<string, unknown>>;
   /**
    * Sent by itself when `topic` is emitted for the record (its payload's `id`), as the user who caused it, to
-   * partners whose boolean `flag` field is set (`account.move.posted`, `sendInvoicesByEmail`).
+   * partners whose boolean `flag` field is set (`account.move.posted`, `sendInvoicesByEmail`). Needs `partner`.
    */
   readonly autoSend?: { readonly topic: string; readonly flag: string };
 }

@@ -17,6 +17,7 @@ import {
   f,
   record,
 } from './.kosh/bindings.js';
+import { HiringOffer } from './offers.js';
 
 const READ = ['read'] as const;
 const ALL = ['read', 'write', 'create', 'unlink'] as const;
@@ -112,6 +113,7 @@ export const HiringApplicant = defineModel('hiring.applicant', {
     refused: f.boolean({ default: false }),
     refuseReason: f.char({ label: 'Refused because' }),
     scorecards: f.one2many('hiring.scorecard', 'applicant'),
+    offers: f.one2many('hiring.offer', 'applicant', { groups: ['hiring.manager'] }),
     /** The average score of the scorecards, out of 5 (null before the first). */
     rating: f.decimal({
       scale: 1,
@@ -220,7 +222,15 @@ export const recruitmentShutro = defineModule({
     orm.defineGroup({ code: 'hiring.user', label: 'Interviewer', implies: ['hr.user'] }),
     orm.defineGroup({ code: 'hiring.manager', label: 'Hiring manager', implies: ['hiring.user'] }),
   ],
-  models: [HiringStage, HiringOpening, HiringApplicant, HiringScorecard],
+  models: [HiringStage, HiringOpening, HiringApplicant, HiringScorecard, HiringOffer],
+  sequences: [
+    orm.defineSequence({
+      code: 'hiring.offer',
+      prefix: 'OFFER/{year}/',
+      padding: 4,
+      reset: 'yearly',
+    }),
+  ],
   data: [
     record('hiring.stage', 'stage_new', { name: 'New', sequence: 1 }, { noupdate: true }),
     record(

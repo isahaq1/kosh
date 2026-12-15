@@ -235,6 +235,17 @@ export class ViewRegistry {
               },
             ];
           }
+          case 'stats':
+            // A tile counts records the user may read (its model installed): others are left out.
+            return [
+              {
+                ...node,
+                children: node.children.filter(
+                  (tile) =>
+                    this.#models.has(tile.model) && env.access.can(tile.model as never, 'read'),
+                ),
+              },
+            ];
           default:
             return [node]; // components: rendered as they are
         }
@@ -254,7 +265,12 @@ export class ViewRegistry {
       case 'form': {
         if (view.header.statusbar !== undefined) meta(model, view.header.statusbar);
         const buttons: ButtonNode[] = view.header.buttons.filter(
-          (b) => b.open !== undefined || (b.transition !== undefined && allowed.has(b.transition)),
+          (b) =>
+            // A button that opens a new record is for those who may make one (its model installed).
+            (b.open !== undefined &&
+              this.#models.has(b.open.model) &&
+              env.access.can(b.open.model as never, 'create')) ||
+            (b.transition !== undefined && allowed.has(b.transition)),
         );
         served = {
           ...view,

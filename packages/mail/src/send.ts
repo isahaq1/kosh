@@ -251,8 +251,21 @@ export function sendEngine(context: ModuleContext, mailer: () => Mailer | undefi
     return row;
   };
 
-  /** The partner's name, address and language. */
+  /** The partner's (or the record's own recipient's) name, address and language. */
   const partnerOf = async (env: Env, spec: SendableSpec, model: string, id: number) => {
+    if (spec.recipient !== undefined) {
+      const r = spec.recipient;
+      const keys = [r.name, r.email, ...(r.lang === undefined ? [] : [r.lang])];
+      const [row] = (await ref(env, model).browse([id]).load(keys)).read(keys);
+      return row === undefined
+        ? null
+        : {
+            name: String(row[r.name] ?? ''),
+            email: (row[r.email] as string | null) ?? null,
+            lang: r.lang === undefined ? null : ((row[r.lang] as string | null) ?? null),
+          };
+    }
+    if (spec.partner === undefined) return null;
     const [record] = (await ref(env, model).browse([id]).load([spec.partner])).read([spec.partner]);
     const value = record?.[spec.partner] as { id?: number } | number | null | undefined;
     const partnerId = typeof value === 'number' ? value : (value?.id ?? null);
@@ -494,7 +507,8 @@ export function sendEngine(context: ModuleContext, mailer: () => Mailer | undefi
 
   async function autoSend(env: Env, model: string, id: number): Promise<boolean> {
     const spec = sendables.get(model);
-    if (spec?.autoSend === undefined || mailer() === undefined) return false;
+    if (spec?.autoSend === undefined || spec.partner === undefined || mailer() === undefined)
+      return false;
     const found = await ref(env, model).search({ where: { id, ...(spec.when ?? {}) }, limit: 1 });
     if (found.length === 0) return false;
     const [record] = (await ref(env, model).browse([id]).load([spec.partner])).read([spec.partner]);

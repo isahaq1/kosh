@@ -68,6 +68,25 @@ export async function recruitmentDemo(ctx: DemoContext): Promise<string> {
           notes: 'Strong on VAT and reconciliations.',
         },
       ]);
+    // Nusrat is offered the position and has not answered yet.
+    if (first !== undefined) {
+      await env
+        .model('hiring.applicant')
+        .browse([first])
+        .write({ stage: await stage('Offer') });
+      const offer = await env.model('hiring.offer').create([
+        {
+          applicant: first,
+          salary: '65000',
+          joiningDate: ctx.date(30),
+          validUntil: ctx.date(10),
+          terms: 'Six months of probation; a festival bonus twice a year.',
+        } as never,
+      ]);
+      // Saved as drafted first: what is offered is fixed from then on.
+      await env.flush();
+      await env.model('hiring.offer').browse(offer.ids).offer();
+    }
   });
-  return 'Hiring: an opening for the Accountant position with 3 applicants and a scorecard.';
+  return 'Hiring: an opening for the Accountant position with 3 applicants, a scorecard and an offer waiting for an answer.';
 }

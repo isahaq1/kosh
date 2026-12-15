@@ -23,6 +23,7 @@ import {
   HiringStage,
   recruitmentShutro,
 } from './module.js';
+import { HiringOffer } from './offers.js';
 
 export {
   HiringApplicant,
@@ -31,6 +32,7 @@ export {
   HiringStage,
   recruitmentShutro,
 } from './module.js';
+export { HiringOffer } from './offers.js';
 
 type Row = Record<string, unknown>;
 interface Records {
@@ -50,6 +52,11 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+/** A date-only value as `YYYY-MM-DD` (read back as a local midnight). */
+const isoDate = (v: Date | string): string =>
+  v instanceof Date
+    ? `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`
+    : String(v).slice(0, 10);
 const ref = (env: Env, model: string) => env.model(model as never) as unknown as Ref;
 const one = async (env: Env, model: string, where: unknown, keys: readonly string[]) => {
   const set = await ref(env, model).search({ where, limit: 1 });
@@ -244,6 +251,28 @@ function registerHiringRoutes(context: ModuleContext): void {
               'Opening filled',
               'The opening’s headcount is already hired.',
             );
+          // An offer still drafted or waiting for the candidate's answer comes first; an accepted one gives the
+          // joining date and the contract's wage.
+          const waiting = await one(
+            su,
+            'hiring.offer',
+            { applicant: id, state: { in: ['draft', 'offered'] } },
+            ['name'],
+          );
+          if (waiting !== undefined)
+            throw new HttpProblem(
+              409,
+              'offer-waiting',
+              'Offer waiting',
+              `Offer ${String(waiting['name'])} is not answered yet: mark it accepted, declined or withdrawn first.`,
+            );
+          const offer = await one(su, 'hiring.offer', { applicant: id, state: 'accepted' }, [
+            'name',
+            'salary',
+            'joiningDate',
+          ]);
+          const joining =
+            offer === undefined ? today() : isoDate(offer['joiningDate'] as Date | string);
           const employee = (
             await ref(su, 'hr.employee').create([
               {
@@ -253,10 +282,25 @@ function registerHiringRoutes(context: ModuleContext): void {
                 job: opening['job'] ?? null,
                 department: opening['department'] ?? null,
                 company: applicant['company'],
-                hireDate: today(),
+                hireDate: joining,
               },
             ])
           ).ids[0] as number;
+          // The contract drafted from the offer, for HR to start.
+          const contract =
+            offer === undefined
+              ? null
+              : ((
+                  await ref(su, 'hr.contract').create([
+                    {
+                      name: `${String(offer['name'])} · ${String(applicant['name'])}`,
+                      employee,
+                      company: applicant['company'],
+                      dateStart: joining,
+                      wage: offer['salary'],
+                    },
+                  ])
+                ).ids[0] as number);
           const hired = await one(su, 'hiring.stage', { hired: true }, ['name']);
           await ref(su, 'hiring.applicant')
             .browse([id])
@@ -276,11 +320,11 @@ function registerHiringRoutes(context: ModuleContext): void {
             summary: `${String(applicant['name'])} hired for ${String(opening['name'])}.`,
             targetModel: 'hiring.applicant',
             targetId: id,
-            details: { employee, openingClosed: filled },
+            details: { employee, contract, openingClosed: filled },
             ip: request.ip,
           });
           await su.flush();
-          return { applicant: id, employee, openingClosed: filled };
+          return { applicant: id, employee, contract, openingClosed: filled };
         });
       },
       { write: true },
@@ -311,7 +355,100 @@ export const recruitment: ReturnType<typeof defineModule> = defineModule({
     category: 'People',
     summary: 'Openings, applicants on a board, independent scorecards, hire in one step',
   },
+  // Candidates are written to from their application, and sent their offer letter (RFC 0021, Hiring step 2).
+  mailTemplates: [
+    {
+      key: 'applicant',
+      name: 'Message to a candidate',
+      model: 'hiring.applicant',
+      subject: '{{company.name}}: your application for {{opening.name}}',
+      body: 'Dear {{name}},\n\nThank you for applying for {{opening.name}}.\n\n\n\nKind regards,\n{{company.name}}',
+      translations: {
+        bn_BD: {
+          subject: '{{company.name}}: {{opening.name}} পদে আপনার আবেদন',
+          body: 'প্রিয় {{name}},\n\n{{opening.name}} পদে আবেদনের জন্য ধন্যবাদ।\n\n\n\nশুভেচ্ছান্তে,\n{{company.name}}',
+        },
+      },
+    },
+    {
+      key: 'offer',
+      name: 'Offer letter',
+      model: 'hiring.offer',
+      document: 'recruitment.offer_letter',
+      subject: '{{company.name}}: our offer for {{applicant.opening.name}}',
+      body: 'Dear {{candidate}},\n\nWe are pleased to offer you the position of {{applicant.opening.name}}. The letter attached gives the salary, the joining date of {{joiningDate}} and the terms. The offer stands until {{validUntil}}: please reply to let us know.\n\nKind regards,\n{{company.name}}',
+      translations: {
+        bn_BD: {
+          subject: '{{company.name}}: {{applicant.opening.name}} পদের জন্য আমাদের প্রস্তাব',
+          body: 'প্রিয় {{candidate}},\n\nআপনাকে {{applicant.opening.name}} পদের প্রস্তাব দিতে পেরে আমরা আনন্দিত। সংযুক্ত চিঠিতে বেতন, যোগদানের তারিখ {{joiningDate}} ও শর্তাবলি দেওয়া আছে। প্রস্তাবটি {{validUntil}} পর্যন্ত বহাল: অনুগ্রহ করে উত্তর দিয়ে জানান।\n\nশুভেচ্ছান্তে,\n{{company.name}}',
+        },
+      },
+    },
+  ],
+  sendable: [
+    {
+      model: 'hiring.applicant',
+      template: 'recruitment.applicant',
+      recipient: { name: 'name', email: 'email' },
+    },
+    {
+      model: 'hiring.offer',
+      template: 'recruitment.offer',
+      recipient: { name: 'candidate', email: 'email' },
+      when: { state: { in: ['offered', 'accepted'] } },
+    },
+  ],
   documents: [
+    {
+      key: 'offer_letter',
+      name: 'Offer letter',
+      model: 'hiring.offer',
+      layout: {
+        paper: 'A4',
+        header: '{{company.name}}',
+        footer: '{{name}} · Page {{page}} of {{pages}}',
+        blocks: [
+          { kind: 'heading', id: 'title', text: 'Offer of employment', level: 1 },
+          {
+            kind: 'fields',
+            id: 'to',
+            items: [
+              { label: 'Reference', bind: 'name' },
+              { label: 'To', bind: 'candidate' },
+              { label: 'Email', bind: 'email' },
+            ],
+          },
+          { kind: 'text', id: 'dear', text: 'Dear {{candidate}},' },
+          {
+            kind: 'text',
+            id: 'opening',
+            text: 'We are pleased to offer you the position of {{applicant.opening.job.name}} in {{applicant.opening.department.name}}, on the terms below.',
+          },
+          {
+            kind: 'fields',
+            id: 'offer',
+            items: [
+              { label: 'Position', bind: 'applicant.opening.job.name' },
+              { label: 'Department', bind: 'applicant.opening.department.name' },
+              { label: 'Monthly gross salary', bind: 'salary' },
+              { label: 'Joining date', bind: 'joiningDate' },
+              { label: 'Valid until', bind: 'validUntil' },
+            ],
+          },
+          { kind: 'text', id: 'terms', text: '{{terms}}' },
+          {
+            kind: 'text',
+            id: 'accept',
+            text: 'Please sign below and return this letter by {{validUntil}} to accept the offer.',
+          },
+          {
+            kind: 'signature',
+            id: 'sign',
+            labels: ['For {{company.name}}', 'Accepted by the candidate'],
+          },
+        ],
+      },
+    },
     {
       key: 'job_opening',
       name: 'Job opening',
@@ -352,6 +489,18 @@ export const recruitment: ReturnType<typeof defineModule> = defineModule({
       ],
     },
     {
+      key: 'hiring_offer',
+      model: 'hiring.offer',
+      label: 'Offers',
+      columns: [
+        { header: 'Applicant', field: 'applicant' },
+        { header: 'Monthly gross salary', field: 'salary' },
+        { header: 'Joining date', field: 'joiningDate' },
+        { header: 'Valid until', field: 'validUntil' },
+        { header: 'Terms', field: 'terms' },
+      ],
+    },
+    {
       key: 'hiring_opening',
       model: 'hiring.opening',
       label: 'Opening',
@@ -372,6 +521,10 @@ export const recruitment: ReturnType<typeof defineModule> = defineModule({
   ],
   events: [
     { topic: 'hiring.opening.closed', model: 'hiring.opening', label: 'Job opening closed' },
+    { topic: 'hiring.offer.offered', model: 'hiring.offer', label: 'Offer made' },
+    { topic: 'hiring.offer.accepted', model: 'hiring.offer', label: 'Offer accepted' },
+    { topic: 'hiring.offer.declined', model: 'hiring.offer', label: 'Offer declined' },
+    { topic: 'hiring.offer.withdrawn', model: 'hiring.offer', label: 'Offer withdrawn' },
   ],
   // Bangla for the labels it serves (RFC 0023 §3.1; `pnpm i18n:extract`).
   i18n: { bn: () => import('./i18n/bn.js') },
@@ -421,6 +574,15 @@ export const recruitment: ReturnType<typeof defineModule> = defineModule({
         model: 'hiring.applicant',
         measure: 'count',
         filter: { 'stage.hired': true },
+        w: 3,
+      },
+      {
+        id: 'offers_out',
+        title: 'Offers awaiting an answer',
+        kind: 'kpi',
+        model: 'hiring.offer',
+        measure: 'count',
+        filter: { state: 'offered' },
         w: 3,
       },
       {
@@ -480,6 +642,7 @@ export const recruitment: ReturnType<typeof defineModule> = defineModule({
       label: 'Scorecards',
       views: ['list', 'form'],
     }),
+    'hiring.action_offers': action(HiringOffer, { label: 'Offers', views: ['list', 'form'] }),
     'hiring.action_stages': action(HiringStage, { label: 'Stages', views: ['list', 'form'] }),
   },
   menus: [
@@ -497,6 +660,13 @@ export const recruitment: ReturnType<typeof defineModule> = defineModule({
       label: 'Openings',
       action: 'hiring.action_openings',
       sequence: 2,
+    },
+    {
+      id: 'hiring.offers',
+      parent: 'hiring.root',
+      label: 'Offers',
+      action: 'hiring.action_offers',
+      sequence: 3,
     },
     {
       id: 'hiring.scorecards',
@@ -535,11 +705,76 @@ export const recruitment: ReturnType<typeof defineModule> = defineModule({
       ],
       inlineEdit: ['stage'],
     }),
+    'hiring.offer.list': list(HiringOffer, {
+      columns: [
+        'name',
+        'candidate',
+        'applicant',
+        'salary',
+        'joiningDate',
+        { field: 'validUntil', widget: 'daysLeft' },
+        { field: 'state', widget: 'badge' },
+      ],
+      decorations: {
+        success: { state: 'accepted' },
+        warning: { state: 'offered' },
+        danger: { state: 'declined' },
+        neutral: { state: 'withdrawn' },
+      },
+    }),
+    'hiring.offer.form': form(HiringOffer, (k) => ({
+      header: {
+        statusbar: 'state',
+        buttons: [
+          k.button('offer', {
+            primary: true,
+            label: 'Make the offer',
+            confirm:
+              'Make this offer? Its salary, dates and terms no longer change; Send emails the letter.',
+          }),
+          k.button('accept', { primary: true, label: 'Accepted' }),
+          k.button('decline', { label: 'Declined' }),
+          k.button('withdraw', { label: 'Withdraw', confirm: 'Withdraw this offer?' }),
+        ],
+      },
+      sheet: [
+        k.group('main', ['name', 'applicant', 'candidate', 'email', 'state']),
+        k.group('the_offer', ['salary', 'joiningDate', 'validUntil'], {
+          label: 'The offer',
+          description:
+            'Fixed once made. Accepted, Hire takes the joining date and drafts the contract with this salary.',
+        }),
+        k.group('offer_terms', ['terms'], { columns: 1 }),
+        k.group('answer', ['declineReason'], {
+          columns: 1,
+          description: 'Needed when the candidate declines: write it, then press Declined.',
+        }),
+      ],
+      chatter: true,
+    })),
     'hiring.applicant.form': form(HiringApplicant, (k) => ({
-      header: { buttons: [] },
+      header: {
+        buttons: [
+          {
+            kind: 'button',
+            id: 'make_offer',
+            label: 'Make an offer',
+            open: { model: 'hiring.offer', values: { applicant: { $record: 'id' } } },
+            visibleWhen: { refused: false, employee: null },
+          },
+        ],
+      },
       sheet: [
         // What relates to the application: other apps append their tiles (Agenda's interviews).
-        k.stats('related', []),
+        k.stats('related', [
+          {
+            id: 'applicant_offers',
+            label: 'Offers',
+            model: HiringOffer,
+            where: { applicant: { $record: 'id' } },
+            action: 'hiring.action_offers',
+          },
+        ]),
         k.component('hire', 'hiring.Hire'),
         // The assistant reads the attached CV and proposes what it says (RFC 0034 §2.6).
         k.component('read_cv', 'hiring.ReadCv'),
@@ -650,5 +885,13 @@ export const recruitment: ReturnType<typeof defineModule> = defineModule({
       groupBy: ['applicant', 'recommendation'],
     }),
     'hiring.stage': search(HiringStage, { fields: ['name'] }),
+    'hiring.offer': search(HiringOffer, {
+      fields: ['name', 'candidate', 'email'],
+      filters: {
+        offered: { label: 'Awaiting an answer', domain: { state: 'offered' }, group: 'state' },
+        accepted: { label: 'Accepted', domain: { state: 'accepted' }, group: 'state' },
+      },
+      groupBy: ['state', 'applicant'],
+    }),
   },
 });
