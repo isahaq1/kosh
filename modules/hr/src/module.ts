@@ -24,6 +24,7 @@ import {
   record,
   records,
 } from './.kosh/bindings.js';
+import { allocatedDays, HrLeaveAllocation } from './allocations.js';
 import { HrEmployeeDocument } from './documents.js';
 
 const READ = ['read'] as const;
@@ -352,11 +353,14 @@ export const HrLeave = defineModel('hr.leave', {
     },
     // Line managers see their team's.
     team: { groups: ['hr.user'], perms: ['read'], domain: { 'employee.manager.user': me } },
-    // The employee's leave approver decides their requests.
+    // The employee's leave approver decides their requests, else their line manager (the guard says which).
     approver: {
       groups: ['hr.user'],
       perms: ['read', 'write'],
-      domain: { 'employee.leaveApprover': me, state: { in: ['submitted', 'approved', 'refused'] } },
+      domain: {
+        or: [{ 'employee.leaveApprover': me }, { 'employee.manager.user': me }],
+        state: { in: ['submitted', 'approved', 'refused'] },
+      },
     },
     all: { groups: ['hr.manager'], perms: [...ALL], domain: {} },
   },
@@ -385,6 +389,24 @@ export const HrLeave = defineModel('hr.leave', {
           l.daysTaken = l.half === null ? orm.toDecimal(l.days ?? 0) : orm.toDecimal('0.5');
       }),
     }),
+    daysLeft: f.decimal({
+      scale: 1,
+      label: 'Days left',
+      help: 'Of this type, before this request: the year’s days and the person’s allocations, less what else is waiting or approved. Empty when the type keeps no yearly balance (unpaid leave, or leave that accrues: see its balance).',
+      ...compute('hr.leave', 'daysLeft', ['employee', 'type', 'dateFrom'], async (leaves) => {
+        const left = await (
+          leaves as unknown as {
+            leftOf(): Promise<Record<number, number | null>>;
+          }
+        ).leftOf();
+        for (const l of leaves) {
+          const v = left[l.id];
+          // No balance: left empty (the type keeps none).
+          (l as { daysLeft: unknown }).daysLeft =
+            v === null || v === undefined ? null : orm.toDecimal(String(v));
+        }
+      }),
+    }),
     reason: f.text(),
     state: f.state({
       help: 'A request waits once submitted, and someone other than the requester approves or refuses it.',
@@ -398,14 +420,14 @@ export const HrLeave = defineModel('hr.leave', {
           to: 'approved',
           guard: records('hr.leave', (leaves) => undecidable(leaves)),
           message:
-            'Your own leave is decided by someone else; others’ by an HR manager or their leave approver.',
+            'Your own leave is decided by someone else; others’ by an HR manager, their leave approver or else their manager.',
         },
         refuse: {
           from: ['submitted'],
           to: 'refused',
           guard: records('hr.leave', (leaves) => undecidable(leaves)),
           message:
-            'Your own leave is decided by someone else; others’ by an HR manager or their leave approver.',
+            'Your own leave is decided by someone else; others’ by an HR manager, their leave approver or else their manager.',
         },
         redraft: { from: ['submitted', 'refused'], to: 'draft' },
       },
@@ -472,41 +494,83 @@ export const HrLeave = defineModel('hr.leave', {
   },
   methods: {
     /**
-     * Of these requests, those that ask for more days than are left. Here: a type's days per calendar year. An
-     * app that keeps balances another way overrides it for its types (leave accruals: the ledger's balance on
-     * the day the leave starts).
+     * Of these requests, those that ask for more days than are left (see `leftOf`), counted only once waiting
+     * or approved.
      */
     overBalance: method('hr.leave', async function (this: unknown): Promise<number[]> {
       const leaves = this as Records<'hr.leave'>;
-      return leaves.env.asSuperuser({ reason: 'leave balance' }, async (su) => {
-        const failing: number[] = [];
-        for (const l of leaves) {
-          if (l.state !== 'submitted' && l.state !== 'approved') continue;
-          const [type] = (
-            await su.model('hr.leave.type').browse([l.type.id]).load(['daysPerYear'])
-          ).read(['daysPerYear']);
-          const allowed = type?.['daysPerYear'];
-          if (allowed === null || allowed === undefined) continue;
-          const year = iso(l.dateFrom).slice(0, 4);
-          const taken = (
-            await (
-              await su.model('hr.leave').search({
-                where: {
-                  employee: l.employee.id,
-                  type: l.type.id,
-                  state: { in: ['submitted', 'approved'] },
-                  dateFrom: { gte: `${year}-01-01`, lte: `${year}-12-31` },
-                },
-              })
-            ).load(['days', 'half'])
-          )
-            .read(['days', 'half'])
-            // Half a day takes half a day.
-            .reduce((sum, r) => sum + (r['half'] == null ? Number(r['days'] ?? 0) : 0.5), 0);
-          if (taken > Number(allowed)) failing.push(l.id);
+      const left = await (
+        leaves as unknown as {
+          leftOf(): Promise<Record<number, number | null>>;
         }
-        return failing;
-      });
+      ).leftOf();
+      const failing: number[] = [];
+      for (const l of leaves) {
+        if (l.state !== 'submitted' && l.state !== 'approved') continue;
+        const before = left[l.id];
+        const asked = l.half === null ? Number(l.days ?? 0) : 0.5;
+        if (before !== null && before !== undefined && asked > before) failing.push(l.id);
+      }
+      return failing;
+    }),
+    /**
+     * For each request, the days left of its type before it — null when the type keeps no balance. Here: the
+     * type's days per year and the person's allocations for the year the leave starts in, less what else is
+     * waiting or approved that year. An app that keeps balances another way overrides it for its types (leave
+     * accruals: the ledger's balance on the day the leave starts).
+     */
+    leftOf: method('hr.leave', async function (this: unknown): Promise<
+      Record<number, number | null>
+    > {
+      // Read as the user, never elevated (a form's GET is read-only): whoever reads a request reads the
+      // person's other waiting and approved requests and allocations too.
+      const leaves = this as Records<'hr.leave'>;
+      const env = leaves.env;
+      const out: Record<number, number | null> = {};
+      for (const l of leaves) out[l.id] = null;
+      // A form still being filled may have no person, type or date yet: nothing is said for it.
+      const asked = [...leaves].filter(
+        (l) =>
+          typeof l.employee?.id === 'number' &&
+          typeof l.type?.id === 'number' &&
+          l.dateFrom !== null &&
+          l.dateFrom !== undefined,
+      );
+      const allocated = await allocatedDays(
+        env,
+        asked.map((l) => ({
+          employee: l.employee.id as number,
+          type: l.type.id as number,
+          year: Number(iso(l.dateFrom).slice(0, 4)),
+        })),
+      );
+      for (const l of asked) {
+        const [type] = (
+          await env.model('hr.leave.type').browse([l.type.id]).load(['daysPerYear'])
+        ).read(['daysPerYear']);
+        const perYear = type?.['daysPerYear'];
+        if (perYear === null || perYear === undefined) continue;
+        const year = iso(l.dateFrom).slice(0, 4);
+        const taken = (
+          await (
+            await env.model('hr.leave').search({
+              where: {
+                employee: l.employee.id,
+                type: l.type.id,
+                ...(typeof l.id === 'number' ? { id: { ne: l.id } } : {}),
+                state: { in: ['submitted', 'approved'] },
+                dateFrom: { gte: `${year}-01-01`, lte: `${year}-12-31` },
+              },
+            })
+          ).load(['days', 'half'])
+        )
+          .read(['days', 'half'])
+          // Half a day takes half a day.
+          .reduce((sum, r) => sum + (r['half'] == null ? Number(r['days'] ?? 0) : 0.5), 0);
+        out[l.id] =
+          Number(perYear) + (allocated.get(`${l.employee.id}:${l.type.id}:${year}`) ?? 0) - taken;
+      }
+      return out;
     }),
   },
   onchange: {
@@ -866,31 +930,26 @@ async function undecidable(
         .read(['id', 'user', 'leaveApprover', 'manager'])
         .map((e) => [e['id'], e]),
     );
-    // A tour or a home-office request without a leave approver is decided by the person's manager (leave has
-    // its own route for that).
+    // A request without a leave approver is decided by the person's manager.
     const managers = new Map(
-      model === 'hr.leave'
-        ? []
-        : (
-            await su
-              .model('hr.employee')
-              .browse(
-                [...people.values()]
-                  .map((e) => e['manager'])
-                  .filter((m) => m !== null && m !== undefined) as never,
-              )
-              .load(['user'])
+      (
+        await su
+          .model('hr.employee')
+          .browse(
+            [...people.values()]
+              .map((e) => e['manager'])
+              .filter((m) => m !== null && m !== undefined) as never,
           )
-            .read(['id', 'user'])
-            .map((m) => [m['id'], m['user']] as const),
+          .load(['user'])
+      )
+        .read(['id', 'user'])
+        .map((m) => [m['id'], m['user']] as const),
     );
     return leaves
       .filter((l) => {
         const person = people.get(l['employee']);
         const decider =
-          model !== 'hr.leave'
-            ? (person?.['leaveApprover'] ?? managers.get(person?.['manager'] as never) ?? null)
-            : person?.['leaveApprover'];
+          person?.['leaveApprover'] ?? managers.get(person?.['manager'] as never) ?? null;
         return person?.['user'] === env.uid || (!decides && decider !== env.uid);
       })
       .map((l) => l['id'] as number);
@@ -960,6 +1019,7 @@ export const hrShutro = defineModule({
     HrTour,
     HrRemote,
     HrEmployeeDocument,
+    HrLeaveAllocation,
   ],
   sequences: [
     orm.defineSequence({ code: 'hr.tour', prefix: 'TOUR/{year}/', padding: 4, reset: 'yearly' }),

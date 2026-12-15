@@ -198,3 +198,36 @@ test('an employee document that expires soon: kept by HR, marked expiring, count
   await expect(page.locator('[data-kosh-record-link="Documents expiring"]')).toContainText('1');
   await expect(page.getByRole('cell', { name: 'E2E-V-1' })).toBeVisible();
 });
+
+test('a leave allocation adds days for one person; the leave form says how many are left (RFC 0021)', async ({
+  page,
+}) => {
+  await signIn(page, 'dina'); // HR manager
+  await page.goto('/workforce/a/workforce.action_employees/new');
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('E2E Allocation Person');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/workforce\.action_employees\/\d+$/);
+
+  const [from] = nextWeek();
+  await page.goto('/workforce/a/workforce.action_allocations/new');
+  await pick(page, 'Employee', 'E2E Allocation Person');
+  await pick(page, 'Leave type', 'Earned leave');
+  await page.getByRole('textbox', { name: 'Year', exact: true }).fill(from.slice(0, 4));
+  await page.getByRole('textbox', { name: 'Days', exact: true }).fill('4');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/workforce\.action_allocations\/\d+$/);
+
+  // Twenty days of earned leave a year and the four given: 24 left before a first request.
+  await page.goto('/workforce/a/workforce.action_leaves/new');
+  await pick(page, 'Employee', 'E2E Allocation Person');
+  await pick(page, 'Type', 'Earned leave');
+  const start = page.getByRole('textbox', { name: 'From', exact: true });
+  await start.fill(from);
+  await start.blur();
+  // Said while the form is filled, and kept once saved.
+  await expect(page.getByRole('form')).toContainText(/Days left\s*24/);
+  await expect(page.getByRole('textbox', { name: 'Working days' })).toHaveValue('1');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/workforce\.action_leaves\/\d+$/);
+  await expect(page.getByRole('form')).toContainText(/Days left\s*24/);
+});

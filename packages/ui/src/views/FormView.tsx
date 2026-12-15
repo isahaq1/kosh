@@ -138,7 +138,9 @@ function relationFieldsOf(
       if (node.kind === 'lines') out.add(node.field);
       else if (node.kind === 'field') {
         const kind = fields[node.field]?.kind;
-        if (kind === 'one2many' || kind === 'many2many') out.add(node.field);
+        // Lines and tags, and values computed when read (a record's defaults leave both out).
+        if (kind === 'one2many' || kind === 'many2many' || fields[node.field]?.stored === false)
+          out.add(node.field);
       } else if (node.kind === 'group') walk(node.children);
       else if (node.kind === 'notebook') for (const page of node.pages) walk(page.children);
     }
@@ -540,6 +542,11 @@ export function FormView({
         : [],
     );
   const [changes, setChanges] = useState<Values>(proposedChanges);
+  /**
+   * What the last onchange computed for read-only fields (a leave's days, a balance, totals): shown over the record
+   * while it is edited, never sent; gone once the changes are (saved or discarded).
+   */
+  const [derived, setDerived] = useState<Values>({});
   /** The latest onchange request: older answers are ignored. */
   const onchangeSequence = useRef(0);
   /**
@@ -569,7 +576,14 @@ export function FormView({
   }, [recordId]);
 
   const record = loaded.data?.record;
-  const values = useMemo<Values>(() => ({ ...(record ?? {}), ...changes }), [record, changes]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: derived values live as long as the changes they follow
+  useEffect(() => {
+    if (Object.keys(changes).length === 0) setDerived({});
+  }, [changes, recordId]);
+  const values = useMemo<Values>(
+    () => ({ ...(record ?? {}), ...derived, ...changes }),
+    [record, derived, changes],
+  );
   const env = { uid, companyId };
   // RFC 0022 §3.4: the next step — the transitions the record may take now, and what blocks the others.
   const next = useQuery({
@@ -825,15 +839,14 @@ export function FormView({
         if (sequence !== onchangeSequence.current) return;
         unanswered.current = new Set();
         const assisted: Values = {};
-        // Computed values (display name, totals) come back too: shown, never written.
-        for (const [k, v] of Object.entries(result.values))
-          if (
-            !changed.includes(k) &&
-            k !== 'id' &&
-            fields[k]?.readonly !== true &&
-            JSON.stringify(draft[k] ?? null) !== JSON.stringify(v ?? null)
-          )
-            assisted[k] = v;
+        const computed: Values = {};
+        // Computed values (a leave's days, totals) come back too: shown, never written.
+        for (const [k, v] of Object.entries(result.values)) {
+          if (changed.includes(k) || k === 'id' || k === 'displayName') continue;
+          if (fields[k]?.readonly === true) computed[k] = v;
+          else if (JSON.stringify(draft[k] ?? null) !== JSON.stringify(v ?? null)) assisted[k] = v;
+        }
+        setDerived(computed);
         if (Object.keys(assisted).length > 0) setChanges((c) => ({ ...c, ...assisted }));
         setWarnings(result.warnings ?? []);
       })

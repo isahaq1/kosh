@@ -197,12 +197,13 @@ test('leave: working days checked, decided by the manager only, never by the per
   expect(made.status, JSON.stringify(made.json)).toBe(201);
   const id = made.json.id as number;
   expect((await call('POST', `${L}/${id}/transitions/submit`, 'rahim')).status).toBe(200);
-  // Not by himself, not by a colleague, not through the transition without the permission.
+  // Not by himself, not by a colleague, through the route or the transition.
   const decide = (as: string, decision: string) =>
     call('POST', `/api/v1/workforce/leaves/${id}/decide`, as, { decision });
   expect((await decide('rahim', 'approve')).status).toBe(403);
   expect((await decide('sumi', 'approve')).status).toBe(403);
-  expect((await call('POST', `${L}/${id}/transitions/approve`, 'dina')).status).toBe(403);
+  expect((await call('POST', `${L}/${id}/transitions/approve`, 'rahim')).status).not.toBe(200);
+  expect((await call('POST', `${L}/${id}/transitions/approve`, 'sumi')).status).not.toBe(200);
   // His manager sees it and approves it.
   expect((await call('GET', `${L}/${id}`, 'dina')).status).toBe(200);
   expect((await call('GET', `${L}/${id}`, 'sumi')).status).toBe(403);
@@ -453,6 +454,7 @@ test('the group’s fields (RFC 0032 §3.2): unit head, property, approvers; a l
   const decide = (as: string) =>
     call('POST', `/api/v1/workforce/leaves/${id}/decide`, as, { decision: 'approve' });
   expect((await decide('dina')).status).toBe(403);
+  expect((await call('POST', `${L}/${id}/transitions/approve`, 'dina')).status).not.toBe(200);
   expect((await call('GET', `${L}/${id}`, 'rahim')).status).toBe(200);
   const approved = await decide('rahim');
   expect(approved.status, JSON.stringify(approved.json)).toBe(200);
@@ -585,4 +587,108 @@ test('employee documents: kept by HR, read by their person only, announced once 
   expect(notices[1].text).toContain('rahim’s work permit (WP-1) expired on');
   expect(notices[2]).toMatchObject({ users: [users['rahim']], id: visa.id });
   expect(notices[2].text).toContain('Your visa (V-1) expires on');
+});
+
+test('leave allocations add to a type’s days for one person and year; days left on the form; the line manager decides from it', async () => {
+  const A = '/api/v1/models/hr.leave.allocation';
+  const E = '/api/v1/models/hr.employee';
+  // Kamal and his line manager Mira, both plain employees (the demo made Dina an HR manager).
+  const auth = host.server.auth;
+  if (auth === undefined) throw new Error('base is installed');
+  for (const login of ['kamal', 'mira'])
+    users[login] = await auth.createUser({
+      login,
+      name: login,
+      password: PASSWORD,
+      company,
+      companies: [company],
+      groups: ['hr.user'],
+    });
+  employees['mira'] = (
+    await call('POST', E, 'hana', { name: 'Mira', user: users['mira'] })
+  ).json.id;
+  employees['kamal'] = (
+    await call('POST', E, 'hana', {
+      name: 'Kamal',
+      user: users['kamal'],
+      manager: employees['mira'],
+    })
+  ).json.id;
+  const ask = (from: string, to: string, days: number) =>
+    call('POST', L, 'kamal', {
+      employee: employees['kamal'],
+      type: types['Casual leave'],
+      dateFrom: from,
+      dateTo: to,
+      days,
+    });
+  // A new form, before anything is chosen, has nothing to say.
+  const blank = await call('POST', `${L}/onchange`, 'kamal', { values: {}, changed: [] });
+  expect(blank.status, JSON.stringify(blank.json)).toBe(200);
+  // Ten working days of casual leave in January 2028 (Sunday 2 to Thursday 13): the year's ten.
+  const first = await ask('2028-01-02', '2028-01-13', 10);
+  expect(first.status, JSON.stringify(first.json)).toBe(201);
+  expect((await call('POST', `${L}/${first.json.id}/transitions/submit`, 'kamal')).status).toBe(
+    200,
+  );
+  // The form being filled says it too.
+  const filling = await call('POST', `${L}/onchange`, 'kamal', {
+    values: { employee: employees['kamal'], type: types['Casual leave'], dateFrom: '2028-01-16' },
+    changed: ['dateFrom'],
+  });
+  expect(filling.json.values).toMatchObject({ dateTo: '2028-01-16', days: 1 });
+  expect(Number(filling.json.values.daysLeft)).toBe(0);
+  const second = await ask('2028-01-16', '2028-01-16', 1);
+  expect(second.status, JSON.stringify(second.json)).toBe(201);
+  const daysLeft = async (id: number, as = 'kamal') =>
+    (await call('GET', `${L}/${id}?fields=daysLeft`, as)).json.daysLeft;
+  expect(Number(await daysLeft(first.json.id))).toBe(10);
+  expect(Number(await daysLeft(second.json.id))).toBe(0);
+  expect((await call('POST', `${L}/${second.json.id}/transitions/submit`, 'kamal')).status).toBe(
+    422,
+  );
+
+  // Only HR gives days; three more for Kamal in 2028.
+  const give = { employee: employees['kamal'], type: types['Casual leave'], year: 2028, days: 3 };
+  expect((await call('POST', A, 'kamal', give)).status).toBe(403);
+  expect((await call('POST', A, 'mira', give)).status).toBe(403);
+  expect((await call('POST', A, 'hana', { ...give, days: 0 })).status).toBe(422);
+  const allocation = await call('POST', A, 'hana', { ...give, note: 'Worked the fair' });
+  expect(allocation.status, JSON.stringify(allocation.json)).toBe(201);
+  // Read by the person and their manager, not by a colleague.
+  expect((await call('GET', `${A}/${allocation.json.id}`, 'kamal')).status).toBe(200);
+  expect((await call('GET', `${A}/${allocation.json.id}`, 'mira')).status).toBe(200);
+  expect((await call('GET', `${A}/${allocation.json.id}`, 'sumi')).status).toBe(403);
+
+  expect(Number(await daysLeft(second.json.id))).toBe(3);
+  expect(Number(await daysLeft(second.json.id, 'mira'))).toBe(3); // the same to his manager
+  expect((await call('POST', `${L}/${second.json.id}/transitions/submit`, 'kamal')).status).toBe(
+    200,
+  );
+  const balance = await call('GET', '/api/v1/workforce/balance?year=2028', 'kamal');
+  expect(balance.status, JSON.stringify(balance.json)).toBe(200);
+  expect(balance.json.types.find((t: Json) => t.name === 'Casual leave')).toMatchObject({
+    allowed: 13,
+    waiting: 11,
+    left: 2,
+  });
+
+  // Mira, his line manager (he has no leave approver), decides from the form's buttons; he does not.
+  expect(
+    (await call('POST', `${L}/${first.json.id}/transitions/approve`, 'kamal')).status,
+  ).not.toBe(200);
+  const approved = await call('POST', `${L}/${first.json.id}/transitions/approve`, 'mira');
+  expect(approved.status, JSON.stringify(approved.json)).toBe(200);
+  const refused = await call('POST', `${L}/${second.json.id}/transitions/refuse`, 'mira');
+  expect(refused.status, JSON.stringify(refused.json)).toBe(200);
+  expect((await call('GET', `${L}/${second.json.id}?fields=state`, 'kamal')).json.state).toBe(
+    'refused',
+  );
+
+  // Archived, an allocation no longer counts.
+  expect(
+    (await call('PATCH', `${A}/${allocation.json.id}`, 'hana', { active: false })).status,
+  ).toBe(200);
+  const after = await call('GET', '/api/v1/workforce/balance?year=2028', 'kamal');
+  expect(after.json.types.find((t: Json) => t.name === 'Casual leave').allowed).toBe(10);
 });

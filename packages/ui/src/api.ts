@@ -77,6 +77,8 @@ export interface ViewField {
   readonly label: string;
   readonly required: boolean;
   readonly readonly: boolean;
+  /** Computed and not stored: a record's default fields leave it out, so the form asks for it. */
+  readonly stored?: false;
   readonly help?: string;
   readonly target?: string;
   readonly options?: readonly { readonly value: string; readonly label: string }[];

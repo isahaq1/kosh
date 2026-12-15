@@ -36,6 +36,8 @@ export interface ViewField {
   readonly label: string;
   readonly required: boolean;
   readonly readonly: boolean;
+  /** Computed and not stored (a leave's days left): a record's default fields leave it out, so it is asked for. */
+  readonly stored?: false;
   readonly target?: string;
   readonly options?: readonly { readonly value: string; readonly label: string }[];
 }
@@ -403,6 +405,7 @@ function describe(env: Env, model: ApiModel, field: ApiField): ViewField {
     ...(field.help === null ? {} : { help: field.help }),
     // Field-level only: the UI combines it with `operations` (create for new records, write for existing ones).
     readonly: field.readonly || !env.access.canField(model.name as never, field.key, 'write'),
+    ...(field.stored ? {} : { stored: false as const }),
     ...(field.target === null ? {} : { target: field.target }),
     ...(field.options === null
       ? {}

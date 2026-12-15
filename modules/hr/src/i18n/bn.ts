@@ -20,6 +20,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Advance asked': 'চাওয়া অগ্রিম',
   Air: 'আকাশপথ',
   'An advance is not negative.': 'অগ্রিম ঋণাত্মক হয় না।',
+  'An allocation gives or takes away some days.': 'বরাদ্দে কিছু দিন দেওয়া বা কেটে নেওয়া হয়।',
   'An IANA time zone (Asia/Dhaka, Asia/Kolkata): the person’s working hours and reminders follow it.':
     'একটি IANA সময় অঞ্চল (Asia/Dhaka, Asia/Kolkata): ব্যক্তির কর্মঘণ্টা ও রিমাইন্ডার এটি অনুসরণ করে।',
   Approve: 'অনুমোদন করুন',
@@ -56,6 +57,10 @@ export const bn: Readonly<Record<string, string>> = {
   Country: 'দেশ',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',
+  Days: 'দিন',
+  'Days given on top of the type’s days per year; a negative number takes days away.':
+    'ধরনের বছরের দিনের ওপর বাড়তি দেওয়া দিন; ঋণাত্মক সংখ্যা দিন কেটে নেয়।',
+  'Days left': 'বাকি দিন',
   'Days of leave': 'ছুটির দিন',
   'Days per year': 'বছরে দিন',
   'Decides this person’s leave beside HR managers.':
@@ -91,8 +96,8 @@ export const bn: Readonly<Record<string, string>> = {
   'Fixed term': 'নির্দিষ্ট মেয়াদি',
   'For a month, a day or an hour, as *Paid* says.':
     'এক মাস, এক দিন বা এক ঘণ্টার জন্য — *পরিশোধ* যেমন বলে।',
-  'For half a day, give one date and say which half.':
-    'অর্ধদিবসের জন্য একটি তারিখ দিন এবং কোন অর্ধেক তা বলুন।',
+  'For half a day, give one date and say which half. Days left is the balance of the type before this request.':
+    'আধা দিনের জন্য একটি তারিখ দিন এবং কোন অর্ধেক তা বলুন। বাকি দিন হলো এই অনুরোধের আগে এই ধরনের ব্যালান্স।',
   'For leave of half a day: which half. The leave is then for one date and takes half a day from the balance.':
     'অর্ধদিবস ছুটির জন্য: কোন অর্ধেক। তখন ছুটি একটি তারিখের জন্য হয় এবং ব্যালেন্স থেকে অর্ধেক দিন কাটে।',
   From: 'থেকে',
@@ -119,6 +124,8 @@ export const bn: Readonly<Record<string, string>> = {
   Joined: 'যোগদান',
   'Joined by month': 'মাস অনুযায়ী যোগদান',
   Leave: 'ছুটি',
+  'Leave allocation': 'ছুটি বরাদ্দ',
+  'Leave allocations': 'ছুটি বরাদ্দ',
   'Leave approver': 'ছুটি অনুমোদনকারী',
   'Leave days by person': 'ব্যক্তি অনুযায়ী ছুটির দিন',
   'Leave days taken': 'নেওয়া ছুটির দিন',
@@ -138,6 +145,8 @@ export const bn: Readonly<Record<string, string>> = {
   Note: 'নোট',
   'Note of the decision': 'সিদ্ধান্তের নোট',
   Number: 'নম্বর',
+  'Of this type, before this request: the year’s days and the person’s allocations, less what else is waiting or approved. Empty when the type keeps no yearly balance (unpaid leave, or leave that accrues: see its balance).':
+    'এই ধরনের, এই অনুরোধের আগে: বছরের দিন ও ব্যক্তির বরাদ্দ, অপেক্ষমাণ বা অনুমোদিত অন্য ছুটি বাদে। ধরনটির বার্ষিক ব্যালান্স না থাকলে খালি (বিনা বেতনে ছুটি, বা জমা হওয়া ছুটি: তার ব্যালান্স দেখুন)।',
   Other: 'অন্যান্য',
   Overview: 'সারসংক্ষেপ',
   'Own vehicle': 'নিজের গাড়ি',
@@ -180,11 +189,14 @@ export const bn: Readonly<Record<string, string>> = {
   Tags: 'ট্যাগ',
   Team: 'দল',
   'The afternoon': 'বিকেল',
+  'The calendar year the days are for.': 'যে পঞ্জিকা বছরের জন্য দিনগুলো।',
   'The country or authority that issued it.': 'যে দেশ বা কর্তৃপক্ষ এটি ইস্যু করেছে।',
   'The country whose labour law the type follows, as its two-letter code (BD, IN); empty: any.':
     'যে দেশের শ্রম আইন এই ধরন অনুসরণ করে, দুই অক্ষরের কোডে (BD, IN); খালি: যেকোনো।',
   'The days and hours this person works; empty: the company’s calendar. Leave counts its working days.':
     'এই ব্যক্তি যে দিন ও সময়ে কাজ করেন; খালি: কোম্পানির ক্যালেন্ডার। ছুটি এর কর্মদিবস গোনে।',
+  'The days count on top of the type’s days per year for this person and year; a negative number takes days away. A type with 0 days per year is then given only by allocation. Archive an allocation to stop counting it.':
+    'এই ব্যক্তি ও বছরের জন্য দিনগুলো ধরনের বছরের দিনের ওপর গোনা হয়; ঋণাত্মক সংখ্যা দিন কেটে নেয়। বছরে ০ দিনের ধরন তখন কেবল বরাদ্দে দেওয়া হয়। বরাদ্দ আর না গুনতে সেটি আর্কাইভ করুন।',
   'The document is *expiring* from this many days before its last day: the person and their manager are told then.':
     'শেষ দিনের এত দিন আগে থেকে নথিটির *মেয়াদ শেষ হচ্ছে*: তখন ব্যক্তি ও তাঁর ম্যানেজারকে জানানো হয়।',
   'The document’s own number.': 'নথির নিজস্ব নম্বর।',
@@ -205,6 +217,8 @@ export const bn: Readonly<Record<string, string>> = {
     'অনুরোধের ভেতরে ব্যক্তির ক্যালেন্ডারের কর্মদিবস: হাজিরায় যেগুলো হোম অফিস হিসেবে গণ্য হয়।',
   'The working days of the person’s calendar inside the tour: what Attendance counts as on tour.':
     'ট্যুরের ভেতরে ব্যক্তির ক্যালেন্ডারের কর্মদিবস: হাজিরায় যা ট্যুরে হিসেবে গোনা হয়।',
+  'The year of an allocation is a calendar year, such as 2026.':
+    'বরাদ্দের বছর একটি পঞ্জিকা বছর, যেমন ২০২৬।',
   'This person already has a tour or approved leave on some of these days.':
     'এই দিনগুলোর কয়েকটিতে এই ব্যক্তির আগে থেকেই ট্যুর বা অনুমোদিত ছুটি আছে।',
   'This person already has home office, a tour or approved leave on some of these days.':
@@ -247,6 +261,7 @@ export const bn: Readonly<Record<string, string>> = {
   Why: 'কেন',
   'Why it was refused or cancelled (needed), or a word with the approval.':
     'কেন প্রত্যাখ্যান বা বাতিল হয়েছে (আবশ্যক), অথবা অনুমোদনের সাথে একটি কথা।',
+  'Why these days were given or taken away.': 'এই দিনগুলো কেন দেওয়া বা কেটে নেওয়া হলো।',
   'Work email': 'অফিসের ইমেইল',
   'Work mobile': 'অফিসের মোবাইল',
   'Work permit': 'ওয়ার্ক পারমিট',
@@ -254,10 +269,11 @@ export const bn: Readonly<Record<string, string>> = {
   Workforce: 'ওয়ার্কফোর্স',
   'Working calendar': 'কর্ম-ক্যালেন্ডার',
   'Working days': 'কর্মদিবস',
+  Year: 'বছর',
   'Your own home-office request is decided by someone else; others’ by an HR manager or their leave approver.':
     'আপনার নিজের হোম অফিসের অনুরোধ অন্য কেউ সিদ্ধান্ত দেন; অন্যদেরটি এইচআর ম্যানেজার বা তাদের ছুটি অনুমোদনকারী।',
-  'Your own leave is decided by someone else; others’ by an HR manager or their leave approver.':
-    'আপনার নিজের ছুটির সিদ্ধান্ত অন্য কেউ নেন; অন্যদেরটা এইচআর ব্যবস্থাপক বা তাঁদের ছুটি অনুমোদনকারী।',
+  'Your own leave is decided by someone else; others’ by an HR manager, their leave approver or else their manager.':
+    'আপনার নিজের ছুটির সিদ্ধান্ত অন্য কেউ নেন; অন্যদেরটা এইচআর ব্যবস্থাপক, তাদের ছুটি অনুমোদনকারী বা না থাকলে তাদের ব্যবস্থাপক।',
   'Your own tour is decided by someone else; others’ by an HR manager or their leave approver.':
     'আপনার নিজের ট্যুরের সিদ্ধান্ত অন্য কেউ নেন; অন্যদের ট্যুরের সিদ্ধান্ত নেন এইচআর ম্যানেজার বা তাঁদের ছুটি অনুমোদনকারী।',
 };

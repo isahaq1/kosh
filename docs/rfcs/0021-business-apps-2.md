@@ -306,7 +306,27 @@ reviewed steps.
   reading their own only and changing nothing, others refused, HR alone refreshing, announcements once and again after
   a renewal, the events and notices to the person and their manager. E2E (apps): HR adds an expiring document; it is
   marked expiring and counted on the employee.
-- **Next for Workforce**: allocations per person and *Approve* / *Refuse* for line managers on the leave form.
+- **Next for Workforce**: allocations per person and *Approve* / *Refuse* for line managers on the leave form (done: part 2).
+
+## Implementation notes (2026-12-15): Workforce, step 2 part 2 — allocations and the line manager's decision
+
+- **`hr.leave.allocation`**: a person, a leave type, a year and days (a decimal; negative takes away), why;
+  archivable. HR managers keep them; the person, their line manager and their leave approver read them (record rules).
+  Added to the type's days per year by the balance check and the balance route; a type with 0 days per year is given
+  only by allocation.
+- **`hr.leave.leftOf()`**, a method beside `overBalance()` (which now uses it): each request's days left of its type
+  before it, read as the user — never elevated, so a read-only form's GET computes it; whoever reads a request reads
+  the person's other requests and allocations. `hr_accrual` overrides it to say nothing for types with a plan (their
+  balance is the plan's projection). **Days left** on the leave form, a non-stored computed field.
+- **The line manager decides from the form**: the `approve` / `refuse` guard and the approver rule follow the decide
+  route — the leave approver, else the line manager, or HR — never the person.
+- **Forms show computed values**: views serve `stored: false` for fields computed when read, and the form asks for
+  them with the lines; values an onchange computes for read-only fields are shown while editing, never sent. Before,
+  a leave's *Days of leave* stayed at 0 until saved, and a non-stored field showed nothing at all.
+- **Tests**: on real PostgreSQL — a blank form's onchange, days left while filling and once saved (to the person and
+  to their manager), the balance refused then allowed by an allocation, only HR allocating, zero refused, reading by
+  person and manager only, the line manager approving and refusing through the transitions, the person not, archived
+  allocations not counted. E2E (apps): HR gives four days; a new request's form shows 24 left, kept once saved.
 
 ## Implementation notes (2026-12-13): Hiring, step 2 part 1 — interviews in Agenda
 

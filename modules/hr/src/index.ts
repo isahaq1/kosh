@@ -16,6 +16,7 @@ import { audit, HttpProblem, type ModuleContext } from '@kosh/server';
 import type { Env } from '@kosh/server/orm';
 import { action, calendar, form, hierarchy, kanban, list, search } from '@kosh/views';
 import { worktime } from '@kosh/worktime';
+import { allocatedDays, HrLeaveAllocation } from './allocations.js';
 import { hrDemo } from './demo.js';
 import { HrEmployeeDocument, refreshEmployeeDocuments } from './documents.js';
 import {
@@ -220,6 +221,15 @@ function registerWorkforceRoutes(context: ModuleContext): void {
         'name',
         'daysPerYear',
       ]);
+      // The person's allocations for the year add to (or take from) each type's days.
+      const allocated = await allocatedDays(
+        env,
+        types.map((t) => ({
+          employee: employee['id'] as number,
+          type: t['id'] as number,
+          year,
+        })),
+      );
       return {
         employee: { id: employee['id'], name: employee['name'] },
         year,
@@ -231,7 +241,11 @@ function registerWorkforceRoutes(context: ModuleContext): void {
           const waiting = mine
             .filter((l) => l['state'] === 'submitted')
             .reduce((s, l) => s + Number(l['days']), 0);
-          const allowed = t['daysPerYear'] === null ? null : Number(t['daysPerYear']);
+          const allowed =
+            t['daysPerYear'] === null
+              ? null
+              : Number(t['daysPerYear']) +
+                (allocated.get(`${employee['id']}:${t['id']}:${year}`) ?? 0);
           return {
             type: t['id'],
             name: t['name'],
@@ -432,6 +446,18 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
       ],
     },
     {
+      key: 'hr_leave_allocation',
+      model: 'hr.leave.allocation',
+      label: 'Leave allocations',
+      columns: [
+        { header: 'Employee', field: 'employee' },
+        { header: 'Leave type', field: 'type' },
+        { header: 'Year', field: 'year' },
+        { header: 'Days', field: 'days' },
+        { header: 'Why', field: 'note' },
+      ],
+    },
+    {
       key: 'hr_leave_type',
       model: 'hr.leave.type',
       label: 'Leave type',
@@ -574,6 +600,10 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
       label: 'Employee documents',
       views: ['list', 'calendar', 'form'],
     }),
+    'workforce.action_allocations': action(HrLeaveAllocation, {
+      label: 'Leave allocations',
+      views: ['list', 'form'],
+    }),
     'workforce.action_departments': action(HrDepartment, {
       label: 'Departments',
       views: ['list', 'form', 'hierarchy'],
@@ -606,6 +636,13 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
       parent: 'workforce.root',
       label: 'Leave',
       action: 'workforce.action_leaves',
+      sequence: 2,
+    },
+    {
+      id: 'workforce.allocations',
+      parent: 'workforce.root',
+      label: 'Leave allocations',
+      action: 'workforce.action_allocations',
       sequence: 2,
     },
     {
@@ -770,6 +807,22 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
         ]),
       ],
       chatter: true,
+    })),
+    'hr.leave.allocation.list': list(HrLeaveAllocation, {
+      columns: ['employee', 'type', 'year', 'days', 'note'],
+      defaultOrder: ['year desc'],
+      decorations: { danger: { days: { lt: 0 } } },
+    }),
+    'hr.leave.allocation.form': form(HrLeaveAllocation, (k) => ({
+      header: { buttons: [] },
+      sheet: [
+        k.group('main', ['employee', 'type', 'year', 'days']),
+        k.group('why', ['note'], {
+          columns: 1,
+          description:
+            'The days count on top of the type’s days per year for this person and year; a negative number takes days away. A type with 0 days per year is then given only by allocation. Archive an allocation to stop counting it.',
+        }),
+      ],
     })),
     'hr.employee.document.list': list(HrEmployeeDocument, {
       columns: [
@@ -1004,8 +1057,9 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
       },
       sheet: [
         k.group('main', ['employee', 'type', 'state']),
-        k.group('when', ['dateFrom', 'dateTo', 'days', 'half', 'daysTaken'], {
-          description: 'For half a day, give one date and say which half.',
+        k.group('when', ['dateFrom', 'dateTo', 'days', 'half', 'daysTaken', 'daysLeft'], {
+          description:
+            'For half a day, give one date and say which half. Days left is the balance of the type before this request.',
         }),
         k.group('why', ['reason'], { columns: 1 }),
       ],
@@ -1071,6 +1125,14 @@ export const hr: ReturnType<typeof defineModule> = defineModule({
     'hr.department': search(HrDepartment, { fields: ['name'] }),
     'hr.job': search(HrJob, { fields: ['name'], groupBy: ['department'] }),
     'hr.leave.type': search(HrLeaveType, { fields: ['name'] }),
+    'hr.leave.allocation': search(HrLeaveAllocation, {
+      fields: ['employee.name', 'note'],
+      filters: {
+        mine: { label: 'Mine', domain: { 'employee.user': { $env: 'uid' } } },
+        team: { label: 'My team', domain: { 'employee.manager.user': { $env: 'uid' } } },
+      },
+      groupBy: ['employee', 'type', 'year'],
+    }),
     'hr.contract.type': search(HrContractType, { fields: ['name', 'code'] }),
     'hr.employee.tag': search(HrEmployeeTag, { fields: ['name'] }),
   },

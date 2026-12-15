@@ -1520,6 +1520,37 @@ export const LeaveByAccrual = extendModel('hr.leave', {
         return [...byYear];
       });
     },
+    /**
+     * For a type with a plan the year's days do not apply: nothing is said (the balance is the plan's, projected
+     * by the accrual, which a read-only form cannot run).
+     */
+    leftOf: async function (
+      this: unknown,
+      next: () => Promise<Record<number, number | null>>,
+    ): Promise<Record<number, number | null>> {
+      const leaves = this as Records<'hr.leave'>;
+      const out = await next();
+      const accrued = new Set(
+        (
+          await (
+            await leaves.env.model('hr.accrual.plan').search({
+              where: {
+                type: {
+                  in: [...leaves]
+                    .map((l) => l.type?.id)
+                    .filter((t) => typeof t === 'number') as never,
+                },
+                active: true,
+              } as never,
+            })
+          ).load(['type'])
+        )
+          .read(['type'])
+          .map((p) => p['type']),
+      );
+      for (const l of leaves) if (accrued.has(l.type?.id)) out[l.id] = null;
+      return out;
+    },
   },
 });
 

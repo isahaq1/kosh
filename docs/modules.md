@@ -669,6 +669,22 @@ line manager get a notification in their own language — once per document and 
 a new record (archive the old), or its new date is told of again. An Automation rule on the event can tell HR as
 well. The overview counts what is expiring or expired; an employee shows *Documents expiring* as a tile.
 
+#### Leave allocations and who decides (RFC 0021, Workforce step 2)
+
+**Workforce › Leave allocations** gives one person days of a leave type for a calendar year, on top of the type's
+*days per year* — or takes days away with a negative number (a part-time contract, someone who joined late). A type
+with 0 days per year is then given only by allocation; one without days per year (unpaid leave) keeps no balance.
+HR managers keep allocations (an import template too); the person, their line manager and their leave approver read
+them; archived, an allocation no longer counts. The balance check at submission and `GET /api/v1/workforce/balance`
+count them.
+
+The leave form shows **Days left**: the type's days and the allocations for the year the leave starts in, less what
+else is waiting or approved — while the form is filled and once saved. For a type that accrues (`hr_accrual`) the
+plan decides and the field stays empty.
+
+**Approve** and **Refuse** on the leave form are for the person's leave approver, or — when they have none — their
+line manager, and for HR managers; never for the person asking. The decide route follows the same rule.
+
 #### The depot's screens (RFC 0032 §3.3)
 
 **My operations** (Stockroom's first menu, `GET /api/v1/stockroom/operations`): a card per warehouse and kind of

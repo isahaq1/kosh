@@ -123,6 +123,17 @@ export async function hrDemo(ctx: DemoContext): Promise<string> {
         expiresOn: ctx.date(35),
       },
     ] as never);
+    // Sumi carried five days of earned leave over from last year.
+    const earned = await idByName(env as never, 'hr.leave.type', 'Earned leave');
+    await env.model('hr.leave.allocation').create([
+      {
+        employee: sumi as never,
+        type: earned as never,
+        year: Number(String(ctx.date(0)).slice(0, 4)),
+        days: '5',
+        note: 'Carried over from last year',
+      },
+    ] as never);
   });
   // Tours and home office: asked by the person, decided by Dina, their manager.
   const asked = await ctx.as(RAHIM, async (raw) => {
@@ -208,5 +219,5 @@ export async function hrDemo(ctx: DemoContext): Promise<string> {
     ]);
     await env.model('hr.leave').browse(made.ids).submit();
   });
-  return 'Workforce: 2 departments with their approvers, 4 positions, 3 tags, 3 employees, a leave request waiting, 2 tours and 2 home-office requests (one of each approved), 2 employee documents (a work permit expiring).';
+  return 'Workforce: 2 departments with their approvers, 4 positions, 3 tags, 3 employees, a leave request waiting, 2 tours and 2 home-office requests (one of each approved), 2 employee documents (a work permit expiring), a leave allocation.';
 }
