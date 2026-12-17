@@ -517,7 +517,7 @@ function TimeGrid(p: {
                     >
                       <span className="block truncate font-medium">{p.title(r)}</span>
                       {span === null ? null : (
-                        <span className="block truncate opacity-80">
+                        <span className="block truncate">
                           {p.timeLabel(span.start)} – {p.timeLabel(span.end)}
                         </span>
                       )}
