@@ -832,6 +832,7 @@ async function decideAndRun(
           postMessage(su, context.chatter, change.model, change.id, {
             kind: 'note',
             text: `Rule "${rule.name}": ${outcomes.map((o) => o.detail ?? o.kind).join(', ')}`,
+            authorName: `Rule: ${rule.name}`,
           }).then(() => undefined),
       );
     await finish({ state: 'done', outcomes });

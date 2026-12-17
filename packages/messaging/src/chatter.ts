@@ -560,7 +560,11 @@ async function contentOf(
   return { text: text.trim() === '' ? '🖼' : text, body, rich: true, users };
 }
 
-/** Posts a message or a note on a record; the author follows the record from then on. */
+/**
+ * Posts a message or a note on a record; the author follows the record from then on. Posted by the system (a
+ * `bootstrap` scope, such as an automation rule's log), the message has no author, follows nobody and is signed
+ * `authorName` — which people's requests cannot set, as they always have a user.
+ */
 export async function postMessage(
   env: Env,
   context: ChatterContext,
@@ -571,9 +575,11 @@ export async function postMessage(
     readonly text?: unknown;
     readonly html?: unknown;
     readonly attachments?: unknown;
+    readonly authorName?: string | undefined;
   },
 ): Promise<MessageItem> {
   needMessaging(env);
+  const person = env.uid > 0;
   const kind = input.kind ?? 'note';
   if (kind !== 'comment' && kind !== 'note')
     refuse(400, 'invalid-body', 'Invalid message', "kind is 'comment' or 'note'.");
@@ -616,7 +622,8 @@ export async function postMessage(
       resModel: model,
       resId: id,
       kind,
-      author: env.uid,
+      author: person ? env.uid : null,
+      authorName: person ? null : (input.authorName ?? null),
       text,
       body,
       rich,
@@ -624,14 +631,14 @@ export async function postMessage(
       attachments: { set: files },
     },
   ]);
-  await ensureFollower(env, model, id, env.uid);
+  if (person) await ensureFollower(env, model, id, env.uid);
   const [row] = (await load(created, MESSAGE_KEYS)).read(['id', ...MESSAGE_KEYS]);
   await env.emit('mail.message.posted', {
     model,
     id,
     message: row?.['id'],
     kind,
-    author: env.uid,
+    author: person ? env.uid : null,
     mentions: [...users.keys()],
     preview: plainText(text, users).slice(0, 200),
   });

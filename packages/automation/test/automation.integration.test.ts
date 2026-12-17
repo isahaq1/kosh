@@ -310,6 +310,24 @@ test('created: a note and a field set as the actor, once; a second poll adds not
   await ok('PATCH', `/api/v1/models/automation.rule/${r.id}`, 'admin', { enabled: false });
 });
 
+test('logOnRecord: the run is noted on the record, signed by the rule, and the run is done', async () => {
+  const r = await rule({
+    name: 'Logged',
+    logOnRecord: true,
+    actions: [{ kind: 'note', text: 'Seen {{name}}' }],
+  });
+  const id = await deal('rahim', { name: 'Deal L' });
+  expect(await poll()).toBe(1);
+  const runs = await runsOf(r.id);
+  expect(runs[0]).toMatchObject({ state: 'done', targetId: id });
+  const chatter = await ok('GET', `/api/v1/chatter/crm.deal/${id}`, 'rahim');
+  const log = chatter.items.find(
+    (i: Json) => i.type === 'message' && String(i.body).includes('Rule &quot;Logged&quot;'),
+  ) as Json | undefined;
+  expect(log).toMatchObject({ author: null, authorName: 'Rule: Logged', kind: 'note' });
+  await ok('PATCH', `/api/v1/models/automation.rule/${r.id}`, 'admin', { enabled: false });
+});
+
 test('updated: watched tracked fields, from / to values, a condition; an untracked field through the change feed', async () => {
   await pollFeed(); // the changes of the earlier tests
   const r = await rule({
