@@ -41,6 +41,9 @@ export const purchase = defineModule({
 - Field keys are **compile-time checked** against the model handle (`list(PurchaseOrder, { columns: ['nmae'] })` is a
   type error). Transitions, relation paths, line columns, group-by fields and view ids are checked **when the server
   starts**: a broken view stops the server, it never breaks a screen.
+- Header buttons: `primary` is the step the row and the phone bar lead with; `confirm` asks first; `more: true` puts a
+  rarer step in the record's "⋯" menu instead of the row (a sales order's Lock, Unlock, Cancel and Set to quotation),
+  where it runs and is checked exactly like a button and the palette still finds it.
 - `readonlyWhen` / `visibleWhen` are Shutro domains. The browser evaluates the ones it can (the record's own values;
   `holds()` / `evaluate()` in `@kosh/views`); the server re-checks every write anyway.
 - Every node has an id (fields: their key; groups, pages, buttons: the id given), the anchor for extensions.

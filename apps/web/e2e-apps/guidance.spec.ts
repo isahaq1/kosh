@@ -47,4 +47,16 @@ test('a quotation: what blocks Confirm, then the next step offered and taken', a
   await expect(ready).toBeVisible();
   await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByRole('button', { name: /^State: Sales order/ })).toBeVisible();
+  // The rarer steps live in the record's menu, not in the row (`more: true`), and run from there as from a button.
+  const actions = page.getByRole('toolbar', { name: 'Record actions' });
+  await expect(actions.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
+  await expect(actions.getByRole('button', { name: 'Lock', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Lock' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Cancel' }).click();
+  await expect(page.getByText('Cancel this order?')).toBeVisible();
+  await page.getByRole('button', { name: 'Yes' }).click();
+  await expect(page.getByRole('button', { name: /^State: Cancelled/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Set to quotation' })).toBeVisible();
 });

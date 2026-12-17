@@ -28,6 +28,7 @@ import {
   PanelRight,
   Plus,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import { type ReactElement, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -1136,6 +1137,14 @@ export function FormView({
       visible(b.visibleWhen)
     );
   });
+  // Rarer steps (`more: true`) go into the record's "⋯" menu; the row keeps the everyday ones.
+  const moreButtons = buttons.filter((b) => b.more === true);
+  const rowButtons = buttons.filter((b) => b.more !== true);
+  const runButton = (b: ButtonNode): void => {
+    if (b.open !== undefined) openNew(b.open);
+    else if (b.confirm === undefined) transition.mutate(b.transition ?? '');
+    else setConfirming(b);
+  };
   // The rail (RFC 0018 §4.2): the summary (the view's `summary` fields, else its `totals` group), the record's
   // details, and the timeline.
   const totalsGroup =
@@ -1467,7 +1476,8 @@ export function FormView({
             >
               <PanelRight className="rtl:-scale-x-100" aria-hidden />
             </Button>
-            {!isNew && (served.operations.unlink || served.operations.create) ? (
+            {!isNew &&
+            (served.operations.unlink || served.operations.create || moreButtons.length > 0) ? (
               <Menu>
                 <MenuTrigger asChild>
                   <Button
@@ -1477,6 +1487,7 @@ export function FormView({
                     aria-label={t('views.actions')}
                     // The palette lists what this menu holds (RFC 0033 §3.6).
                     data-kosh-record-menu-items={JSON.stringify([
+                      ...moreButtons.map((b) => b.label ?? b.transition ?? b.id),
                       ...(served.operations.create ? [t('views.duplicate')] : []),
                       ...(served.operations.unlink ? [t('views.delete')] : []),
                     ])}
@@ -1485,6 +1496,16 @@ export function FormView({
                   </Button>
                 </MenuTrigger>
                 <MenuContent>
+                  {moreButtons.map((b) => (
+                    <MenuItem
+                      key={b.id}
+                      disabled={transition.isPending}
+                      onSelect={() => runButton(b)}
+                    >
+                      <Zap className="size-4" aria-hidden />
+                      {b.label ?? b.transition ?? b.id}
+                    </MenuItem>
+                  ))}
                   {served.operations.create ? (
                     <MenuItem disabled={duplicate.isPending} onSelect={() => duplicate.mutate()}>
                       <Copy className="size-4" aria-hidden />
@@ -1601,7 +1622,7 @@ export function FormView({
               </Alert>
             )}
 
-            {buttons.length === 0 &&
+            {rowButtons.length === 0 &&
             (isNew || (Print === undefined && Send === undefined)) ? null : (
               <div
                 role="toolbar"
@@ -1631,7 +1652,7 @@ export function FormView({
                   />
                 )}
                 <div className="contents">
-                  {buttons.map((b, i) => (
+                  {rowButtons.map((b, i) => (
                     <Explain
                       key={b.id}
                       model={model}
@@ -1645,19 +1666,13 @@ export function FormView({
                         size="sm"
                         variant={
                           b.primary === true ||
-                          (i === 0 && !buttons.some((x) => x.primary === true))
+                          (i === 0 && !rowButtons.some((x) => x.primary === true))
                             ? 'primary'
                             : 'secondary'
                         }
                         busy={transition.isPending && transition.variables === b.transition}
                         data-kosh-record-action={b.label ?? b.transition ?? b.id}
-                        onClick={() =>
-                          b.open !== undefined
-                            ? openNew(b.open)
-                            : b.confirm === undefined
-                              ? transition.mutate(b.transition ?? '')
-                              : setConfirming(b)
-                        }
+                        onClick={() => runButton(b)}
                       >
                         {b.label ?? b.transition ?? b.id}
                       </Button>
@@ -1668,7 +1683,7 @@ export function FormView({
             )}
 
             {/* Phones (RFC 0033 §3.7): the next step — and Save, with changes — stay under the thumb. */}
-            {isNew || (buttons.length === 0 && !dirty) || locked ? null : (
+            {isNew || (rowButtons.length === 0 && !dirty) || locked ? null : (
               <div
                 data-kosh-action-bar
                 className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t bg-background/95 px-3 py-2 backdrop-blur sm:hidden"
@@ -1679,20 +1694,14 @@ export function FormView({
                   </Button>
                 ) : null}
                 {(() => {
-                  const main = buttons.find((x) => x.primary === true) ?? buttons[0];
+                  const main = rowButtons.find((x) => x.primary === true) ?? rowButtons[0];
                   return main === undefined ? null : (
                     <Button
                       type="button"
                       variant={dirty ? 'secondary' : 'primary'}
                       className="flex-1"
                       busy={transition.isPending && transition.variables === main.transition}
-                      onClick={() =>
-                        main.open !== undefined
-                          ? openNew(main.open)
-                          : main.confirm === undefined
-                            ? transition.mutate(main.transition ?? '')
-                            : setConfirming(main)
-                      }
+                      onClick={() => runButton(main)}
                     >
                       {main.label ?? main.transition ?? main.id}
                     </Button>

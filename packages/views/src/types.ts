@@ -123,6 +123,11 @@ export interface ButtonNode {
   readonly visibleWhen?: Condition;
   /** Ask for confirmation first. */
   readonly confirm?: string;
+  /**
+   * A rarer step: shown in the record's "⋯" menu instead of the button row, so the row keeps the steps people take
+   * every day (Lock, Cancel, Set to quotation on an order). Run and checked exactly like any other button.
+   */
+  readonly more?: boolean;
 }
 
 interface ViewBase {
