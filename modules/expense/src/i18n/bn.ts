@@ -50,7 +50,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Checked when the report is submitted.': 'প্রতিবেদন জমা দেওয়ার সময় যাচাই করা হয়।',
   Claimed: 'দাবি করা',
   'Claimed as': 'যেভাবে দাবি',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Configuration: 'কনফিগারেশন',
   'Covered by the expenses of submitted and approved reports.':
     'জমা দেওয়া ও অনুমোদিত প্রতিবেদনের খরচে সমন্বিত।',
@@ -81,7 +81,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Expense reports': 'খরচের প্রতিবেদনসমূহ',
   Expenses: 'খরচ',
   'Expenses paid by the employee are reimbursed; company-card expenses only booked.':
-    'কর্মীর পরিশোধ করা খরচ ফেরত দেওয়া হয়; প্রতিষ্ঠানের কার্ডের খরচ শুধু হিসাবভুক্ত হয়।',
+    'কর্মীর পরিশোধ করা খরচ ফেরত দেওয়া হয়; কোম্পানির কার্ডের খরচ শুধু হিসাবভুক্ত হয়।',
   'Expenses, receipts, approvals and cash advances': 'খরচ, রসিদ, অনুমোদন ও নগদ অগ্রিম',
   Finance: 'অর্থ বিভাগ',
   'Follows the report the expense is in.': 'খরচটি যে প্রতিবেদনে আছে তার অনুসরণ করে।',
@@ -166,7 +166,7 @@ export const bn: Readonly<Record<string, string>> = {
   'The amount is the category’s rate times the days or kilometres.':
     'অঙ্ক হলো খাতের হার গুণ দিন বা কিলোমিটার।',
   'The cash advances of the tour that were not refused.': 'ট্যুরের যেসব নগদ অগ্রিম প্রত্যাখ্যাত হয়নি।',
-  'The company (company card)': 'প্রতিষ্ঠান (প্রতিষ্ঠানের কার্ড)',
+  'The company (company card)': 'কোম্পানি (কোম্পানির কার্ড)',
   'The employee (to reimburse)': 'কর্মী (ফেরতযোগ্য)',
   'The expenses of the report, tax included.': 'প্রতিবেদনের খরচ, করসহ।',
   'The expenses of the tour’s reports that were submitted and not refused.':

@@ -23,7 +23,7 @@ export const bn: Readonly<Record<string, string>> = {
   Button: 'বোতাম',
   'Button link': 'বোতামের লিংক',
   'Call to action': 'কল টু অ্যাকশন',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Content: 'বিষয়বস্তু',
   Created: 'তৈরি হয়েছে',
   'Created (id)': 'তৈরি (আইডি)',

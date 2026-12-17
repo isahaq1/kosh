@@ -27,7 +27,7 @@ where Bangla offices use them (VAT, PDF, email, SKU). Keep `{{placeholders}}` ex
 | Active / Archived | সক্রিয় / আর্কাইভকৃত |
 | Approve / Reject / Cancel / Confirm / Submit | অনুমোদন করুন / প্রত্যাখ্যান করুন / বাতিল করুন / নিশ্চিত করুন / জমা দিন |
 | Set to draft | খসড়ায় ফেরত নিন |
-| Company | প্রতিষ্ঠান |
+| Company | কোম্পানি (decided 2026-12-17: also a contact that is a company, and in every inflection — কোম্পানির, কোম্পানিতে) |
 | Customer / Vendor / Contact / Partner | গ্রাহক / সরবরাহকারী / যোগাযোগ / অংশীদার |
 | User / Manager / Owner / Responsible | ব্যবহারকারী / ব্যবস্থাপক / মালিক / দায়িত্বপ্রাপ্ত |
 | Employee / Department / Job position | কর্মী / বিভাগ / পদ |

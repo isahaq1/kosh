@@ -84,7 +84,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Tax payable on reverse charge': 'রিভার্স চার্জে প্রদেয় কর',
   'Taxable value': 'করযোগ্য মূল্য',
   "The GSTIN is not valid (format, check digit, or a state other than the company's).":
-    'GSTIN সঠিক নয় (বিন্যাস, চেক ডিজিট, অথবা প্রতিষ্ঠানের রাজ্য ছাড়া অন্য রাজ্য)।',
+    'GSTIN সঠিক নয় (বিন্যাস, চেক ডিজিট, অথবা কোম্পানির রাজ্য ছাড়া অন্য রাজ্য)।',
   "The GSTIN is not valid (format, check digit, or a state other than the contact's).":
     'GSTIN সঠিক নয় (বিন্যাস, চেক ডিজিট, অথবা যোগাযোগের রাজ্য ছাড়া অন্য রাজ্য)।',
   Total: 'মোট',

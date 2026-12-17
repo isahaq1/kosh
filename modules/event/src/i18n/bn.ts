@@ -20,7 +20,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Checked in': 'চেক-ইন হয়েছে',
   'Checked in at': 'চেক-ইনের সময়',
   Code: 'কোড',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Confirm: 'নিশ্চিত করুন',
   'Confirmation sent': 'নিশ্চিতকরণ পাঠানো হয়েছে',
   Confirmed: 'নিশ্চিত',

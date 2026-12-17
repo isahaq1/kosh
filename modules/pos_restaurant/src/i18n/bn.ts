@@ -13,7 +13,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Another table of this floor has this name.': 'এই ফ্লোরের অন্য একটি টেবিলের এই নাম আছে।',
   Bill: 'বিল',
   Cancelled: 'বাতিল',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Course: 'কোর্স',
   'Courses go from 1 to 9.': 'কোর্স ১ থেকে ৯ পর্যন্ত।',
   'Created At': 'তৈরির সময়',

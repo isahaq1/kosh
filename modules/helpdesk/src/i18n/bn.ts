@@ -22,7 +22,7 @@ export const bn: Readonly<Record<string, string>> = {
   Closed: 'বন্ধ',
   Closes: 'বন্ধ হয়',
   'Closes (HH:MM)': 'বন্ধ হয় (HH:MM)',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Configuration: 'কনফিগারেশন',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',

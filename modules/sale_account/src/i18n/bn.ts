@@ -57,5 +57,5 @@ export const bn: Readonly<Record<string, string>> = {
   'What happens when confirming an order takes a customer over their credit limit.':
     'অর্ডার নিশ্চিত করায় কোনো গ্রাহক ক্রেডিট সীমা পেরোলে কী হবে।',
   'What this customer may owe at most (unpaid invoices and orders not invoiced); empty: the company’s default.':
-    'এই গ্রাহক সর্বোচ্চ কত বাকি রাখতে পারেন (অপরিশোধিত চালান ও চালান না হওয়া অর্ডার); খালি: প্রতিষ্ঠানের ডিফল্ট।',
+    'এই গ্রাহক সর্বোচ্চ কত বাকি রাখতে পারেন (অপরিশোধিত চালান ও চালান না হওয়া অর্ডার); খালি: কোম্পানির ডিফল্ট।',
 };

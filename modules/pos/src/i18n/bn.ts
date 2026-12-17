@@ -46,7 +46,7 @@ export const bn: Readonly<Record<string, string>> = {
   Closed: 'বন্ধ',
   'Closing cash counted': 'বন্ধের সময় গণনাকৃত নগদ',
   'Closing differences': 'বন্ধের পার্থক্য',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   'Count the cash in the drawer before closing.': 'বন্ধ করার আগে ড্রয়ারের নগদ গুনে নিন।',
   'Count the drawer before closing; a difference needs a reason.':
     'বন্ধ করার আগে ড্রয়ার গুনে নিন; পার্থক্য থাকলে কারণ লিখতে হবে।',

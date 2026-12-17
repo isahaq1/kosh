@@ -58,7 +58,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Check availability': 'প্রাপ্যতা যাচাই করুন',
   Children: 'অন্তর্ভুক্ত অবস্থান',
   Code: 'কোড',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Configuration: 'কনফিগারেশন',
   Confirm: 'নিশ্চিত করুন',
   Confirmed: 'নিশ্চিত',
@@ -112,7 +112,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Goods in transit': 'ট্রানজিটে থাকা পণ্য',
   History: 'ইতিহাস',
   'Holds goods shipped from this warehouse to another and not received yet: the company’s stock, not counted in the warehouse’s.':
-    'এই গুদাম থেকে অন্য গুদামে পাঠানো, এখনো গৃহীত হয়নি এমন পণ্য রাখে: প্রতিষ্ঠানের স্টক, গুদামের হিসাবে নয়।',
+    'এই গুদাম থেকে অন্য গুদামে পাঠানো, এখনো গৃহীত হয়নি এমন পণ্য রাখে: কোম্পানির স্টক, গুদামের হিসাবে নয়।',
   'How it is ordered': 'যেভাবে অর্ডার করা হয়',
   'How many steps incoming goods go through before they reach stock.':
     'আসা মাল মজুদে পৌঁছানোর আগে কয়টি ধাপ পার হয়।',

@@ -27,7 +27,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Checklist › Done': 'চেকলিস্ট › সম্পন্ন',
   'Checklist › Name': 'চেকলিস্ট › নাম',
   'Checklist item': 'চেকলিস্টের বিষয়',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   'Cost of an hour of work': 'এক ঘণ্টা কাজের খরচ',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',

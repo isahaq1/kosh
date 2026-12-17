@@ -115,7 +115,7 @@ export const messages: Readonly<Record<string, object>> = {
       transporter: 'পরিবহনকারীর আইডি (ঐচ্ছিক)',
     },
     settings: {
-      title: 'প্রতিষ্ঠানের জিএসটি সেটিংস',
+      title: 'কোম্পানির জিএসটি সেটিংস',
       gstin: 'GSTIN',
       pan: 'PAN',
       street: 'ঠিকানা',

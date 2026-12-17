@@ -1,6 +1,6 @@
 /** Bangla for the module's labels, keyed by their English text (RFC 0023 §3.1; `pnpm i18n:extract`). */
 export const bn: Readonly<Record<string, string>> = {
-  'A company is in one segment at most.': 'একটি প্রতিষ্ঠান সর্বোচ্চ একটি সেগমেন্টে থাকতে পারে।',
+  'A company is in one segment at most.': 'একটি কোম্পানি সর্বোচ্চ একটি সেগমেন্টে থাকতে পারে।',
   'A delegation ends on or after it starts.': 'দায়িত্ব অর্পণ শুরুর দিন বা তার পরে শেষ হতে হবে।',
   'A level names its approvers: a role, people, or a field; a quorum by number needs the number.':
     'প্রতিটি স্তরে অনুমোদনকারী উল্লেখ করুন: একটি ভূমিকা, ব্যক্তি বা একটি ফিল্ড; সংখ্যা অনুযায়ী কোরামে সংখ্যাটি দিতে হবে।',
@@ -37,8 +37,8 @@ export const bn: Readonly<Record<string, string>> = {
   Cancelled: 'বাতিল',
   Code: 'কোড',
   Comment: 'মন্তব্য',
-  Companies: 'প্রতিষ্ঠানসমূহ',
-  Company: 'প্রতিষ্ঠান',
+  Companies: 'কোম্পানিসমূহ',
+  Company: 'কোম্পানি',
   Condition: 'শর্ত',
   Created: 'তৈরি হয়েছে',
   'Created At': 'তৈরির সময়',

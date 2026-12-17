@@ -11,9 +11,9 @@ export const bn: Readonly<Record<string, string>> = {
     'অন্য একটি যোগাযোগের এই ইমেইল ঠিকানা আছে (অ্যাপ সেটিংস › যোগাযোগ: প্রতি ইমেইলে একটি যোগাযোগ)।',
   'By country': 'দেশ অনুযায়ী',
   City: 'শহর',
-  Companies: 'প্রতিষ্ঠান',
-  'Companies by city': 'শহরভিত্তিক প্রতিষ্ঠান',
-  Company: 'প্রতিষ্ঠান',
+  Companies: 'কোম্পানি',
+  'Companies by city': 'শহরভিত্তিক কোম্পানি',
+  Company: 'কোম্পানি',
   Contact: 'যোগাযোগ',
   'Contact tag': 'যোগাযোগের ট্যাগ',
   Contacts: 'যোগাযোগ',
@@ -27,7 +27,7 @@ export const bn: Readonly<Record<string, string>> = {
   Customers: 'গ্রাহক',
   'Customers need a tax ID': 'গ্রাহকের কর শনাক্তকরণ নম্বর লাগবে',
   'Customers need a tax ID in this company (App settings › Contacts).':
-    'এই প্রতিষ্ঠানে গ্রাহকের কর শনাক্তকরণ নম্বর লাগবে (অ্যাপ সেটিংস › যোগাযোগ)।',
+    'এই কোম্পানিতে গ্রাহকের কর শনাক্তকরণ নম্বর লাগবে (অ্যাপ সেটিংস › যোগাযোগ)।',
   'Customers, vendors and the people who work there': 'গ্রাহক, সরবরাহকারী এবং সেখানে কর্মরত ব্যক্তিরা',
   'Decimal degrees, e.g. 23.8103 for Dhaka': 'দশমিক ডিগ্রি, যেমন ঢাকার জন্য 23.8103',
   'Decimal degrees, e.g. 90.4125 for Dhaka': 'দশমিক ডিগ্রি, যেমন ঢাকার জন্য 90.4125',
@@ -37,7 +37,7 @@ export const bn: Readonly<Record<string, string>> = {
   Email: 'ইমেইল',
   English: 'ইংরেজি',
   ID: 'আইডি',
-  'Is a company': 'প্রতিষ্ঠান কি না',
+  'Is a company': 'কোম্পানি কি না',
   Language: 'ভাষা',
   Latitude: 'অক্ষাংশ',
   Longitude: 'দ্রাঘিমাংশ',
@@ -70,5 +70,5 @@ export const bn: Readonly<Record<string, string>> = {
   Vendors: 'সরবরাহকারী',
   Website: 'ওয়েবসাইট',
   'What a contact needs before it is saved, in this company.':
-    'এই প্রতিষ্ঠানে যোগাযোগ সংরক্ষণের আগে যা যা লাগবে।',
+    'এই কোম্পানিতে যোগাযোগ সংরক্ষণের আগে যা যা লাগবে।',
 };

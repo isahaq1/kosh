@@ -22,7 +22,7 @@ export const bn: Readonly<Record<string, string>> = {
   Board: 'অবচয় তালিকা',
   'Book value': 'বই মূল্য',
   Category: 'শ্রেণি',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   'Confirm and plan the board': 'নিশ্চিত করুন ও অবচয় তালিকা তৈরি করুন',
   'Confirming plans the board; a revaluation plans the rest of it again.':
     'নিশ্চিত করলে অবচয় তালিকা তৈরি হয়; পুনর্মূল্যায়ন বাকি অংশ আবার তৈরি করে।',

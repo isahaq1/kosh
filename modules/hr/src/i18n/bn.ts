@@ -49,7 +49,7 @@ export const bn: Readonly<Record<string, string>> = {
   Coach: 'কোচ',
   Code: 'কোড',
   Colour: 'রং',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   'Company vehicle': 'কোম্পানির গাড়ি',
   Configuration: 'কনফিগারেশন',
   Contract: 'চুক্তি',

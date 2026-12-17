@@ -15,7 +15,7 @@ export const bn: Readonly<Record<string, string>> = {
     'ঋণ ও তার কিস্তি ধনাত্মক হবে, কিস্তি ঋণের চেয়ে বেশি হবে না।',
   'A pay day on a day off': 'ছুটির দিনে বেতনের দিন',
   'A pay day on a weekend or a holiday of the company’s working calendar moves to the working day before (or after), or stays.':
-    'প্রতিষ্ঠানের কর্ম-ক্যালেন্ডারের সাপ্তাহিক ছুটি বা অন্য ছুটির দিনে পড়া বেতনের দিন আগের (বা পরের) কর্মদিবসে সরে যায়, অথবা যেমন আছে তেমন থাকে।',
+    'কোম্পানির কর্ম-ক্যালেন্ডারের সাপ্তাহিক ছুটি বা অন্য ছুটির দিনে পড়া বেতনের দিন আগের (বা পরের) কর্মদিবসে সরে যায়, অথবা যেমন আছে তেমন থাকে।',
   'A rule ends on or after it starts.': 'নিয়ম শুরুর দিন বা তার পরে শেষ হয়।',
   'A run ends on or after it starts.': 'রান শুরুর দিন বা তার পরে শেষ হয়।',
   'A run of more than 200 people is computed in the background, 500 at a time: it can be approved once everybody is computed.':
@@ -46,7 +46,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Bank transfer': 'ব্যাংক ট্রান্সফার',
   Basic: 'মূল বেতন',
   'Basic and allowances make the gross; deductions come off it; company contributions are paid on top.':
-    'মূল বেতন ও ভাতা মিলে মোট বেতন; কর্তন তা থেকে বাদ যায়; প্রতিষ্ঠানের অংশ এর অতিরিক্ত পরিশোধ হয়।',
+    'মূল বেতন ও ভাতা মিলে মোট বেতন; কর্তন তা থেকে বাদ যায়; কোম্পানির অংশ এর অতিরিক্ত পরিশোধ হয়।',
   'Basic and allowances.': 'মূল বেতন ও ভাতা।',
   'Being repaid': 'পরিশোধ চলছে',
   'Being repaid: each approved run deducts the instalment until nothing remains.':
@@ -58,9 +58,9 @@ export const bn: Readonly<Record<string, string>> = {
   Cash: 'নগদ',
   Category: 'শ্রেণি',
   Code: 'কোড',
-  Company: 'প্রতিষ্ঠান',
-  'Company contribution': 'প্রতিষ্ঠানের অংশ',
-  'Company contributions': 'প্রতিষ্ঠানের অংশসমূহ',
+  Company: 'কোম্পানি',
+  'Company contribution': 'কোম্পানির অংশ',
+  'Company contributions': 'কোম্পানির অংশসমূহ',
   Computation: 'হিসাব',
   Compute: 'হিসাব করুন',
   'Compute Cursor': 'হিসাবের অবস্থান',
@@ -97,7 +97,7 @@ export const bn: Readonly<Record<string, string>> = {
   Employee: 'কর্মী',
   'Employee (own payslips once approved)': 'কর্মী (অনুমোদনের পর নিজের বেতন স্লিপ)',
   'Employee: ______________   For the company: ______________':
-    'কর্মী: ______________   প্রতিষ্ঠানের পক্ষে: ______________',
+    'কর্মী: ______________   কোম্পানির পক্ষে: ______________',
   'Empty: always; otherwise a formula that is not zero (SERVICE_MONTHS >= 12).':
     'খালি: সবসময়; অন্যথায় এমন সূত্র যার মান শূন্য নয় (SERVICE_MONTHS >= 12)।',
   'End of the contract': 'চুক্তির মেয়াদ শেষ',
@@ -116,7 +116,7 @@ export const bn: Readonly<Record<string, string>> = {
   'From the day after the last approved payslip to the last day. It may read WAGE, UNPAID_DAYS, WORKED_DAYS, WORKED_HOURS, PAID_BY_DAY and PAID_BY_HOUR.':
     'সর্বশেষ অনুমোদিত পে-স্লিপের পরের দিন থেকে শেষ দিন পর্যন্ত। এটি WAGE, UNPAID_DAYS, WORKED_DAYS, WORKED_HOURS, PAID_BY_DAY ও PAID_BY_HOUR পড়তে পারে।',
   'From the rule: whether the amount adds to the gross, comes off it, or is paid by the company on top.':
-    'নিয়ম অনুযায়ী: অঙ্কটি মোট বেতনে যোগ হয়, তা থেকে বাদ যায়, নাকি প্রতিষ্ঠান অতিরিক্ত পরিশোধ করে।',
+    'নিয়ম অনুযায়ী: অঙ্কটি মোট বেতনে যোগ হয়, তা থেকে বাদ যায়, নাকি কোম্পানি অতিরিক্ত পরিশোধ করে।',
   Gross: 'মোট বেতন',
   'Gross by person': 'ব্যক্তি অনুযায়ী মোট বেতন',
   'Gross less deductions: what is paid out.': 'মোট বেতন থেকে কর্তন বাদে: যা পরিশোধ করা হয়।',
@@ -179,7 +179,7 @@ export const bn: Readonly<Record<string, string>> = {
   Paid: 'পরিশোধিত',
   'Paid by': 'পরিশোধের মাধ্যম',
   'Paid by the company on top of the gross (its share of the provident fund…).':
-    'মোট বেতনের অতিরিক্ত প্রতিষ্ঠান যা পরিশোধ করে (ভবিষ্য তহবিলে তার অংশ…)।',
+    'মোট বেতনের অতিরিক্ত কোম্পানি যা পরিশোধ করে (ভবিষ্য তহবিলে তার অংশ…)।',
   'Paid days after the period': 'সময়কালের যত দিন পরে বেতন',
   'Paid on': 'পরিশোধের তারিখ',
   Parameters: 'প্যারামিটারসমূহ',

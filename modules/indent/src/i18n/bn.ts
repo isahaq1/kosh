@@ -22,7 +22,7 @@ export const bn: Readonly<Record<string, string>> = {
   Cancel: 'বাতিল করুন',
   'Cancel this indent?': 'এই ইন্ডেন্ট বাতিল করবেন?',
   Cancelled: 'বাতিল',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Configuration: 'কনফিগারেশন',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',

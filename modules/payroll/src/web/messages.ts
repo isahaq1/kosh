@@ -74,7 +74,7 @@ export const messages: Readonly<Record<string, object>> = {
     group_shifts: 'শিফট',
     group_leave: 'ছুটি',
     group_money: 'ঋণ ও মোট',
-    group_codes: 'কোড অনুযায়ী, এই প্রতিষ্ঠানের কোডসহ',
+    group_codes: 'কোড অনুযায়ী, এই কোম্পানির কোডসহ',
     group_functions: 'ফাংশন ও স্ল্যাব টেবিল',
     var_WAGE: 'চুক্তির বেতন: মাস, দিন বা ঘণ্টার জন্য, চুক্তি যেমন বলে',
     var_PAID_BY_DAY: 'প্রতিটি কাজের দিনের জন্য বেতন হলে ১, নইলে ০',

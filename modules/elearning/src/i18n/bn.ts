@@ -49,7 +49,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Checked at': 'যাচাইয়ের ঠিকানা',
   Close: 'বন্ধ করুন',
   Closed: 'বন্ধ',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Completed: 'সম্পন্ন',
   Content: 'বিষয়বস্তু',
   'Counted from the day the assignment applies to a person: when it is activated, when they are added, or when their certificate lapses.':
@@ -147,7 +147,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Recorded by the server as the person finishes lessons: nobody types it.':
     'ব্যক্তি পাঠ শেষ করলে সার্ভার নথিভুক্ত করে: কেউ এটি হাতে লেখেন না।',
   'Records must reference shared records or records of their own company.':
-    'রেকর্ডে শুধু অভিন্ন রেকর্ড বা নিজ প্রতিষ্ঠানের রেকর্ড উল্লেখ করা যায়।',
+    'রেকর্ডে শুধু অভিন্ন রেকর্ড বা নিজ কোম্পানির রেকর্ড উল্লেখ করা যায়।',
   Required: 'আবশ্যিক',
   Response: 'উত্তর',
   Responsible: 'দায়িত্বপ্রাপ্ত',

@@ -15,7 +15,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Code (hash)': 'কোড (হ্যাশ)',
   'Code Attempts': 'কোডের চেষ্টা',
   'Code expires': 'কোডের মেয়াদ শেষ',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Completed: 'সম্পন্ন',
   'Completed at': 'সম্পন্নের সময়',
   'Created At': 'তৈরির সময়',

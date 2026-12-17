@@ -34,7 +34,7 @@ export const bn: Readonly<Record<string, string>> = {
   City: 'শহর',
   Code: 'কোড',
   'Collected at': 'আদায়ের সময়',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Consignment: 'কনসাইনমেন্ট',
   Coupon: 'কুপন',
   Coupons: 'কুপন',

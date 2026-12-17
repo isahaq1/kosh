@@ -48,7 +48,7 @@ export const bn: Readonly<Record<string, string>> = {
   Code: 'কোড',
   Colour: 'রং',
   'Colour swatches': 'রঙের সোয়াচ',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   'Computed as': 'হিসাবের ধরন',
   Configuration: 'কনফিগারেশন',
   Cost: 'খরচ',

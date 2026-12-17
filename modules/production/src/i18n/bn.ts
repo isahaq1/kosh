@@ -95,7 +95,7 @@ export const bn: Readonly<Record<string, string>> = {
     'ব্যবহারযোগ্য উপকরণ তালিকা বাছুন: সক্রিয় একটি (বা খসড়া, যখন বিলের অনুমোদন লাগে না)।',
   'Cleanup (minutes)': 'পরিষ্কার (মিনিট)',
   Code: 'কোড',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Component: 'উপাদান',
   'Component eligibility': 'উপাদানের যোগ্যতা',
   'Component need': 'উপাদানের প্রয়োজন',
@@ -140,7 +140,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Drafted, its stock checked (the pre-flight), confirmed into orders, in progress once one starts, done when all are.':
     'খসড়া, মজুত যাচাই (প্রাক-যাচাই), আদেশে নিশ্চিত, একটি শুরু হলে চলমান, সব শেষ হলে সম্পন্ন।',
   'Drafted, submitted for review, approved into active (the version used), set inactive when superseded; a revision copies it to the next version. A company that needs no approval uses drafts as well.':
-    'খসড়া, পর্যালোচনার জন্য জমা, অনুমোদিত হয়ে সক্রিয় (ব্যবহৃত সংস্করণ), প্রতিস্থাপিত হলে নিষ্ক্রিয়; সংশোধনী পরের সংস্করণে কপি করে। অনুমোদন না লাগা প্রতিষ্ঠান খসড়াও ব্যবহার করে।',
+    'খসড়া, পর্যালোচনার জন্য জমা, অনুমোদিত হয়ে সক্রিয় (ব্যবহৃত সংস্করণ), প্রতিস্থাপিত হলে নিষ্ক্রিয়; সংশোধনী পরের সংস্করণে কপি করে। অনুমোদন না লাগা কোম্পানি খসড়াও ব্যবহার করে।',
   Eligibility: 'যোগ্যতা',
   End: 'শেষ',
   'Engineering change order': 'প্রকৌশল পরিবর্তন আদেশ',

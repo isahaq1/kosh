@@ -2,7 +2,7 @@
 export const bn: Readonly<Record<string, string>> = {
   'A document is announced once.': 'একটি নথির ঘোষণা একবারই দেওয়া হয়।',
   Action: 'কার্যক্রম',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',
   'Display Name': 'প্রদর্শিত নাম',

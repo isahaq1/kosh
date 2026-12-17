@@ -4,7 +4,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Back to': 'ফিরে যান',
   'Callback endpoint': 'কলব্যাক এন্ডপয়েন্ট',
   Cancelled: 'বাতিল',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',
   Currency: 'মুদ্রা',
@@ -47,7 +47,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Provider reference': 'প্রদানকারীর রেফারেন্স',
   Razorpay: 'Razorpay',
   'Records must reference shared records or records of their own company.':
-    'রেকর্ড কেবল শেয়ার করা রেকর্ড বা নিজের প্রতিষ্ঠানের রেকর্ড উল্লেখ করতে পারে।',
+    'রেকর্ড কেবল শেয়ার করা রেকর্ড বা নিজের কোম্পানির রেকর্ড উল্লেখ করতে পারে।',
   Reference: 'রেফারেন্স',
   Sequence: 'ক্রম',
   SSLCommerz: 'SSLCommerz',

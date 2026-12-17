@@ -80,7 +80,7 @@ export const bn: Readonly<Record<string, string>> = {
   Code: 'কোড',
   Colour: 'রং',
   Committed: 'প্রতিশ্রুত',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Completed: 'সম্পন্ন',
   'Computed from its tasks, weighted by their planned hours; set it by hand only when the tasks do not tell the whole story.':
     'এর কাজগুলো থেকে, পরিকল্পিত ঘণ্টার ভার অনুযায়ী হিসাব করা হয়; কাজগুলো পুরো চিত্র না দিলে তবেই হাতে দিন।',
@@ -292,7 +292,7 @@ export const bn: Readonly<Record<string, string>> = {
   Reason: 'কারণ',
   'Reason for the override': 'পরিবর্তনের কারণ',
   'Records must reference shared records or records of their own company.':
-    'রেকর্ড কেবল শেয়ার করা রেকর্ড বা নিজের প্রতিষ্ঠানের রেকর্ড উল্লেখ করতে পারে।',
+    'রেকর্ড কেবল শেয়ার করা রেকর্ড বা নিজের কোম্পানির রেকর্ড উল্লেখ করতে পারে।',
   Rejected: 'প্রত্যাখ্যাত',
   'Repeat every': 'প্রতি পুনরাবৃত্তি',
   'Repeat unit': 'পুনরাবৃত্তির একক',
@@ -392,7 +392,7 @@ export const bn: Readonly<Record<string, string>> = {
   Timer: 'টাইমার',
   Timesheet: 'টাইমশিট',
   'Timesheet hours are entered in the company’s steps (App settings › Projects).':
-    'টাইমশিটের ঘণ্টা প্রতিষ্ঠানের নির্ধারিত ধাপে দিতে হয় (অ্যাপ সেটিংস › প্রকল্প)।',
+    'টাইমশিটের ঘণ্টা কোম্পানির নির্ধারিত ধাপে দিতে হয় (অ্যাপ সেটিংস › প্রকল্প)।',
   Timesheets: 'টাইমশিট',
   'Timesheets in steps of': 'টাইমশিটের ধাপ',
   Title: 'শিরোনাম',

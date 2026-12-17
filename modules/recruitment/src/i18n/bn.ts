@@ -35,7 +35,7 @@ export const bn: Readonly<Record<string, string>> = {
   Candidate: 'প্রার্থী',
   Close: 'বন্ধ করুন',
   Closed: 'বন্ধ',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Configuration: 'কনফিগারেশন',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',
@@ -47,7 +47,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Display Name': 'প্রদর্শিত নাম',
   Draft: 'খসড়া',
   'Drafted, then offered to the candidate (printed and emailed), and accepted or declined by them; withdrawn by the company.':
-    'খসড়া করা হয়, তারপর প্রার্থীকে দেওয়া হয় (ছাপা ও ইমেইল করা), তিনি গ্রহণ বা প্রত্যাখ্যান করেন; প্রতিষ্ঠান প্রত্যাহার করতে পারে।',
+    'খসড়া করা হয়, তারপর প্রার্থীকে দেওয়া হয় (ছাপা ও ইমেইল করা), তিনি গ্রহণ বা প্রত্যাখ্যান করেন; কোম্পানি প্রত্যাহার করতে পারে।',
   Email: 'ইমেইল',
   Employee: 'কর্মী',
   'Expected salary': 'প্রত্যাশিত বেতন',

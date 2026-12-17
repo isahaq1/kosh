@@ -41,7 +41,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Commissions manager': 'কমিশন ম্যানেজার',
   'Commissions manager (plans, every statement)': 'কমিশন ম্যানেজার (পরিকল্পনা, সব বিবরণী)',
   'Commissions: one’s own statements': 'কমিশন: নিজের বিবরণী',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Configuration: 'কনফিগারেশন',
   Counted: 'গণনা করা হয়',
   'Counted invoices': 'গণনাকৃত ইনভয়েস',
@@ -84,7 +84,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Rate %': 'হার %',
   'Rate then %': 'তখনকার হার %',
   'Records must reference shared records or records of their own company.':
-    'রেকর্ডে শুধু অভিন্ন রেকর্ড বা নিজ প্রতিষ্ঠানের রেকর্ড উল্লেখ করা যায়।',
+    'রেকর্ডে শুধু অভিন্ন রেকর্ড বা নিজ কোম্পানির রেকর্ড উল্লেখ করা যায়।',
   Reopen: 'আবার খুলুন',
   Sales: 'বিক্রয়',
   Salesperson: 'বিক্রয়কর্মী',

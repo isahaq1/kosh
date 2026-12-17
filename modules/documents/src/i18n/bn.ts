@@ -15,7 +15,7 @@ export const bn: Readonly<Record<string, string>> = {
   Cancelled: 'বাতিল',
   Children: 'উপ-ফোল্ডার',
   Colour: 'রং',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Configuration: 'কনফিগারেশন',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',

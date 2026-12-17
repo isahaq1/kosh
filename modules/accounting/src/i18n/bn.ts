@@ -5,7 +5,7 @@ export const bn: Readonly<Record<string, string>> = {
   "A component's share is above 0 and at most 1 (0.5 for half).":
     'উপাদানের অংশ 0-এর বেশি এবং সর্বোচ্চ 1 (অর্ধেকের জন্য 0.5)।',
   'A cost centre code is used once per company.':
-    'প্রতিটি প্রতিষ্ঠানে একটি খরচ কেন্দ্রের কোড একবারই ব্যবহার হয়।',
+    'প্রতিটি কোম্পানিতে একটি খরচ কেন্দ্রের কোড একবারই ব্যবহার হয়।',
   'A document uses the position chosen on it, else its partner’s, else the first that applies by itself.':
     'একটি নথি তাতে বেছে নেওয়া পজিশন ব্যবহার করে, নইলে পার্টনারের, নইলে নিজে থেকে প্রযোজ্য প্রথমটি।',
   'A draft can be changed; a bill may wait for approval; a posted entry is in the books and is corrected only by a reversal.':
@@ -15,7 +15,7 @@ export const bn: Readonly<Record<string, string>> = {
   'A fiscal year ends after it starts.': 'অর্থবছর শুরুর পরে শেষ হয়।',
   'A fiscal year starts in a month from 1 (January) to 12 (December).':
     'অর্থবছর 1 (জানুয়ারি) থেকে 12 (ডিসেম্বর) এর মধ্যে কোনো মাসে শুরু হয়।',
-  'A journal code is used once per company.': 'প্রতিটি প্রতিষ্ঠানে একটি জার্নাল কোড একবারই ব্যবহার হয়।',
+  'A journal code is used once per company.': 'প্রতিটি কোম্পানিতে একটি জার্নাল কোড একবারই ব্যবহার হয়।',
   'A journal entry, or the kind of document: customer or vendor invoice, credit note or debit note.':
     'জার্নাল এন্ট্রি, অথবা নথির ধরন: গ্রাহক চালান বা সরবরাহকারীর বিল, ক্রেডিট নোট বা ডেবিট নোট।',
   'A level starts at least one day after the due date.':
@@ -59,7 +59,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Amount due': 'বকেয়া অঙ্ক',
   'Amount in currency': 'মুদ্রায় অঙ্ক',
   'Amount paid': 'পরিশোধিত অঙ্ক',
-  'An account code is used once per company.': 'প্রতিটি প্রতিষ্ঠানে একটি হিসাব কোড একবারই ব্যবহার হয়।',
+  'An account code is used once per company.': 'প্রতিটি কোম্পানিতে একটি হিসাব কোড একবারই ব্যবহার হয়।',
   'An opening at this cut-off is already loaded.': 'এই কাট-অফ তারিখের প্রারম্ভিক জের আগেই লোড করা হয়েছে।',
   Applied: 'প্রয়োগ হয়েছে',
   'Applies from (document total)': 'প্রযোজ্য (নথির মোট থেকে)',
@@ -105,8 +105,8 @@ export const bn: Readonly<Record<string, string>> = {
   'Closing balance': 'শেষের ব্যালান্স',
   'Closing entry': 'সমাপনী এন্ট্রি',
   Code: 'কোড',
-  Company: 'প্রতিষ্ঠান',
-  'Company Currency': 'প্রতিষ্ঠানের মুদ্রা',
+  Company: 'কোম্পানি',
+  'Company Currency': 'কোম্পানির মুদ্রা',
   Components: 'উপাদান',
   'Computed on': 'যার ওপর গণনা',
   Configuration: 'কনফিগারেশন',
@@ -140,7 +140,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Days overdue': 'যত দিন বকেয়া',
   Debit: 'ডেবিট',
   'Debit Line': 'ডেবিট লাইন',
-  'Debit minus credit, in the company currency.': 'ডেবিট বিয়োগ ক্রেডিট, প্রতিষ্ঠানের মুদ্রায়।',
+  'Debit minus credit, in the company currency.': 'ডেবিট বিয়োগ ক্রেডিট, কোম্পানির মুদ্রায়।',
   'Default account': 'ডিফল্ট হিসাব',
   Depreciation: 'অবচয়',
   Description: 'বিবরণ',
@@ -157,7 +157,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Each invoice and credit note is emailed with its PDF when it is posted.':
     'প্রতিটি ইনভয়েস ও ক্রেডিট নোট পোস্ট হলে PDF-সহ ইমেইলে পাঠানো হয়।',
   Email: 'ইমেইল',
-  'Empty: shared by every company.': 'ফাঁকা থাকলে: সব প্রতিষ্ঠানের জন্য সাধারণ।',
+  'Empty: shared by every company.': 'ফাঁকা থাকলে: সব কোম্পানির জন্য সাধারণ।',
   'Empty: the tax is removed (an export, an exempt customer).':
     'খালি: করটি বাদ যায় (রপ্তানি, অব্যাহতিপ্রাপ্ত গ্রাহক)।',
   Entry: 'এন্ট্রি',
@@ -179,7 +179,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Fiscal year closed': 'অর্থবছর বন্ধ',
   'Fiscal year starts in (month, 1–12)': 'অর্থবছর শুরুর মাস (1–12)',
   'Fiscal years': 'অর্থবছর',
-  'Fiscal years of a company do not overlap.': 'একটি প্রতিষ্ঠানের অর্থবছরগুলো একটির ওপর আরেকটি পড়ে না।',
+  'Fiscal years of a company do not overlap.': 'একটি কোম্পানির অর্থবছরগুলো একটির ওপর আরেকটি পড়ে না।',
   'Fixed assets': 'স্থায়ী সম্পদ',
   'Follow-up': 'তাগাদা',
   'Follow-up level': 'তাগাদার স্তর',
@@ -278,7 +278,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Number Purchase': 'নম্বর (ক্রয়)',
   'Number Sale': 'নম্বর (বিক্রয়)',
   'Off-balance sheet': 'স্থিতিপত্র-বহির্ভূত',
-  'One rate per currency, company and day.': 'প্রতিটি মুদ্রা, প্রতিষ্ঠান ও দিনের জন্য একটি হার।',
+  'One rate per currency, company and day.': 'প্রতিটি মুদ্রা, কোম্পানি ও দিনের জন্য একটি হার।',
   'Only suggest': 'শুধু প্রস্তাব',
   Open: 'খোলা',
   'Open documents': 'খোলা নথি',
@@ -356,7 +356,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Reconciliation rule': 'মিলানোর নিয়ম',
   'Reconciliation rules': 'মিলানোর নিয়ম',
   'Records must reference shared records or records of their own company.':
-    'রেকর্ড কেবল শেয়ার করা রেকর্ড বা নিজের প্রতিষ্ঠানের রেকর্ড উল্লেখ করতে পারে।',
+    'রেকর্ড কেবল শেয়ার করা রেকর্ড বা নিজের কোম্পানির রেকর্ড উল্লেখ করতে পারে।',
   Reference: 'রেফারেন্স',
   'Reminders sent': 'পাঠানো অনুস্মারক',
   Reopen: 'আবার খুলুন',
@@ -428,7 +428,7 @@ export const bn: Readonly<Record<string, string>> = {
   'The department, project or branch the amount belongs to; reports and budgets read it.':
     'যে বিভাগ, প্রকল্প বা শাখার অঙ্ক; প্রতিবেদন ও বাজেট এটি ব্যবহার করে।',
   'The figures this company started from in Shutro ERP at {{cutoff}}, loaded from one workbook and proved against the books before they were kept.':
-    '{{cutoff}} তারিখে এই প্রতিষ্ঠান Shutro ERP-তে যে অঙ্কগুলো নিয়ে শুরু করেছে; একটি ওয়ার্কবুক থেকে লোড করা এবং রাখার আগে হিসাবের খাতার সঙ্গে প্রমাণিত।',
+    '{{cutoff}} তারিখে এই কোম্পানি Shutro ERP-তে যে অঙ্কগুলো নিয়ে শুরু করেছে; একটি ওয়ার্কবুক থেকে লোড করা এবং রাখার আগে হিসাবের খাতার সঙ্গে প্রমাণিত।',
   'The lines of a posted entry cannot be changed. Reverse the entry instead.':
     'পোস্টকৃত এন্ট্রির লাইন বদলানো যায় না। এর পরিবর্তে এন্ট্রিটি উল্টে দিন।',
   'The month it starts: 7 for July–June.': 'শুরুর মাস: জুলাই–জুন হলে 7।',
@@ -437,9 +437,9 @@ export const bn: Readonly<Record<string, string>> = {
   'The sum of the amounts withheld (VDS, TDS); with the amount paid, it settles the documents.':
     'উৎসে কর্তন (VDS, TDS) করা অঙ্কের যোগফল; পরিশোধিত অঙ্কের সঙ্গে মিলে এটি নথিগুলো নিষ্পত্তি করে।',
   'The sum of the credits of the entry’s lines, in the company currency.':
-    'এন্ট্রির লাইনগুলোর ক্রেডিটের যোগফল, প্রতিষ্ঠানের মুদ্রায়।',
+    'এন্ট্রির লাইনগুলোর ক্রেডিটের যোগফল, কোম্পানির মুদ্রায়।',
   'The sum of the debits of the entry’s lines, in the company currency.':
-    'এন্ট্রির লাইনগুলোর ডেবিটের যোগফল, প্রতিষ্ঠানের মুদ্রায়।',
+    'এন্ট্রির লাইনগুলোর ডেবিটের যোগফল, কোম্পানির মুদ্রায়।',
   'The sum of the product lines before taxes, in the document’s currency.':
     'করের আগে পণ্য লাইনগুলোর যোগফল, নথির মুদ্রায়।',
   'The taxes of the product lines, in the document’s currency.': 'পণ্য লাইনগুলোর কর, নথির মুদ্রায়।',
@@ -481,7 +481,7 @@ export const bn: Readonly<Record<string, string>> = {
   'What is still to be paid on the posted document after the payments and credit notes matched with it.':
     'মিলকরণ করা পেমেন্ট ও ক্রেডিট নোটের পরে পোস্টকৃত নথিতে যা এখনো পরিশোধ বাকি।',
   'What is still unmatched on this receivable or payable line, in the company currency.':
-    'এই প্রাপ্য বা প্রদেয় লাইনে যা এখনো মিলকরণ হয়নি, প্রতিষ্ঠানের মুদ্রায়।',
+    'এই প্রাপ্য বা প্রদেয় লাইনে যা এখনো মিলকরণ হয়নি, কোম্পানির মুদ্রায়।',
   'What is still unmatched on this receivable or payable line, in the entry’s currency.':
     'এই প্রাপ্য বা প্রদেয় লাইনে যা এখনো মিলকরণ হয়নি, এন্ট্রির মুদ্রায়।',
   'What it made': 'এটি যা তৈরি করেছে',
@@ -489,10 +489,10 @@ export const bn: Readonly<Record<string, string>> = {
   'What the journal records: sales, purchases, cash, bank or miscellaneous entries.':
     'জার্নালে যা লিপিবদ্ধ হয়: বিক্রয়, ক্রয়, নগদ, ব্যাংক বা বিবিধ এন্ট্রি।',
   'What they owe us posts here; empty: the company’s.':
-    'তারা আমাদের যা দেয় তা এখানে পোস্ট হয়; খালি: প্রতিষ্ঠানের।',
+    'তারা আমাদের যা দেয় তা এখানে পোস্ট হয়; খালি: কোম্পানির।',
   'What was found': 'যা পাওয়া গেছে',
   'What we owe them posts here; empty: the company’s.':
-    'আমরা তাদের যা দিই তা এখানে পোস্ট হয়; খালি: প্রতিষ্ঠানের।',
+    'আমরা তাদের যা দিই তা এখানে পোস্ট হয়; খালি: কোম্পানির।',
   WhatsApp: 'WhatsApp',
   When: 'যখন',
   'When paying vendors': 'সরবরাহকারীকে পরিশোধের সময়',

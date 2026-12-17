@@ -84,7 +84,7 @@ export const bn: Readonly<Record<string, string>> = {
   Close: 'বন্ধ করুন',
   'Close the responses': 'উত্তর গ্রহণ বন্ধ করুন',
   Closed: 'বন্ধ',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   'Comparative statement': 'তুলনামূলক বিবৃতি',
   'Comparative statement {{name}}': 'তুলনামূলক বিবৃতি {{name}}',
   'Comparative statement approvals': 'তুলনামূলক বিবৃতি অনুমোদন',
@@ -284,7 +284,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Quoted price': 'উদ্ধৃত মূল্য',
   'Quoted, not sent': 'উদ্ধৃত, পাঠানো হয়নি',
   'Records must reference shared records or records of their own company.':
-    'রেকর্ড কেবল শেয়ার করা রেকর্ড বা নিজের প্রতিষ্ঠানের রেকর্ড উল্লেখ করতে পারে।',
+    'রেকর্ড কেবল শেয়ার করা রেকর্ড বা নিজের কোম্পানির রেকর্ড উল্লেখ করতে পারে।',
   Reference: 'রেফারেন্স',
   Reject: 'প্রত্যাখ্যান',
   'Reject this quotation?': 'এই দরপত্র প্রত্যাখ্যান করবেন?',

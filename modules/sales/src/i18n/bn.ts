@@ -21,7 +21,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Cancel this order?': 'এই অর্ডার বাতিল করবেন?',
   Cancelled: 'বাতিল',
   'Choose a quotation template first.': 'আগে একটি কোটেশন টেমপ্লেট বাছুন।',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Configuration: 'কনফিগারেশন',
   Confirm: 'নিশ্চিত করুন',
   'Created At': 'তৈরির সময়',
@@ -90,7 +90,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Quotations valid for (days, 0: no limit)': 'উদ্ধৃতির মেয়াদ (দিন, ০: সীমাহীন)',
   'Quotations, sales orders, discounts and taxes': 'উদ্ধৃতি, বিক্রয় আদেশ, ছাড় ও কর',
   'Records must reference shared records or records of their own company.':
-    'রেকর্ড কেবল শেয়ার করা রেকর্ড বা নিজের প্রতিষ্ঠানের রেকর্ড উল্লেখ করতে পারে।',
+    'রেকর্ড কেবল শেয়ার করা রেকর্ড বা নিজের কোম্পানির রেকর্ড উল্লেখ করতে পারে।',
   Sales: 'বিক্রয়',
   'Sales by month': 'মাসভিত্তিক বিক্রয়',
   'Sales manager': 'বিক্রয় ব্যবস্থাপক',

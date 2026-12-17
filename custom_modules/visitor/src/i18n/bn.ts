@@ -24,7 +24,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Checked in on the day of the visit, with the badge number handed over.':
     'ভিজিটের দিনেই চেক ইন হয়, হাতে দেওয়া ব্যাজ নম্বরসহ।',
   'Checked out': 'চেক আউট হয়েছে',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',
   Custom: 'নিজস্ব',
@@ -118,7 +118,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Where the visitor can be reached.': 'দর্শনার্থীর সাথে যেখানে যোগাযোগ করা যায়।',
   'Who the visitor comes to see. The host approves or refuses the visit.':
     'দর্শনার্থী যাঁর সাথে দেখা করতে আসেন। হোস্ট ভিজিট অনুমোদন বা প্রত্যাখ্যান করেন।',
-  'Who the visitor works for, if anyone.': 'দর্শনার্থী যে প্রতিষ্ঠানে কাজ করেন, যদি থাকে।',
+  'Who the visitor works for, if anyone.': 'দর্শনার্থী যে কোম্পানিতে কাজ করেন, যদি থাকে।',
   'Why the visitor comes: a meeting, an interview, a delivery, maintenance work or another reason.':
     'দর্শনার্থী কেন আসেন: মিটিং, ইন্টারভিউ, ডেলিভারি, রক্ষণাবেক্ষণের কাজ বা অন্য কোনো কারণে।',
 };

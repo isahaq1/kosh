@@ -28,7 +28,7 @@ export const bn: Readonly<Record<string, string>> = {
   Close: 'বন্ধ করুন',
   Closed: 'বন্ধ',
   Committed: 'প্রতিশ্রুত',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   'Confirmed purchase orders of the period not billed yet (untaxed).':
     'এই সময়ের নিশ্চিত ক্রয় আদেশ, যার এখনো বিল হয়নি (করবিহীন)।',
   Control: 'নিয়ন্ত্রণ',

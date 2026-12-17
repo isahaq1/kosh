@@ -18,7 +18,7 @@ export const bn: Readonly<Record<string, string>> = {
   Cancelled: 'বাতিল',
   'Choose the done receipts, add the costs and how each is split; the preview shows each line’s share before posting.':
     'সম্পন্ন রিসিট বেছে নিন, খরচ ও প্রতিটি কীভাবে ভাগ হবে যোগ করুন; পোস্টের আগে প্রতিটি লাইনের ভাগ দেখা যায়।',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Cost: 'খরচ',
   'Cost method': 'খরচ পদ্ধতি',
   'Cost of goods sold account': 'বিক্রীত পণ্যের ব্যয়ের হিসাব',

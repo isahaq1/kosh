@@ -41,7 +41,7 @@ export const bn: Readonly<Record<string, string>> = {
   'CIF — Cost, insurance and freight': 'CIF — খরচ, বিমা ও ভাড়া',
   'CIP — Carriage and insurance paid to': 'CIP — পরিবহন ও বিমা পরিশোধিত পর্যন্ত',
   Close: 'বন্ধ করুন',
-  Company: 'প্রতিষ্ঠান',
+  Company: 'কোম্পানি',
   Counterparty: 'প্রতিপক্ষ',
   'CPT — Carriage paid to': 'CPT — পরিবহন পরিশোধিত পর্যন্ত',
   'Created At': 'তৈরির সময়',
