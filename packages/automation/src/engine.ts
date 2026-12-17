@@ -8,12 +8,7 @@
  */
 
 import { createHmac, randomBytes } from 'node:crypto';
-import {
-  type ChatterContext,
-  postExternalMessage,
-  postMessage,
-  scheduleActivity,
-} from '@kosh/messaging';
+import { type ChatterContext, postMessage, scheduleActivity } from '@kosh/messaging';
 import type { AutomationActionSpec } from '@kosh/modules-sdk';
 import { type AuthService, HttpProblem, type KoshRegistry } from '@kosh/server';
 import { type Driver, type Env, orm, type Shutro, type Worker } from '@kosh/server/orm';
@@ -535,18 +530,12 @@ export async function runActions(
             extra,
             context.chatter.models,
           );
-          // The system has no user to be the author: the message names the rule instead.
-          if (env.uid === orm.SYSTEM_UID)
-            await postExternalMessage(env, context.chatter, change.model, id, {
-              text,
-              authorEmail: '',
-              authorName: `Rule: ${rule.name}`,
-            });
-          else
-            await postMessage(env, context.chatter, change.model, id, {
-              kind: kind === 'note' ? 'note' : 'comment',
-              text,
-            });
+          // The system has no user to be the author: the message names the rule instead (a note stays internal).
+          await postMessage(env, context.chatter, change.model, id, {
+            kind: kind === 'note' ? 'note' : 'comment',
+            text,
+            authorName: `Rule: ${rule.name}`,
+          });
           outcomes.push({ kind, outcome: 'done' });
           break;
         }

@@ -435,6 +435,7 @@ test('runAs: the actor without rights fails and is logged; the system succeeds; 
     author: null,
     authorName: 'Rule: Flag (system)',
     body: '<p>Flagged by the system</p>',
+    kind: 'note', // a note stays internal, also when the system posts it
   });
   expect((await ok('GET', `/api/v1/models/res.partner/${partner}?fields=vip`, 'dina')).vip).toBe(
     true,

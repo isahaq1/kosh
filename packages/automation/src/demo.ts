@@ -22,6 +22,8 @@ export async function automationDemo(ctx: DemoContext): Promise<string> {
           targetModel: 'res.partner',
           sequence: 10,
           trigger: 'created',
+          // As the system: every contact gets its note, whoever made it (people without Messaging too).
+          runAs: 'system',
           actions: [
             { kind: 'note', text: 'Added by {{actor.name}}: check the address and the phone.' },
           ],
