@@ -70,8 +70,20 @@ test('register payment on a posted invoice marks it paid; the aging and the tria
   await page.keyboard.type('BNK');
   await page.getByRole('option', { name: /BNK/ }).click();
   await expect(dialog.getByLabel('Amount')).toHaveValue('5750.00'); // 5 × 1,000 + 15 % VAT
+  // The payment answered before anything else: what the page shows behind the open dialog proves nothing yet.
+  const registered = page.waitForResponse((r) =>
+    r.url().endsWith('/api/v1/accounting/payments/register'),
+  );
   await dialog.getByRole('button', { name: 'Pay' }).click();
-  await expect(page.getByText('Paid', { exact: true })).toBeVisible();
+  expect((await registered).ok()).toBe(true);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('Not paid')).toHaveCount(0);
+  // The status beside the record; the "Paid" tile is there before any payment.
+  await expect(
+    page
+      .getByRole('complementary', { name: 'About this record' })
+      .getByText('Paid', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Register payment' })).toHaveCount(0);
 
   await page.goto('/accounting/a/accounting.action_aging');
