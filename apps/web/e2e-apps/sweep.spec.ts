@@ -9,8 +9,11 @@
  * - a server 5xx;
  * - an API answer of 4xx to a request the page made by itself (what a person may not do is not offered, so a
  *   screen that asks for it is wrong), but a 404 for a picture that was never uploaded;
- * - an error shown on the page (`role="alert"` in the main region: a card, a panel, a form's banner).
+ * - an error shown on the page (`role="alert"` in the main region: a card, a panel, a form's banner);
+ * - for the manager, a serious or critical accessibility violation found by axe (WCAG 2.1 A and AA) on any of
+ *   those pages — what the five pages of `e2e/a11y.spec.ts` check, on every screen of every app.
  */
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
 const PASSWORD = 'correct horse battery';
@@ -87,6 +90,22 @@ async function sweep(page: Page, login: string, part: number): Promise<void> {
     }
   };
 
+  // Accessibility: once per rule and page, the manager's pass only (the user sees the same screens, fewer of them).
+  const axe = async () => {
+    if (login !== 'dina') return;
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+    for (const v of results.violations)
+      if (v.impact === 'serious' || v.impact === 'critical')
+        problems.push(
+          `${where}: axe ${v.id} — ${v.help} (${v.nodes
+            .slice(0, 3)
+            .map((n) => n.target.join(' '))
+            .join(', ')})`,
+        );
+  };
+
   const apps = (
     (await (await page.request.get('/api/v1/apps')).json()) as { apps: { code: string }[] }
   ).apps;
@@ -104,6 +123,7 @@ async function sweep(page: Page, login: string, part: number): Promise<void> {
       await page.goto(`/${app.code}/a/${menu.action}`);
       await settle(page);
       await look();
+      await axe();
       opened += 1;
       // The first record of a list, opened as a person would: its form, tiles, next step and rail.
       const row = page.getByRole('main').locator('tbody tr[tabindex="0"]').first();
@@ -112,6 +132,7 @@ async function sweep(page: Page, login: string, part: number): Promise<void> {
         await row.click();
         await settle(page);
         await look();
+        await axe();
       }
     }
   }
