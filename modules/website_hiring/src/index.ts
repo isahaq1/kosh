@@ -6,22 +6,46 @@
  * - An opening is put *on the careers page*, with its place of work, its employment and a closing date.
  * - The site reads the openings and takes applications without a sign-in: an applicant from the website, in the
  *   first stage, with their letter and their CV attached — one per email address and opening.
+ * - Each applicant has a page of their own, opened by a secret link: where the application stands, the interviews to
+ *   come, the offer to accept or decline, a message to the company, and a way to withdraw (RFC 0021, Hiring step 2).
  * - A stage with an email subject and text emails each candidate who reaches it, once.
  *
  * - `GET  /api/v1/public/sites/:site/careers`             the openings shown, by name
  * - `GET  /api/v1/public/sites/:site/careers/:id`         one of them
- * - `POST /api/v1/public/sites/:site/careers/:id/apply`   `{ name, email, phone?, cover?, cv?: { name, mediaType, data } }`
+ * - `POST /api/v1/public/sites/:site/careers/:id/apply`   `{ name, email, phone?, cover?, language?, cv?: { name, mediaType, data } }`
+ * - `GET  /api/v1/public/sites/:site/careers/page`        the openings as a page, for a site that draws none itself
+ * - `GET  /api/v1/public/sites/:site/careers/:id/page`    one of them, with its application form
+ * - `GET  /api/v1/public/applications/:token/page`        the candidate's page (`/offer.pdf`: the offer letter)
+ * - `POST /api/v1/public/applications/:token/accept | decline | message | withdraw`
  */
+import { randomBytes } from 'node:crypto';
 import { layout, type Mailer, mailerFromEnv } from '@kosh/mail';
+import { chatterContext } from '@kosh/messaging';
 import { defineModule } from '@kosh/modules-sdk';
 import { recruitment } from '@kosh/recruitment';
-import { HttpProblem, type ModuleContext } from '@kosh/server';
+import { documentFields, renderDocument } from '@kosh/reporting';
+import { HttpProblem, type ModuleContext, publicApiModels } from '@kosh/server';
 import type { Worker } from '@kosh/server/orm';
 import { cleanName, saveAttachment, storage, storageOf } from '@kosh/storage';
 import { field } from '@kosh/views';
 import { website } from '@kosh/website';
 import type { Env } from './.kosh/bindings.js';
+import {
+  applicantOf,
+  type CandidateAction,
+  candidateDoes,
+  candidateView,
+  letterOf,
+} from './application.js';
 import { apply, publishedOpenings, takeStageEmail, websiteHiringShutro } from './module.js';
+import {
+  pageLanguage,
+  pageSecurity,
+  renderCandidate,
+  renderNothing,
+  renderOpening,
+  renderOpenings,
+} from './page.js';
 
 export {
   ApplicantCareers,
@@ -74,11 +98,12 @@ function registerCareersRoutes(context: ModuleContext): void {
       throw new HttpProblem(404, 'missing-record', 'Not found', `There is no site ${key}.`);
     return site;
   };
-  /** In the site's company, as the system: a visitor has no rights of their own. */
+  /**
+   * In the site's company, as the system: a visitor has no rights of their own. The scope of `bootstrap` is the
+   * system's already; a conflict with another transaction runs it again.
+   */
   const inCompany = <T>(company: number, reason: string, fn: (su: Env) => Promise<T>): Promise<T> =>
-    shutro.bootstrap({ reason: `careers: ${reason}`, company }, (raw) =>
-      (raw as unknown as Env).asSuperuser({ reason: `careers: ${reason}` }, fn),
-    );
+    shutro.bootstrap({ reason: `careers: ${reason}`, company }, (raw) => fn(raw as unknown as Env));
 
   app.get('/api/v1/public/sites/:site/careers', pub, async (request, reply) => {
     const site = await siteOf(request.params);
@@ -108,7 +133,10 @@ function registerCareersRoutes(context: ModuleContext): void {
 
   app.post(
     '/api/v1/public/sites/:site/careers/:id/apply',
-    { ...pub, bodyLimit: Math.ceil(MAX_CV_BYTES * 1.4) + 64 * 1024 },
+    {
+      config: { auth: false, rateLimit: { max: 12, timeWindow: '1 minute' } },
+      bodyLimit: Math.ceil(MAX_CV_BYTES * 1.4) + 64 * 1024,
+    },
     async (request, reply) => {
       const site = await siteOf(request.params);
       const id = Number((request.params as { id?: unknown }).id);
@@ -147,6 +175,7 @@ function registerCareersRoutes(context: ModuleContext): void {
           email,
           phone: clip(sent['phone'], 40),
           cover: clip(sent['cover'], 5000),
+          language: sent['language'] === 'bn' ? 'bn' : 'en',
         });
         if (applied.ok && file !== null)
           await saveAttachment(su as never, storageOf(app), ATTACHABLE, {
@@ -158,7 +187,7 @@ function registerCareersRoutes(context: ModuleContext): void {
           });
         return applied;
       });
-      if (result.ok) return reply.code(201).send(thanks);
+      if (result.ok) return reply.code(201).send({ ...thanks, follow: result.follow });
       if (result.why === 'duplicate')
         throw new HttpProblem(
           409,
@@ -174,6 +203,121 @@ function registerCareersRoutes(context: ModuleContext): void {
       );
     },
   );
+
+  const languageOf = (request: { query: unknown; headers: Record<string, unknown> }) =>
+    pageLanguage(
+      (request.query as { lang?: unknown } | null)?.lang,
+      request.headers['accept-language'],
+    );
+  const careersOf = (params: unknown): string =>
+    `/api/v1/public/sites/${encodeURIComponent(String((params as { site?: unknown }).site ?? ''))}/careers`;
+
+  app.get('/api/v1/public/sites/:site/careers/page', pub, async (request, reply) => {
+    const language = languageOf(request);
+    const site = await siteOf(request.params);
+    const openings = await inCompany(site.company, 'openings', (su) =>
+      publishedOpenings(su, site.company),
+    );
+    return reply
+      .type('text/html; charset=utf-8')
+      .headers({ ...pageSecurity('', false), vary: 'accept-language' })
+      .send(renderOpenings(site.name, openings, { base: careersOf(request.params), language }));
+  });
+
+  app.get('/api/v1/public/sites/:site/careers/:id/page', pub, async (request, reply) => {
+    const language = languageOf(request);
+    const site = await siteOf(request.params);
+    const id = Number((request.params as { id?: unknown }).id);
+    const opening = (
+      await inCompany(site.company, 'opening', (su) => publishedOpenings(su, site.company))
+    ).find((o) => o.id === id);
+    const nonce = opening === undefined ? '' : randomBytes(16).toString('base64');
+    void reply.type('text/html; charset=utf-8').headers(pageSecurity(nonce, opening === undefined));
+    if (opening === undefined) return reply.code(404).send(renderNothing(language));
+    return reply.send(
+      renderOpening(site.name, opening, { base: careersOf(request.params), language, nonce }),
+    );
+  });
+
+  // The candidate's page: whoever has the secret link is the candidate; a wrong one opens nothing.
+  const OWN = '/api/v1/public/applications/:token';
+  const models = publicApiModels(context.registry);
+  const interviews = models.get('calendar.event')?.byKey.has('applicant') === true;
+  const chatter = chatterContext(context);
+  const candidateOf = (params: unknown) =>
+    shutro.bootstrap({ reason: 'careers: a candidate’s page' }, (raw) =>
+      applicantOf(raw as unknown as Env, String((params as { token?: unknown }).token ?? '')),
+    );
+  const nothing = (): HttpProblem =>
+    new HttpProblem(404, 'missing-record', 'Not found', 'This link does not open anything.');
+
+  app.get(`${OWN}/page`, pub, async (request, reply) => {
+    const language = languageOf(request);
+    const found = await candidateOf(request.params);
+    const nonce = found === null ? '' : randomBytes(16).toString('base64');
+    void reply.type('text/html; charset=utf-8').headers(pageSecurity(nonce, true));
+    if (found === null) return reply.code(404).send(renderNothing(language));
+    const view = await inCompany(found.company, 'a candidate’s page', (su) =>
+      candidateView(su, found.id, { language, interviews }),
+    );
+    const token = String((request.params as { token?: unknown }).token);
+    return reply.send(
+      renderCandidate(view, { base: `/api/v1/public/applications/${token}`, language, nonce }),
+    );
+  });
+
+  app.get(
+    `${OWN}/offer.pdf`,
+    { config: { auth: false, rateLimit: { max: 12, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const found = await candidateOf(request.params);
+      if (found === null) throw nothing();
+      const rendered = await inCompany(found.company, 'an offer letter', async (su) => {
+        const offer = await letterOf(su, found.id);
+        const model = models.get('hiring.offer');
+        const [template] = (
+          await (
+            await su.model('report.template' as never).search({
+              where: { key: 'recruitment.offer_letter', active: true } as never,
+              limit: 1,
+            })
+          ).load(['name', 'layout', 'scope'] as never)
+        ).read(['name', 'layout', 'scope'] as never) as unknown as Record<string, unknown>[];
+        if (model === undefined || template === undefined) throw nothing();
+        return renderDocument(
+          su as never,
+          model,
+          template,
+          documentFields(models),
+          { ids: [offer] },
+          'pdf',
+        );
+      });
+      return reply
+        .headers({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' })
+        .type(rendered.mime)
+        .header('content-disposition', 'attachment; filename="offer.pdf"')
+        .send(rendered.content);
+    },
+  );
+
+  for (const action of ['accept', 'decline', 'message', 'withdraw'] as CandidateAction[])
+    app.post(
+      `${OWN}/${action}`,
+      {
+        config: { auth: false, rateLimit: { max: 12, timeWindow: '1 minute' } },
+        bodyLimit: 32 * 1024,
+      },
+      async (request) => {
+        const found = await candidateOf(request.params);
+        if (found === null) throw nothing();
+        const body = (request.body ?? {}) as Record<string, unknown>;
+        await inCompany(found.company, `a candidate’s ${action}`, (su) =>
+          candidateDoes(su, chatter, found.id, action, body, request.ip),
+        );
+        return { done: action };
+      },
+    );
 }
 
 /** The worker that emails candidates as they reach a stage; `start()` it (the module does), tests `drain()` it. */
@@ -201,7 +345,12 @@ export function careersWorkers(
             const message = {
               to: mail.to,
               subject: mail.subject,
-              ...layout({ title: mail.subject, paragraphs: mail.paragraphs }),
+              ...layout({
+                title: mail.subject,
+                paragraphs: mail.paragraphs,
+                action: mail.link,
+                lang: mail.language,
+              }),
             };
             su.afterCommit(async () => {
               await mailer
@@ -272,6 +421,10 @@ export function websiteHiringModule(options: CareersOptions = {}): ReturnType<ty
         view: 'hiring.applicant.form',
         operations: [
           { append: 'candidate', nodes: [field({ field: 'cover', id: 'careers_cover' })] },
+          {
+            append: 'application',
+            nodes: [field({ field: 'candidateLink', id: 'careers_link', widget: 'url' })],
+          },
         ],
       },
       {
@@ -282,6 +435,7 @@ export function websiteHiringModule(options: CareersOptions = {}): ReturnType<ty
             nodes: [
               field({ field: 'mailSubject', id: 'careers_mail_subject' }),
               field({ field: 'mailBody', id: 'careers_mail_body' }),
+              field({ field: 'candidateText', id: 'careers_candidate_text' }),
             ],
           },
         ],

@@ -192,9 +192,14 @@ test('a visitor applies: an applicant from the website, with their letter and CV
 });
 
 test('a candidate is emailed once at each stage that has an email', async () => {
-  // No stage has an email yet: the application above sent nothing.
+  // No stage has an email yet: the application above was told it arrived, once, with the link to its page.
   await drain();
-  expect(mailer.sent).toHaveLength(0);
+  await drain();
+  expect(mailer.sent.map((m) => [m.to, m.subject])).toEqual([
+    ['rina@example.com', 'We received your application: Sales officer'],
+  ]);
+  expect(mailer.sent[0]?.text).toContain('/api/v1/public/applications/');
+  mailer.sent.length = 0;
   for (const [stage, subject, body] of [
     [
       'New',

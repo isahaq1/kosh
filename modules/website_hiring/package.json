@@ -46,11 +46,15 @@
     "@kosh/views": "workspace:*",
     "@kosh/website": "workspace:*",
     "@kosh/recruitment": "workspace:*",
+    "@kosh/messaging": "workspace:*",
+    "@kosh/reporting": "workspace:*",
     "@kosh/hr": "workspace:*",
     "@kosh/storage": "workspace:*",
     "@kosh/mail": "workspace:*"
   },
   "devDependencies": {
+    "@kosh/calendar": "workspace:*",
+    "@kosh/recruitment_calendar": "workspace:*",
     "@testcontainers/postgresql": "^12.2.1"
   }
 }

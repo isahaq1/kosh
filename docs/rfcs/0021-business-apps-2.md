@@ -365,7 +365,29 @@ reviewed steps.
   declined with a reason, lapsed, refused applicants; Send to a candidate and the offer letter emailed with its PDF
   through the in-memory mailer, a draft not sendable. E2E (apps): an offer made from the applicant, made, accepted,
   counted on the application.
-- **Next for Hiring**: candidates applying and following through the portal.
+- **Next for Hiring**: candidates applying and following through the portal (done: part 3).
+
+## Implementation notes (2026-12-17): Hiring, step 2 part 3 — candidates apply and follow their application
+
+- **A secret link instead of a portal account.** The portal's users are contacts with a password; a candidate would
+  make both for one application, and the company would keep a contact per applicant. Each applicant has a page of
+  their own instead, as Appointments' visitors do, in `@kosh/website_hiring`: `followToken` (made with the applicant,
+  written by the server only), *The candidate's page* for hiring managers. Further than Odoo, where a candidate hears
+  nothing unless somebody writes to them.
+- **The page**: the stage in words for candidates (`hiring.stage.candidateText`), the interviews to come when
+  `recruitment_calendar` is installed, the offer and its letter; accept with the full name typed, decline with a reason,
+  write, withdraw — as the system for that applicant only, one at a time, on the chatter in their name and audited with
+  a hash of what they answered. Never the scorecards, notes, drafts or why they were refused.
+- **The careers page** served ready-made (`…/careers/page` and one per opening with its form), for sites that draw none.
+- **Emails** carry the link; an application from the page is acknowledged also without a stage email, in the language
+  it was made in (`language`).
+- **Platform**: a document printed by the system (nobody signed in) no longer fails looking for its user. Found:
+  `asSuperuser` hides a retryable database error (Shutro request 46).
+- **Tests**: on real PostgreSQL — the pages in both languages with what people typed escaped, what is and is not shown,
+  interviewers without the link, wrong links, two acceptances at once answered once, the letter's PDF, the trail and
+  audit, hired, declined, lapsed, a message that mentions nobody, withdrawn, refused, the emails. E2E: applying on the
+  careers page with a CV, following, accepting the offer on a phone's width.
+- **Hiring step 2 is complete.**
 
 ## Design note: Stockroom (`modules/stock`, app code `stockroom`)
 

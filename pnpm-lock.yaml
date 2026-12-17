@@ -5051,12 +5051,18 @@ importers:
       '@kosh/mail':
         specifier: workspace:*
         version: link:../../packages/mail
+      '@kosh/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
       '@kosh/modules-sdk':
         specifier: workspace:*
         version: link:../../packages/modules-sdk
       '@kosh/recruitment':
         specifier: workspace:*
         version: link:../recruitment
+      '@kosh/reporting':
+        specifier: workspace:*
+        version: link:../../packages/reporting
       '@kosh/server':
         specifier: workspace:*
         version: link:../../packages/server
@@ -5070,6 +5076,12 @@ importers:
         specifier: workspace:*
         version: link:../website
     devDependencies:
+      '@kosh/calendar':
+        specifier: workspace:*
+        version: link:../calendar
+      '@kosh/recruitment_calendar':
+        specifier: workspace:*
+        version: link:../recruitment_calendar
       '@testcontainers/postgresql':
         specifier: ^12.2.1
         version: 12.2.1

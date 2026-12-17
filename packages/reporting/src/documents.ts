@@ -6,7 +6,7 @@
  */
 
 import { ATTACHMENT_IMAGE, decodeEntities, htmlToText, sanitizeHtml } from '@kosh/server';
-import type { Env } from '@kosh/server/orm';
+import { type Env, orm } from '@kosh/server/orm';
 import type { BarcodeSymbology, Block, Layout } from '@kosh/views';
 import BarcodeGenerator from 'isahaq-barcode';
 import { amountInWords } from './words.js';
@@ -702,6 +702,10 @@ export async function loadDocumentData(
       .load(['name', ...[...companyPaths.keys()].filter((k) => fields.get('res.company')?.has(k))])
   ).read(['name', ...companyPaths.keys()].filter((k) => fields.get('res.company')?.has(k)));
   await hydrate('res.company', [company ?? {}], companyPaths);
-  const [user] = (await ref('res.users').browse([env.uid]).load(['name'])).read(['name']);
+  // Printed by the system (a candidate's offer letter, with nobody signed in): no user is named.
+  const [user] =
+    env.uid === orm.SYSTEM_UID
+      ? []
+      : (await ref('res.users').browse([env.uid]).load(['name'])).read(['name']);
   return { records, company: company ?? {}, user: user ?? {} };
 }

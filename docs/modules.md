@@ -2390,14 +2390,18 @@ interviewers the **Interviews in Agenda** role (Hiring user and Agenda user toge
   GET  /api/v1/public/sites/<site>/careers/<id>     one of them (404 when it is not shown)
   POST /api/v1/public/sites/<site>/careers/<id>/apply
        { "name": "…", "email": "…", "phone": "…", "cover": "…",
+         "language": "en" | "bn",
          "cv": { "name": "CV", "mediaType": "application/pdf", "data": "<base64>" } }
-       201 { "message": "Thank you — your application is in." }
+       201 { "message": "Thank you — your application is in.", "follow": "/api/v1/public/applications/<secret>/page" }
        422 a name and an email address are needed; the CV is a PDF, a Word or OpenDocument text or plain text,
            at most 5 MB        409 this address already applied for this opening        410 not taking applications
   ```
 
   Only what a candidate should read leaves the server — never the hiring manager, the headcount or the other
   applicants.
+- **A careers page ready to link to**, for a site that does not draw its own: `…/careers/page` lists the openings and
+  `…/careers/<id>/page` shows one with its application form, in English and Bangla (`?lang=bn`, or the browser's
+  language), light and dark, on a phone.
 - **An application** is an applicant like any other: from the *Website*, in the first stage, with the letter on
   the record and the CV among its attachments. One per email address and opening. A form field named `website`
   that no person fills marks a robot: it is thanked, and nothing is kept.
@@ -2405,13 +2409,25 @@ interviewers the **Interviews in Agenda** role (Hiring user and Agenda user toge
   Stages) and every candidate who reaches it is emailed **once** — also the first stage, as "we received your
   application" — and again if they come back to it after another stage. The text may use `{{name}}`,
   `{{opening}}` and `{{company}}`; empty lines separate paragraphs. Refused candidates are not emailed. It needs
-  a mailer.
+  a mailer. Every one of these emails has a button to the candidate's page; someone who applied on the careers page
+  is told their application arrived also when the first stage has no email.
+- **The candidate's page** (RFC 0021): each applicant has a page of their own, opened by a secret link and no account.
+  It shows where the application stands — *What candidates read* on the stage, or that it is being looked at —, the
+  interviews to come (with Interviews in Agenda), and the offer made to them with its letter as a PDF. There they
+  accept the offer by typing their full name, decline it with a reason, write to the company, or withdraw. An answer
+  is on the offer's chatter in the candidate's name, followed by the opening's hiring manager, and in the audit log
+  with the typed name, the address and a hash of the offer answered. A withdrawal refuses the applicant with
+  *Withdrawn by the candidate* and declines an offer still waiting; after accepting, they write instead. Scorecards,
+  notes, drafts and the reason for a refusal never show there.
+
+  Hiring managers find the link on the applicant (*The candidate's page*) to send by WhatsApp or by hand, and may add
+  `{{applicant.candidateLink}}` to the *Offer letter* email template. Interviewers do not see it: whoever has the link
+  can answer for the candidate.
 
 To screen applicants, add an automatic invitation in Surveys on `hiring.applicant.created`.
 
 **Not yet**: the CV read by the assistant on an applicant that already exists (the assistant fills a *new*
-applicant from a CV: Applicants › Fill from a document), a careers page drawn by Sites itself (the site's
-front end draws it from this API), one email per language.
+applicant from a CV: Applicants › Fill from a document), a stage's own email in more than one language.
 
 ## Loyalty
 
