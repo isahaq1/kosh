@@ -445,17 +445,28 @@ export function ScrollX({ className, ...props }: ComponentProps<'div'>): ReactEl
     if (el === null || typeof ResizeObserver === 'undefined') return;
     const measure = () => setWide(el.scrollWidth > el.clientWidth + 1);
     const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    if (el.firstElementChild !== null) observer.observe(el.firstElementChild);
-    measure();
-    return () => observer.disconnect();
+    // The content may be replaced (a skeleton by the table): watch whatever is inside now.
+    const watch = () => {
+      observer.disconnect();
+      observer.observe(el);
+      for (const child of el.children) observer.observe(child);
+      measure();
+    };
+    const children = new MutationObserver(watch);
+    children.observe(el, { childList: true });
+    watch();
+    return () => {
+      children.disconnect();
+      observer.disconnect();
+    };
   }, []);
   return (
     <div
       ref={box}
       tabIndex={wide ? 0 : undefined}
       className={cn(
-        'overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring',
+        // Only across: with overflow-x set, y would compute to auto, and a pixel of height would scroll.
+        'overflow-x-auto overflow-y-hidden focus-visible:outline-2 focus-visible:outline-ring',
         className,
       )}
       {...props}
