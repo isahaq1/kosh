@@ -51,7 +51,11 @@ export const PaymentProvider = defineModel('payment.provider', {
     /** Where the money arrives: the payments are registered in this bank (or cash) journal. */
     journal: f.many2one('account.journal', { required: true, checkCompany: true }),
     /** The inbound webhook the provider's callbacks come through (made with the provider). */
-    endpoint: f.many2one('webhook.endpoint', { label: 'Callback endpoint' }),
+    endpoint: f.many2one('webhook.endpoint', {
+      label: 'Callback endpoint',
+      // Made by the system on first use; webhook endpoints are the Integrations managers' to read.
+      groups: { read: ['integrations.manager'], write: ['integrations.manager'] },
+    }),
     sequence: f.integer({ required: true, default: 10 }),
   },
 });
