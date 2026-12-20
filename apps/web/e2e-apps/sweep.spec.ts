@@ -93,8 +93,11 @@ async function sweep(page: Page, login: string, part: number): Promise<void> {
   // Accessibility: once per rule and page, the manager's pass only (the user sees the same screens, fewer of them).
   const axe = async () => {
     if (login !== 'dina') return;
+    // Embedded frames (a site page's live preview) are pages of their own: one that polls or blocks scripts kept
+    // axe waiting for minutes.
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .exclude('iframe') // (not .options(): it would replace the tags' runOnly)
       .analyze();
     for (const v of results.violations)
       if (v.impact === 'serious' || v.impact === 'critical')

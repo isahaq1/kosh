@@ -37,7 +37,9 @@ test('Studio mode: add a field to a form section, apply, fill it; add a column t
   await review.getByRole('tab', { name: /Database/ }).click();
   await expect(review.getByText(/ADD COLUMN "x_custom_gst_number"/)).toBeVisible();
   await review.getByRole('button', { name: 'Apply' }).click();
-  await expect(review.getByText('custom 0.1.0 applied. Reloading…')).toBeVisible();
+  await expect(review.getByText('custom 0.1.0 applied. Reloading…')).toBeVisible({
+    timeout: 30_000,
+  }); // applying reloads the app host
 
   // The page reloads with the served views: the field is on the form.
   const gst = page.getByLabel('GST number');
@@ -121,7 +123,7 @@ test('a rule made in the Automation app moves into a Studio module; the original
     'greet_new_contacts',
   );
   await review.getByRole('button', { name: 'Apply' }).click();
-  await expect(review.getByText(/applied\. Reloading…/)).toBeVisible();
+  await expect(review.getByText(/applied\. Reloading…/)).toBeVisible({ timeout: 30_000 }); // applying reloads the app host
 
   // After the reload: the rule is no longer one of the Automation app's; the module ships it.
   await expect(page.getByRole('heading', { name: 'Rules made in the Automation app' })).toBeVisible(
