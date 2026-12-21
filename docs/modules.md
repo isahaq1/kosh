@@ -3257,3 +3257,26 @@ npx shutro-erp bridge --origin http://localhost:5173 --simulate     # a printer,
 
 Without a bridge, or when it does not answer, the register prints through the browser and weights are typed, as
 before; what the bridge refused is said in the register.
+
+## Phone
+
+`@kosh/voip` (RFC 0042 step 3) puts a phone line behind an adapter: calls are made by the server for the person who
+clicks, and calls to the company's numbers show who is calling.
+
+- **Lines** (*Phone › Lines*, Phone managers; people's phones in *Phone › Phone users*): the provider, the number in international form, the
+  country code that local numbers are read with (`+880`: `01711…` is `+8801711…`), the person missed calls go to,
+  and the people who take calls on it with their own phone. A person has one phone, on one line.
+- **Call** appears beside every phone number — on lists and on forms, contacts, leads, employees, tickets — for
+  people with a phone. It asks what the call is about; the provider rings the person's phone first, then the number.
+  The dialog follows the call to its end and can hang up.
+- **Incoming calls** show a card on every page to the line's people: the contact found by its number, their open
+  quotations and orders, unpaid invoices and open tickets, and *Open the contact*.
+- **The log**: an ended call is noted on the record it was made from, else on the contact; a missed incoming call
+  becomes a *Call back* activity. *Phone › Calls* lists them with a pivot by person and day; the overview counts
+  calls, missed calls and talk time this month.
+- **The test line** (provider *Test line*) dials nothing: managers play what a line reports —
+  `POST /api/v1/voip/test-line/events` with `{ events: [{ kind: 'incoming' | 'ringing' | 'answered' | 'ended' |
+  'missed' | 'failed', externalId, from?, to?, duration? }] }` — and a number ending in `0000` cannot be reached.
+  Real providers' webhooks arrive at `POST /api/v1/voip/webhooks/:provider` and count only when signed.
+- **Providers** register a `VoipAdapter` (`registerVoipAdapter`); credentials come from the environment. Twilio is
+  next, certified on a real account (RFC 0042 step 4). Calls are never recorded.

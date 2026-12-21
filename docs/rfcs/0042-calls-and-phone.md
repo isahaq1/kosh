@@ -139,3 +139,36 @@ Cloud with the same API, with TURN built in for networks that block UDP.
   missed; webhooks refused unsigned, with another secret or another body, an empty room ended once after the grace.
   E2E: Dina calls from a purchase order's chatter, Maria who follows it answers, the chatter notes the call.
 - **Next**: step 3 — the `voip` app (the adapter, a test line, click-to-call on phone fields, inbound calls).
+
+## Implementation notes (2026-12-21): step 3 — Phone, the platform
+
+- **`@kosh/voip`** (the Phone app, with Contacts and Messaging): lines (`voip.line`: a provider, the number, the
+  country code local numbers are read with, the person missed calls go to), each person's phone on a line
+  (`voip.agent`, one a person, read by its person), and calls (`voip.call`: numbered `CALL/…`, the direction, the
+  number, the contact found by its numbers, the record it was made from, the reason, the provider's id, answered and
+  ended times, the duration, the error). *Phone users* see their calls and those ringing on their lines; *Phone
+  managers* see every call and keep lines and phones.
+- **`VoipAdapter`** (`dial`, `hangup`, `verify`, `configured`) and **the test line**, built in: it dials nothing, a
+  number ending in `0000` cannot be reached, and its webhook is signed with `KOSH_VOIP_TEST_SECRET`. A Phone manager
+  plays what a line would report through `POST /api/v1/voip/test-line/events` — the same path a provider's
+  webhook takes. Providers' webhooks (`POST /api/v1/voip/webhooks/:provider`) are taken only when the adapter
+  verifies their signature.
+- **Click-to-call**: the UI kit's *phone actions* — a component registered by an app and shown beside every phone
+  number, on lists and on forms (also while the number can be edited) — give Call to people with a phone on a line.
+  The call is written first, then the provider asked after the commit, so no call exists at the provider without
+  its row; a failure is kept with its reason. The dialog follows the call through the realtime gateway to its end.
+- **Inbound calls**: a call to a line's number is matched to the line and to the contact by the last nine digits of
+  their numbers, once per provider id; the card on every page shows it to the line's people with the contact's open
+  quotations and orders, unpaid invoices and open tickets (whichever apps are installed, each counted as the person),
+  and opens the contact.
+- **The log**: an ended call leaves one note on the record it was made from, else on the contact — "Call made ·
+  2 min · number · reason" —; a missed inbound call a note and a *Call back* activity for the line's person; events
+  only move a call forward (dialing → ringing → answered → ended), under a row lock, so a late or repeated report
+  changes nothing. Named events `voip.call.ended`, `.missed`, `.failed`. The list, the pivot (by person and day,
+  by state) and the overview: calls, missed, answered and talk time this month.
+- **Tests**: on PostgreSQL — a call made and followed, a number that cannot be reached failing with its reason,
+  forward-only and repeated events, an inbound call matched to its contact with the card and its facts, missed calls
+  as activities, people without a phone refused, unsigned webhooks refused. E2E: Dina calls a contact from its form,
+  the line reports ringing, answered and ended, the chatter notes it; an incoming call's card opens the contact and
+  goes away when missed.
+- **Next**: step 4 — the Twilio adapter, certified on a real account with the kit of RFC 0034 step 2.
