@@ -1,7 +1,8 @@
 /**
- * Calls in the chat (RFC 0042 §2) in the browser:
+ * Calls (RFC 0042 §2) in the browser:
  *
- * - the **call bar** of a conversation: Call and Video, or Join when a call is under way there;
+ * - the **call bar** of a conversation, and of a record's chatter: Call and Video, or Join when a call is under way
+ *   there;
  * - the **call host**, a header item on every page: the card of a call ringing for the person (Join / Decline),
  *   and the call window of the call they are in — full, or small in a corner while they work elsewhere;
  * - the **note** a call leaves in its conversation, in the reader's language.
@@ -178,6 +179,10 @@ function useCallChanges(key: readonly unknown[]): void {
 const conversationTitle = (channel: ChannelItem): string =>
   channel.kind === 'channel' ? `#${channel.name}` : channel.name;
 
+/** What a ringing call is about: its conversation, or the record it is on. */
+const ringTitle = (ring: RingingCall): string =>
+  ring.channel !== null ? conversationTitle(ring.channel) : (ring.record?.name ?? '');
+
 /** Call and Video in a conversation's header, or Join when a call is under way there. */
 export function CallBar({
   api,
@@ -186,27 +191,76 @@ export function CallBar({
   readonly api: KoshApi;
   readonly channel: ChannelItem;
 }): ReactElement | null {
+  return (
+    <CallButtons
+      api={api}
+      url={`/api/v1/chat/channels/${channel.id}/call`}
+      title={conversationTitle(channel)}
+      queryKey={['calls', 'channel', channel.id]}
+      shown={channel.member}
+    />
+  );
+}
+
+/**
+ * Call and Video on a record's chatter (RFC 0042 step 2): its followers who read it are rung, and whoever reads it
+ * may join; the call's note stays in the chatter.
+ */
+export function RecordCallBar({
+  api,
+  model,
+  id,
+  title,
+}: {
+  readonly api: KoshApi;
+  readonly model: string;
+  readonly id: number;
+  readonly title: string;
+}): ReactElement | null {
+  return (
+    <CallButtons
+      api={api}
+      url={`/api/v1/calls/records/${encodeURIComponent(model)}/${id}`}
+      title={title}
+      queryKey={['calls', 'record', model, id]}
+      shown
+    />
+  );
+}
+
+function CallButtons({
+  api,
+  url,
+  title,
+  queryKey,
+  shown,
+}: {
+  readonly api: KoshApi;
+  /** GET: the call there; POST: start or join it. */
+  readonly url: string;
+  readonly title: string;
+  readonly queryKey: readonly unknown[];
+  readonly shown: boolean;
+}): ReactElement | null {
   const { t } = useTranslation('messaging');
   const enabled = useCallsEnabled(api);
   const inCall = useCurrent();
   const queryClient = useQueryClient();
-  const key = ['calls', 'channel', channel.id];
-  useCallChanges(key);
+  useCallChanges(queryKey);
   const there = useQuery({
-    queryKey: key,
-    queryFn: () =>
-      api.call<{ call: CallItem | null }>('GET', `/api/v1/chat/channels/${channel.id}/call`),
-    enabled,
+    queryKey,
+    queryFn: () => api.call<{ call: CallItem | null }>('GET', url),
+    enabled: enabled && shown,
+    retry: false,
   });
   const start = useMutation({
-    mutationFn: (video: boolean) =>
-      api.call<CallJoin>('POST', `/api/v1/chat/channels/${channel.id}/call`, { video }),
+    mutationFn: (video: boolean) => api.call<CallJoin>('POST', url, { video }),
     onSuccess: (join) => {
-      enter(join, conversationTitle(channel));
-      void queryClient.invalidateQueries({ queryKey: key });
+      enter(join, title);
+      void queryClient.invalidateQueries({ queryKey });
     },
   });
-  if (!enabled || !channel.member) return null;
+  if (!enabled || !shown || there.isError) return null;
   const call = there.data?.call ?? null;
   const busy = inCall !== null;
   if (call !== null && inCall?.join.call.id !== call.id)
@@ -311,7 +365,7 @@ function Ringing({
     mutationFn: (ring: RingingCall) =>
       api
         .call<CallJoin>('POST', `/api/v1/calls/${ring.call.id}/join`)
-        .then((join) => ({ join, title: conversationTitle(ring.channel) })),
+        .then((join) => ({ join, title: ringTitle(ring) })),
     onSuccess: (next) => {
       enter(next.join, next.title);
       void queryClient.invalidateQueries({ queryKey: key });
@@ -323,7 +377,7 @@ function Ringing({
   });
   const ring = ringing.data?.calls[0];
   if (ring === undefined) return null;
-  const who = ring.call.startedBy?.name ?? conversationTitle(ring.channel);
+  const who = ring.call.startedBy?.name ?? ringTitle(ring);
   return (
     <div
       role="alertdialog"
@@ -335,8 +389,10 @@ function Ringing({
         <PhoneIncoming className="size-5 text-primary motion-safe:animate-pulse" aria-hidden />
         {t(ring.call.video ? 'call.incomingVideo' : 'call.incoming', { name: who })}
       </p>
-      {ring.channel.kind === 'direct' ? null : (
-        <p className="text-sm text-muted-foreground">{conversationTitle(ring.channel)}</p>
+      {ring.channel?.kind === 'direct' ? null : (
+        <p className="text-sm text-muted-foreground" data-kosh-call-about>
+          {ringTitle(ring)}
+        </p>
       )}
       <div className="flex justify-end gap-2">
         <Button

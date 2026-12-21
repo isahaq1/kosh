@@ -141,6 +141,14 @@ join. Without LiveKit, no call button shows and the routes answer `503 calls-not
   room LiveKit says has been empty for a minute is ended by a sweep every 15 s (people who closed their browser). The
   channel then gets one note, shown in the reader's language from the call: *Video call · 12 min · Rina, Karim*, or
   *Missed call*. Each change takes the call's row lock, so two people leaving at once end it once.
+- **On records** (step 2): Call and Video sit beside Follow in every record's chatter. Whoever reads the record (and
+  has Messaging) starts a call there or joins the one under way; its followers who still read it — checked as each of
+  them — are rung with the record's name; the end leaves one note in the record's chatter.
+- **LiveKit's webhooks** go to `POST /api/v1/calls/livekit` (no session): taken only when signed with the API secret
+  over their body, and then only as a nudge — the server asks LiveKit whether the room is empty, after 10 s for a
+  browser to reconnect, and ends the call at once instead of at the next sweep. `docker/livekit/livekit.yaml` and the
+  starter's `compose.yaml` send them; without them the sweep still ends calls.
+- **`shutro-erp doctor`** says whether LiveKit answers with the configured key and secret.
 - **Never recorded** (decided 2026-12-21): calls are logged, not recorded.
 
 | Route | |
@@ -152,8 +160,11 @@ join. Without LiveKit, no call button shows and the routes answer `503 calls-not
 | `GET /api/v1/calls/:id` | one call |
 | `POST /api/v1/calls/:id/join` | members: the token for that call's room |
 | `POST /api/v1/calls/:id/decline`, `…/leave` | |
+| `GET /api/v1/calls/records/:model/:id` | `{ call }`: the record's call that rings or is under way |
+| `POST /api/v1/calls/records/:model/:id { video? }` | the record's readers: starts one, or joins the one there |
+| `POST /api/v1/calls/livekit` | LiveKit's webhook, signed with the API secret |
 
-Starting emits `chat.call.started` (`{ model: 'mail.channel', id, call, by, video, rung }`).
+Starting emits `chat.call.started` (`{ model, id, call, by, video, rung }`: `mail.channel` and its id, or the record).
 
 ## Replies by email (RFC 0006 part 7)
 

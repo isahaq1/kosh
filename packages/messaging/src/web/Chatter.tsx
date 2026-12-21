@@ -71,6 +71,7 @@ import type {
   TimelineItem,
   UserRef,
 } from '../chatter.js';
+import { CallNote, RecordCallBar } from './Calls.js';
 
 export interface FileInfo {
   readonly id: number;
@@ -1048,7 +1049,10 @@ function Message({
             </Menu>
           ) : null}
         </p>
-        {editing === null && item.rich ? (
+        {editing === null && item.call != null ? (
+          // A call on the record: shown from the call, in the reader's language.
+          <CallNote call={item.call} />
+        ) : editing === null && item.rich ? (
           // Written in the editor: rebuilt from the allow-list again before it is shown.
           <RichTextView value={item.body} className="max-w-none text-sm" />
         ) : editing === null ? (
@@ -1190,6 +1194,15 @@ function Timeline({
 }
 
 /** The chatter component. */
+/** The record's name for a call's window: its display name or name, else the model. */
+function recordTitle(record: NodeComponentProps['record'], model: string): string {
+  for (const key of ['displayName', 'name', 'title']) {
+    const value = (record as Record<string, unknown> | null | undefined)?.[key];
+    if (typeof value === 'string' && value !== '') return value;
+  }
+  return model;
+}
+
 export function Chatter({ record, model, api, version }: NodeComponentProps): ReactElement | null {
   const { t } = useTranslation('messaging');
   const queryClient = useQueryClient();
@@ -1277,7 +1290,8 @@ export function Chatter({ record, model, api, version }: NodeComponentProps): Re
             }}
           />
         ))}
-        <div className="ms-auto">
+        <div className="ms-auto flex items-center gap-1">
+          <RecordCallBar api={api} model={model} id={id} title={recordTitle(record, model)} />
           {first === undefined ? null : (
             <Followers api={api} model={model} id={id} page={first} onChanged={refresh} />
           )}

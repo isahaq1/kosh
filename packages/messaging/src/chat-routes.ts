@@ -21,22 +21,32 @@
  * - `GET    /api/v1/calls/ringing`                        the calls ringing for the caller, with their conversations
  * - `GET    /api/v1/chat/channels/:id/call`               `{ call }`: the channel's call that rings or is under way
  * - `POST   /api/v1/chat/channels/:id/call`               `{ video? }` starts one (or joins the one there): the token
+ * - `GET    /api/v1/calls/records/:model/:id`             `{ call }`: the record's call that rings or is under way
+ * - `POST   /api/v1/calls/records/:model/:id`             `{ video? }` starts one on the record (or joins it): the token
  * - `GET    /api/v1/calls/:id`                            one call (the window follows it to its end)
  * - `POST   /api/v1/calls/:id/join`                       the token for that call's room
  * - `POST   /api/v1/calls/:id/decline|leave`
+ * - `POST   /api/v1/calls/livekit`                        LiveKit's webhook: no session, signed with the API secret
  */
-import { announceChange, type ModuleContext } from '@kosh/server';
+import { announceChange, HttpProblem, type ModuleContext } from '@kosh/server';
+import type { Env } from '@kosh/server/orm';
 import { positive } from '@kosh/storage';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   CALL_MODEL,
+  type CallContext,
   callItem,
   channelCall,
   declineCall,
+  type EndedCall,
   joinCall,
   leaveCall,
+  liveKitWebhook,
+  nudgeCall,
+  recordCall,
   ringingCalls,
   startCall,
+  startRecordCall,
   sweepCalls,
 } from './calls.js';
 import {
@@ -68,6 +78,42 @@ const bodyOf = (request: FastifyRequest): Body => {
 };
 const idOf = (request: FastifyRequest, key = 'id'): number =>
   positive((request.params as Record<string, unknown>)[key], key);
+const modelOf = (request: FastifyRequest): string =>
+  String((request.params as Record<string, unknown>)['model'] ?? '');
+
+/**
+ * Whether a person may read a record now, as themselves (their groups and companies from the sign-in service), to
+ * ring them; false when the server has no sign-in service of its own (tests with their own authenticator).
+ */
+function recordReader(context: ModuleContext): CallContext['mayRead'] {
+  const { auth, shutro } = context;
+  if (auth === undefined) return undefined;
+  return async (uid, company, model, id) => {
+    const info = await auth.verify(uid).catch(() => null);
+    if (info === null || info === undefined) return false;
+    const companies = info.companies.length === 0 ? [company] : info.companies;
+    try {
+      return await shutro.run(
+        {
+          user: uid,
+          company: companies.includes(company) ? company : (companies[0] as number),
+          companies,
+          groups: info.groups,
+          readOnly: true,
+          reason: 'call: may they read the record',
+        },
+        async (env) => {
+          if (!env.access.can(model as never, 'read')) return false;
+          if (!env.access.can('mail.message' as never, 'read')) return false;
+          await env.access.checkRecords(model as never, [id], 'read');
+          return true;
+        },
+      );
+    } catch {
+      return false;
+    }
+  };
+}
 
 /** Registers the chat routes. */
 export function registerChatRoutes(context: ModuleContext, sweeps = false): void {
@@ -77,6 +123,16 @@ export function registerChatRoutes(context: ModuleContext, sweeps = false): void
   const models = new Map<string, ReadonlyMap<string, FieldMeta>>(base.models);
   models.set(CHANNEL_MODEL, new Map());
   const chat: ChatContext = { models, driver: context.driver };
+  const calls: CallContext = { ...chat, mayRead: recordReader(context) };
+  const announceEnded = (env: Env, ended: EndedCall): void => {
+    announceChange(env, context.driver, { model: CALL_MODEL, ids: [ended.id], op: 'update' });
+    if (ended.channel !== null)
+      announceChange(env, context.driver, {
+        model: CHANNEL_MODEL,
+        ids: [ended.channel],
+        op: 'update',
+      });
+  };
 
   app.get('/api/v1/chat/channels', async (request) =>
     request.env(async (env) => ({ channels: await myChannels(env) })),
@@ -188,13 +244,56 @@ export function registerChatRoutes(context: ModuleContext, sweeps = false): void
     const id = idOf(request);
     return request.env((env) => {
       needMessaging(env);
-      return callItem(env, id);
+      return callItem(env, chat, id);
+    });
+  });
+
+  app.get('/api/v1/calls/records/:model/:id', async (request) => {
+    const id = idOf(request);
+    const model = modelOf(request);
+    return request.env(async (env) => ({ call: await recordCall(env, chat, model, id) }));
+  });
+
+  app.post('/api/v1/calls/records/:model/:id', async (request, reply) => {
+    const id = idOf(request);
+    const model = modelOf(request);
+    const joined = await request.env((env) =>
+      startRecordCall(env, calls, model, id, bodyOf(request)),
+    );
+    return reply.code(201).send(joined);
+  });
+
+  // LiveKit's webhook: no session; trusted only when signed with the API secret over this very body, and even then
+  // only a nudge — the server asks LiveKit whether the room is empty before it ends anything.
+  app.register(async (hook: FastifyInstance) => {
+    hook.removeAllContentTypeParsers();
+    hook.addContentTypeParser(
+      '*',
+      { parseAs: 'string', bodyLimit: 64 * 1024 },
+      (_req, body, done) => done(null, body),
+    );
+    hook.post('/api/v1/calls/livekit', { config: { public: true } }, async (request, reply) => {
+      const config = liveKitConfig();
+      if (config === null)
+        throw new HttpProblem(404, 'not-found', 'Not found', 'Calls are not set up.');
+      const body = typeof request.body === 'string' ? request.body : '';
+      const verified = liveKitWebhook(config, request.headers.authorization, body);
+      if (verified === null)
+        throw new HttpProblem(401, 'unauthenticated', 'Unauthorized', 'The webhook is not signed.');
+      const room = verified.room;
+      // An event of no interest (someone joined, a track published) is taken and left.
+      if (room !== null)
+        await context.shutro.bootstrap({ reason: 'LiveKit webhook' }, async (env) => {
+          const ended = await nudgeCall(env as never, config, room);
+          if (ended !== null) announceEnded(env as never, ended);
+        });
+      return reply.code(204).send();
     });
   });
 
   app.post('/api/v1/calls/:id/join', async (request) => {
     const id = idOf(request);
-    return request.env((env) => joinCall(env, chat, id));
+    return request.env((env) => joinCall(env, calls, id));
   });
 
   app.post('/api/v1/calls/:id/decline', async (request) => {
@@ -214,19 +313,8 @@ export function registerChatRoutes(context: ModuleContext, sweeps = false): void
     if (config === null) return;
     void context.shutro
       .bootstrap({ reason: 'calls left alone' }, async (env) => {
-        const ended = await sweepCalls(env as never, config);
-        for (const call of ended) {
-          announceChange(env as never, context.driver, {
-            model: CALL_MODEL,
-            ids: [call.id],
-            op: 'update',
-          });
-          announceChange(env as never, context.driver, {
-            model: CHANNEL_MODEL,
-            ids: [call.channel],
-            op: 'update',
-          });
-        }
+        for (const call of await sweepCalls(env as never, config))
+          announceEnded(env as never, call);
       })
       .catch((error: unknown) => app.log.warn({ err: error }, 'calls were not swept'));
   }, 15_000);

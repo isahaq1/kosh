@@ -141,26 +141,43 @@ const ChannelMember = defineModel('mail.channel.member', {
   },
 });
 
-/** Who may read a call: whoever may read its channel (its members, everyone of the company for a public one). */
-const channelReadable = (path: string) => ({
-  or: [{ [`${path}.public`]: true }, { [`${path}.members`]: { any: { user: { $env: 'uid' } } } }],
+/**
+ * Who may read a call: whoever may read its channel (its members, everyone of the company for a public one), and
+ * the people asked to it. A record's call is read by the record's readers through the calls service, which checks the
+ * record as them first.
+ */
+const callReadable = (call: string) => ({
+  or: [
+    { [`${call}channel.public`]: true },
+    { [`${call}channel.members`]: { any: { user: { $env: 'uid' } } } },
+    { [`${call}participants`]: { any: { user: { $env: 'uid' } } } },
+  ],
 });
 
 /**
- * A voice or video call in a chat channel (RFC 0042 §2), carried by LiveKit in the room `room`. Read by whoever
- * reads the channel; written only by the calls service, as the system, after it checked the person's rights.
+ * A voice or video call in a chat channel or on a record (RFC 0042 §2), carried by LiveKit in the room `room`. Read
+ * by whoever reads the channel or the record; written only by the calls service, as the system, after it checked the
+ * person's rights.
  */
 const Call = defineModel('mail.call', {
   label: 'Call',
   companyScoped: { required: true },
   access: { 'messaging.user': ['read'] },
   rules: {
-    channel: { groups: ['messaging.user'], perms: ['read'], domain: channelReadable('channel') },
+    channel: { groups: ['messaging.user'], perms: ['read'], domain: callReadable('') },
   },
-  indexes: [{ fields: ['room'], unique: true }, { fields: ['state'] }],
+  indexes: [
+    { fields: ['room'], unique: true },
+    { fields: ['state'] },
+    { fields: ['resModel', 'resId'] },
+  ],
   order: ['id desc'],
   fields: {
-    channel: f.many2one('mail.channel', { required: true, ondelete: 'cascade' }),
+    /** The conversation the call is in; empty for a call on a record. */
+    channel: f.many2one('mail.channel', { ondelete: 'cascade' }),
+    /** The record the call is on (RFC 0042 step 2), when it is not in a conversation. */
+    resModel: f.char({ size: 64, label: 'Model' }),
+    resId: f.integer({ label: 'Record' }),
     startedBy: f.many2one('res.users', { ondelete: 'set null', label: 'Started by' }),
     video: f.boolean({ default: false }),
     state: f.selection(
@@ -185,7 +202,7 @@ const CallParticipant = defineModel('mail.call.participant', {
     channel: {
       groups: ['messaging.user'],
       perms: ['read'],
-      domain: channelReadable('call.channel'),
+      domain: callReadable('call.'),
     },
   },
   indexes: [{ fields: ['call', 'user'], unique: true }],

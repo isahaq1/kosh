@@ -1,6 +1,7 @@
 /**
- * Calls in the chat (RFC 0042 §2, step 1): a voice or video call in a direct conversation, a group or a channel,
- * carried by LiveKit. The server is the authority: a person is given a token for one call's room only, minted for
+ * Calls (RFC 0042 §2): a voice or video call in a direct conversation, a group or a channel (step 1), or on a
+ * record (step 2: a deal, a ticket, a task — whoever reads the record may start it, its followers who still read it
+ * are rung, and the record's chatter gets the note), carried by LiveKit. The server is the authority: a person is given a token for one call's room only, minted for
  * them after their membership was checked, and good for a few minutes to join.
  *
  * - **Starting** a call in a channel that has one joins that one instead; the other members of a direct
@@ -13,11 +14,13 @@
  *   the call: who took part and how long, or that it was missed.
  *
  * Calls are written only here, as the system, after the person's rights were checked as themselves; each change of
- * a call takes its row's lock first, so two people leaving at once end it once.
+ * a call takes its row's lock first, so two people leaving at once end it once. LiveKit's webhooks are only nudges:
+ * a signed one makes the server ask LiveKit whether the room is empty now, instead of waiting for the sweep.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { announceChange, HttpProblem } from '@kosh/server';
 import type { Env } from '@kosh/server/orm';
+import { checkRecord } from '@kosh/storage';
 import {
   CHANNEL_MODEL,
   type ChannelItem,
@@ -36,6 +39,7 @@ import {
   type LiveKitConfig,
   liveKitConfig,
   roomParticipants,
+  verifyToken,
 } from './livekit.js';
 
 export const CALL_MODEL = 'mail.call';
@@ -47,6 +51,8 @@ export const EMPTY_SECONDS = 60;
 
 const CALL_KEYS = [
   'channel',
+  'resModel',
+  'resId',
   'startedBy',
   'video',
   'state',
@@ -66,9 +72,18 @@ export interface CallPerson {
   readonly leftAt: string | null;
 }
 
+/** The record a call is on. */
+export interface CallRecord {
+  readonly model: string;
+  readonly id: number;
+}
+
 export interface CallItem {
   readonly id: number;
-  readonly channel: number;
+  /** The conversation it is in, or null for a call on a record. */
+  readonly channel: number | null;
+  /** The record it is on, or null for a call in a conversation. */
+  readonly record: CallRecord | null;
   readonly video: boolean;
   readonly state: CallState;
   readonly startedBy: UserRef | null;
@@ -91,10 +106,19 @@ export interface CallJoin {
   readonly identity: string;
 }
 
-/** A call ringing for the caller, with the conversation it is in. */
+/** A call ringing for the caller, with the conversation it is in or the record it is on (and its name). */
 export interface RingingCall {
   readonly call: CallItem;
-  readonly channel: ChannelItem;
+  readonly channel: ChannelItem | null;
+  readonly record: (CallRecord & { readonly name: string }) | null;
+}
+
+/** What calls need from the server: the chat's context, and whether a person may read a record (to ring them). */
+export interface CallContext extends ChatContext {
+  /** Whether `uid` may read the record now, as themselves; absent: followers are not rung. */
+  readonly mayRead?:
+    | ((uid: number, company: number, model: string, id: number) => Promise<boolean>)
+    | undefined;
 }
 
 const refuse = (status: number, type: string, title: string, detail: string): never => {
@@ -119,17 +143,23 @@ export function needLiveKit(config: LiveKitConfig | null = liveKitConfig()): Liv
   return config as LiveKitConfig;
 }
 
-/** Calls as items, with their people's names. */
-async function callItems(env: Env, calls: Row[]): Promise<CallItem[]> {
+/**
+ * Calls as items, with their people's names. `checked`: the caller's right to these calls was checked already
+ * (a record's reader who was not asked to its call), so their people are read without the rules.
+ */
+async function callItems(env: Env, calls: Row[], checked = false): Promise<CallItem[]> {
   if (calls.length === 0) return [];
+  const uid = env.uid;
   const ids = calls.map((c) => c['id'] as number);
-  const people = await rows(env, PARTICIPANT_MODEL, { call: { in: ids } }, [
-    'call',
-    'user',
-    'state',
-    'joinedAt',
-    'leftAt',
-  ]);
+  const people = checked
+    ? await systemParticipants(env, ids)
+    : await rows(env, PARTICIPANT_MODEL, { call: { in: ids } }, [
+        'call',
+        'user',
+        'state',
+        'joinedAt',
+        'leftAt',
+      ]);
   const names = await userNames(env, [
     ...people.map((p) => p['user'] as number),
     ...calls.map((c) => c['startedBy']).filter((u): u is number => typeof u === 'number'),
@@ -138,12 +168,16 @@ async function callItems(env: Env, calls: Row[]): Promise<CallItem[]> {
     typeof u === 'number' ? { id: u, name: names.get(u) ?? '' } : null;
   return calls.map((c) => {
     const id = c['id'] as number;
-    const mineRow = people.find((p) => p['call'] === id && p['user'] === env.uid);
+    const mineRow = people.find((p) => p['call'] === id && p['user'] === uid);
     const answered = ms(c['answeredAt']);
     const ended = ms(c['endedAt']);
     return {
       id,
-      channel: c['channel'] as number,
+      channel: (c['channel'] as number | null) ?? null,
+      record:
+        typeof c['resModel'] === 'string' && typeof c['resId'] === 'number'
+          ? { model: c['resModel'], id: c['resId'] }
+          : null,
       video: c['video'] === true,
       state: c['state'] as CallState,
       startedBy: person(c['startedBy']),
@@ -167,17 +201,133 @@ async function callItems(env: Env, calls: Row[]): Promise<CallItem[]> {
   });
 }
 
-/** One call as the caller reads it (404 when they may not read its channel). */
-async function callOf(env: Env, id: number): Promise<Row> {
-  const [call] = await rows(env, CALL_MODEL, { id }, CALL_KEYS);
+const served = (context: ChatContext): ReadonlySet<string> => new Set(context.models.keys());
+
+/** Writes as the system, for `env`'s person: after their rights to the call's channel or record were checked. */
+const asSystem = <T>(env: Env, why: string, work: (su: Env) => Promise<T>): Promise<T> =>
+  env.asSuperuser({ reason: `${why} (${env.uid})` }, work);
+
+type CallSqlRow = {
+  readonly id: number;
+  readonly channel_id: number | null;
+  readonly res_model: string | null;
+  readonly res_id: number | null;
+  readonly started_by_id: number | null;
+  readonly video: boolean | null;
+  readonly state: string;
+  readonly room: string;
+  readonly answered_at: Date | null;
+  readonly ended_at: Date | null;
+  readonly created_at: Date | null;
+};
+const callRow = (r: CallSqlRow): Row => ({
+  id: r.id,
+  channel: r.channel_id,
+  resModel: r.res_model,
+  resId: r.res_id,
+  startedBy: r.started_by_id,
+  video: r.video === true,
+  state: r.state,
+  room: r.room,
+  answeredAt: r.answered_at,
+  endedAt: r.ended_at,
+  createdAt: r.created_at,
+});
+
+/**
+ * Calls read past the rules (plain reads: a GET runs read-only, where the system's audited elevation cannot), for
+ * callers whose right to them is checked right after or was checked before: by ids, or a record's open call.
+ */
+async function systemCalls(
+  env: Env,
+  where:
+    | { readonly ids: readonly number[] }
+    | { readonly model: string; readonly id: number; readonly open?: boolean },
+): Promise<Row[]> {
+  if ('ids' in where) {
+    if (where.ids.length === 0) return [];
+    const found = await env.sql<CallSqlRow>`
+      SELECT id, channel_id, res_model, res_id, started_by_id, video, state, room, answered_at, ended_at, created_at
+      FROM mail_call WHERE id = ANY(${[...where.ids]}) ORDER BY id DESC`;
+    return found.map(callRow);
+  }
+  const found = await env.sql<CallSqlRow>`
+    SELECT id, channel_id, res_model, res_id, started_by_id, video, state, room, answered_at, ended_at, created_at
+    FROM mail_call
+    WHERE res_model = ${where.model} AND res_id = ${where.id} AND company_id = ${env.companyId}
+      AND state IN ('ringing', 'active')
+    ORDER BY id DESC LIMIT 1`;
+  return found.map(callRow);
+}
+
+async function systemParticipants(env: Env, calls: readonly number[]): Promise<Row[]> {
+  const found = await env.sql<{
+    id: number;
+    call_id: number;
+    user_id: number;
+    state: string;
+    joined_at: Date | null;
+    left_at: Date | null;
+  }>`SELECT id, call_id, user_id, state, joined_at, left_at FROM mail_call_participant
+     WHERE call_id = ANY(${[...calls]}) ORDER BY id`;
+  return found.map((p) => ({
+    id: p.id,
+    call: p.call_id,
+    user: p.user_id,
+    state: p.state,
+    joinedAt: p.joined_at,
+    leftAt: p.left_at,
+  }));
+}
+
+/** Checks that the caller may read the record, as themselves (404 for a model not served, 403 / 404 by its rules). */
+async function readsRecord(
+  env: Env,
+  context: ChatContext,
+  model: string,
+  id: number,
+): Promise<void> {
+  needMessaging(env);
+  await checkRecord(env, served(context), model, id);
+}
+
+/**
+ * One call, after the caller's right to it was checked: its channel read as them (404 when its rules hide it), or
+ * its record read as them. Read as the system, so a record's reader sees a call they were not asked to.
+ */
+async function callOf(env: Env, context: ChatContext, id: number): Promise<Row> {
+  needMessaging(env);
+  const [call] = await systemCalls(env, { ids: [id] });
   if (call === undefined) return refuse(404, 'missing-record', 'Not found', 'No such call.');
+  if (typeof call['channel'] === 'number') await channelOf(env, call['channel']);
+  else
+    await readsRecord(env, context, String(call['resModel']), call['resId'] as number).catch(
+      (error: unknown) => {
+        if (error instanceof HttpProblem) throw error;
+        refuse(404, 'missing-record', 'Not found', 'No such call.');
+      },
+    );
   return call;
 }
 
-/** One call as the caller reads it: 404 when they may not read its channel. */
-export async function callItem(env: Env, id: number): Promise<CallItem> {
-  const [item] = await callItems(env, [await callOf(env, id)]);
+/** Items of calls the caller's rights were checked for, read as the system. */
+const checkedItems = (env: Env, calls: Row[]): Promise<CallItem[]> => callItems(env, calls, true);
+
+/** One call as the caller reads it: 404 when they may not read its channel or its record. */
+export async function callItem(env: Env, context: ChatContext, id: number): Promise<CallItem> {
+  const [item] = await checkedItems(env, [await callOf(env, context, id)]);
   return item as CallItem;
+}
+
+/** The record's call that rings or is under way, or null (the caller must read the record). */
+export async function recordCall(
+  env: Env,
+  context: ChatContext,
+  model: string,
+  id: number,
+): Promise<CallItem | null> {
+  await readsRecord(env, context, model, id);
+  return (await checkedItems(env, await systemCalls(env, { model, id })))[0] ?? null;
 }
 
 /** The channel's call that rings or is under way, or null. */
@@ -200,11 +350,34 @@ export async function callNotes(env: Env, ids: readonly number[]): Promise<Map<n
   return new Map((await callItems(env, found)).map((c) => [c.id, c]));
 }
 
-const touched = (context: ChatContext, env: Env, call: number, channel?: number): void => {
+/**
+ * Calls the notes of a record's chatter are of, for a caller who reads the record (checked by the chatter): only
+ * calls on that same record.
+ */
+export async function recordCallNotes(
+  env: Env,
+  model: string,
+  id: number,
+  ids: readonly number[],
+): Promise<Map<number, CallItem>> {
+  if (ids.length === 0) return new Map();
+  const found = (await systemCalls(env, { ids: [...new Set(ids)] })).filter(
+    (c) => c['resModel'] === model && c['resId'] === id,
+  );
+  return new Map((await checkedItems(env, found)).map((c) => [c.id, c]));
+}
+
+const touched = (context: ChatContext, env: Env, call: number, channel?: unknown): void => {
   announceChange(env, context.driver, { model: CALL_MODEL, ids: [call], op: 'update' });
-  if (channel !== undefined)
+  if (typeof channel === 'number')
     announceChange(env, context.driver, { model: CHANNEL_MODEL, ids: [channel], op: 'update' });
 };
+
+/** A new LiveKit room: the database and a random key, never a name. */
+async function newRoom(env: Env): Promise<string> {
+  const [{ db }] = (await env.sql`SELECT current_database() AS db`) as unknown as [{ db: string }];
+  return `${db.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40)}-call-${randomUUID()}`;
+}
 
 async function joinOf(
   env: Env,
@@ -254,8 +427,7 @@ export async function startCall(
     channel['kind'] === 'channel'
       ? []
       : members.map((m) => m['user'] as number).filter((u) => u !== env.uid);
-  const [{ db }] = (await env.sql`SELECT current_database() AS db`) as unknown as [{ db: string }];
-  const room = `${db.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40)}-call-${randomUUID()}`;
+  const room = await newRoom(env);
   const id = await env.asSuperuser(
     { reason: `a call started by ${env.uid} in channel ${channelId}` },
     async (su) => {
@@ -279,7 +451,52 @@ export async function startCall(
     rung,
   });
   touched(context, env, id, channelId);
-  return joinOf(env, livekit, await callItem(env, id), room);
+  return joinOf(env, livekit, await callItem(env, context, id), room);
+}
+
+/**
+ * Starts a call on a record the caller reads, or joins the one it has. Its followers are rung — those who may still
+ * read the record as themselves, other than the caller —; anyone else who reads the record may join it from there.
+ */
+export async function startRecordCall(
+  env: Env,
+  context: CallContext,
+  model: string,
+  recordId: number,
+  input: { readonly video?: unknown },
+  config: LiveKitConfig | null = liveKitConfig(),
+): Promise<CallJoin> {
+  const livekit = needLiveKit(config);
+  await readsRecord(env, context, model, recordId);
+  const current = await recordCall(env, context, model, recordId);
+  if (current !== null) return joinCall(env, context, current.id, livekit);
+  const video = input.video === true;
+  const followers = await asSystem(env, `${model} ${recordId}'s followers read`, async (su) => {
+    const found = await rows(su, 'mail.follower', { resModel: model, resId: recordId }, ['user']);
+    const users = [...new Set(found.map((f) => f['user'] as number))].filter((u) => u !== env.uid);
+    if (users.length === 0) return [];
+    const active = await rows(su, 'res.users', { id: { in: users } }, ['id']);
+    return active.map((u) => u['id'] as number);
+  });
+  const rung: number[] = [];
+  if (context.mayRead !== undefined)
+    for (const user of followers)
+      if (await context.mayRead(user, env.companyId, model, recordId)) rung.push(user);
+  const room = await newRoom(env);
+  const id = await asSystem(env, `a call started on ${model} ${recordId}`, async (su) => {
+    const created = await ref(su, CALL_MODEL).create([
+      { resModel: model, resId: recordId, startedBy: env.uid, video, state: 'ringing', room },
+    ]);
+    const call = created.ids[0] as number;
+    await ref(su, PARTICIPANT_MODEL).create([
+      { call, user: env.uid, state: 'joined', joinedAt: new Date() },
+      ...rung.map((user) => ({ call, user, state: 'invited' })),
+    ]);
+    return call;
+  });
+  await env.emit('chat.call.started', { model, id: recordId, call: id, by: env.uid, video, rung });
+  touched(context, env, id);
+  return joinOf(env, livekit, await callItem(env, context, id), room);
 }
 
 /** Joins a call that rings or is under way in a channel the caller belongs to. */
@@ -290,8 +507,9 @@ export async function joinCall(
   config: LiveKitConfig | null = liveKitConfig(),
 ): Promise<CallJoin> {
   const livekit = needLiveKit(config);
-  const call = await callOf(env, id);
-  await mustBeMember(env, call['channel'] as number);
+  const call = await callOf(env, context, id);
+  // A conversation's call is for its members; a record's for whoever reads the record (checked by callOf).
+  if (typeof call['channel'] === 'number') await mustBeMember(env, call['channel']);
   const room = await env.asSuperuser({ reason: `${env.uid} joins call ${id}` }, async (su) => {
     const now = await locked(su, id);
     if (!open(now['state']))
@@ -309,7 +527,7 @@ export async function joinCall(
     return String(now['room']);
   });
   touched(context, env, id);
-  return joinOf(env, livekit, await callItem(env, id), room);
+  return joinOf(env, livekit, await callItem(env, context, id), room);
 }
 
 /** The caller declines a call that rings for them; when nobody is left to answer, it is missed. */
@@ -319,7 +537,7 @@ export async function declineCall(
   id: number,
   config: LiveKitConfig | null = liveKitConfig(),
 ): Promise<CallItem> {
-  const call = await callOf(env, id);
+  const call = await callOf(env, context, id);
   const ended = await env.asSuperuser({ reason: `${env.uid} declines call ${id}` }, async (su) => {
     const now = await locked(su, id);
     const mine = await participant(su, id, env.uid);
@@ -334,8 +552,8 @@ export async function declineCall(
   });
   if (ended && config !== null)
     await closeRoom(config, String(call['room'])).catch(() => undefined);
-  touched(context, env, id, call['channel'] as number);
-  return callItem(env, id);
+  touched(context, env, id, call['channel']);
+  return callItem(env, context, id);
 }
 
 /** The caller leaves a call; the last one out ends it (missed when nobody had answered). */
@@ -345,7 +563,7 @@ export async function leaveCall(
   id: number,
   config: LiveKitConfig | null = liveKitConfig(),
 ): Promise<CallItem> {
-  const call = await callOf(env, id);
+  const call = await callOf(env, context, id);
   const ended = await env.asSuperuser({ reason: `${env.uid} leaves call ${id}` }, async (su) => {
     const now = await locked(su, id);
     const mine = await participant(su, id, env.uid);
@@ -360,11 +578,11 @@ export async function leaveCall(
   });
   if (ended && config !== null)
     await closeRoom(config, String(call['room'])).catch(() => undefined);
-  touched(context, env, id, call['channel'] as number);
-  return callItem(env, id);
+  touched(context, env, id, call['channel']);
+  return callItem(env, context, id);
 }
 
-/** The calls ringing for the caller now, each with its conversation. */
+/** The calls ringing for the caller now, each with its conversation or its record. */
 export async function ringingCalls(env: Env, now: number = Date.now()): Promise<RingingCall[]> {
   needMessaging(env);
   const mine = await rows(env, PARTICIPANT_MODEL, { user: env.uid, state: 'invited' }, ['call']);
@@ -383,17 +601,34 @@ export async function ringingCalls(env: Env, now: number = Date.now()): Promise<
   );
   const items = await callItems(env, found);
   const out: RingingCall[] = [];
-  for (const call of items) out.push({ call, channel: await channelItem(env, call.channel) });
+  for (const call of items) {
+    if (call.channel !== null) {
+      out.push({ call, channel: await channelItem(env, call.channel), record: null });
+      continue;
+    }
+    if (call.record === null) continue;
+    // Rung while they read the record; one they no longer read rings no more.
+    if (!env.access.can(call.record.model as never, 'read')) continue;
+    const [named] = await rows(env, call.record.model, { id: call.record.id }, [
+      'displayName',
+    ]).catch(() => [] as Row[]);
+    if (named === undefined) continue;
+    out.push({
+      call,
+      channel: null,
+      record: { ...call.record, name: String(named['displayName']) },
+    });
+  }
   return out;
 }
 
 /**
  * Ends a call (its row locked by the caller): the state and the time, everyone still inside out, and one note in
- * its channel — by who started it, so it is unread for the others.
+ * its channel or its record's chatter — by who started it, so it is unread for the others.
  */
 async function finish(su: Env, call: Row, state: 'ended' | 'missed', at: Date): Promise<void> {
   const id = call['id'] as number;
-  const channel = call['channel'] as number;
+  const channel = (call['channel'] as number | null) ?? null;
   await ref(su, CALL_MODEL).browse([id]).write({ state, endedAt: at });
   const inside = await rows(su, PARTICIPANT_MODEL, { call: id, state: 'joined' }, []);
   if (inside.length > 0)
@@ -407,8 +642,8 @@ async function finish(su: Env, call: Row, state: 'ended' | 'missed', at: Date): 
   const text = state === 'missed' ? 'Missed call' : `Call · ${minutes} min`;
   await ref(su, 'mail.message').create([
     {
-      resModel: CHANNEL_MODEL,
-      resId: channel,
+      resModel: channel === null ? String(call['resModel']) : CHANNEL_MODEL,
+      resId: channel ?? (call['resId'] as number),
       kind: 'system',
       author: (call['startedBy'] as number | null) ?? null,
       text,
@@ -416,7 +651,8 @@ async function finish(su: Env, call: Row, state: 'ended' | 'missed', at: Date): 
       call: id,
     },
   ]);
-  await su.sql`UPDATE mail_channel SET last_message_at = now() WHERE id = ${channel}`;
+  if (channel !== null)
+    await su.sql`UPDATE mail_channel SET last_message_at = now() WHERE id = ${channel}`;
 }
 
 /**
@@ -428,24 +664,19 @@ export async function sweepCalls(
   su: Env,
   config: LiveKitConfig | null = liveKitConfig(),
   now: number = Date.now(),
-): Promise<{ readonly id: number; readonly channel: number }[]> {
+): Promise<EndedCall[]> {
   const all = su.withFlags({ checkCompany: false }) as Env;
   const found = await rows(all, CALL_MODEL, { state: { in: ['ringing', 'active'] } }, CALL_KEYS, {
     limit: 500,
   });
-  const done: { id: number; channel: number }[] = [];
+  const done: EndedCall[] = [];
   for (const call of found) {
     const id = call['id'] as number;
     let end: 'ended' | 'missed' | null = null;
     if (call['state'] === 'ringing') {
       if ((ms(call['createdAt']) ?? now) <= now - RING_SECONDS * 1000) end = 'missed';
     } else if (config !== null) {
-      const quiet = await all.sql<{ at: Date | null }>`
-        SELECT greatest(c.answered_at, max(p.joined_at), max(p.left_at)) AS at
-        FROM mail_call c LEFT JOIN mail_call_participant p ON p.call_id = c.id
-        WHERE c.id = ${id} GROUP BY c.id`;
-      const since = ms(quiet[0]?.at) ?? now;
-      if (since <= now - EMPTY_SECONDS * 1000) {
+      if ((await quietSince(all, id, now)) <= now - EMPTY_SECONDS * 1000) {
         const inside = await roomParticipants(config, String(call['room'])).catch(() => null);
         if (inside !== null && inside.length === 0) end = 'ended';
       }
@@ -458,7 +689,84 @@ export async function sweepCalls(
       await finish(s, fresh, which, new Date(now));
       return true;
     });
-    if (ended) done.push({ id, channel: call['channel'] as number });
+    if (ended) done.push({ id, channel: (call['channel'] as number | null) ?? null });
   }
   return done;
+}
+
+/** A call the server ended, with its conversation (null for a call on a record), for announcing. */
+export interface EndedCall {
+  readonly id: number;
+  readonly channel: number | null;
+}
+
+/** When anyone last joined, left or answered the call: an empty room is given a moment to be rejoined. */
+async function quietSince(all: Env, id: number, now: number): Promise<number> {
+  const quiet = await all.sql<{ at: Date | null }>`
+    SELECT greatest(c.answered_at, c.created_at, max(p.joined_at), max(p.left_at)) AS at
+    FROM mail_call c LEFT JOIN mail_call_participant p ON p.call_id = c.id
+    WHERE c.id = ${id} GROUP BY c.id`;
+  return ms(quiet[0]?.at) ?? now;
+}
+
+/** Seconds since anyone joined or left before a webhook's empty room ends a call (a browser reconnecting). */
+export const NUDGE_SECONDS = 10;
+
+/**
+ * A LiveKit webhook (`POST /api/v1/calls/livekit`): its `Authorization` is a token signed with the API secret whose
+ * `sha256` claim is the body's hash. Returns null when it is not signed so, otherwise the room it is about — null
+ * when it is not about a person leaving or a room closing (nothing to do).
+ */
+export function liveKitWebhook(
+  config: LiveKitConfig,
+  authorization: unknown,
+  body: string,
+  now: number = Date.now(),
+): { readonly room: string | null } | null {
+  if (typeof authorization !== 'string') return null;
+  const claims = verifyToken(config, authorization.replace(/^Bearer\s+/i, ''), now);
+  if (claims === null || typeof claims['sha256'] !== 'string') return null;
+  const given = Buffer.from(claims['sha256'], 'base64');
+  const hash = createHash('sha256').update(body, 'utf8').digest();
+  if (given.length !== hash.length || !timingSafeEqual(given, hash)) return null;
+  let event: { event?: unknown; room?: { name?: unknown } };
+  try {
+    event = JSON.parse(body) as typeof event;
+  } catch {
+    return { room: null };
+  }
+  if (event.event !== 'participant_left' && event.event !== 'room_finished') return { room: null };
+  return { room: typeof event.room?.name === 'string' ? event.room.name : null };
+}
+
+/**
+ * What a webhook nudges: the open call of that room ends when LiveKit says the room is empty now — missed when
+ * nobody had answered — unless someone joined or left in the last {@link NUDGE_SECONDS}. LiveKit is asked; the
+ * webhook is never believed by itself. Returns the call it ended, or null.
+ */
+export async function nudgeCall(
+  su: Env,
+  config: LiveKitConfig,
+  room: string,
+  now: number = Date.now(),
+): Promise<EndedCall | null> {
+  const all = su.withFlags({ checkCompany: false }) as Env;
+  const [call] = await rows(
+    all,
+    CALL_MODEL,
+    { room, state: { in: ['ringing', 'active'] } },
+    CALL_KEYS,
+  );
+  if (call === undefined) return null;
+  const id = call['id'] as number;
+  if ((await quietSince(all, id, now)) > now - NUDGE_SECONDS * 1000) return null;
+  const inside = await roomParticipants(config, room).catch(() => null);
+  if (inside === null || inside.length > 0) return null;
+  const ended = await all.asSuperuser({ reason: `call ${id}'s room is empty` }, async (s) => {
+    const fresh = await locked(s, id);
+    if (!open(fresh['state'])) return false;
+    await finish(s, fresh, fresh['state'] === 'active' ? 'ended' : 'missed', new Date(now));
+    return true;
+  });
+  return ended ? { id, channel: (call['channel'] as number | null) ?? null } : null;
 }

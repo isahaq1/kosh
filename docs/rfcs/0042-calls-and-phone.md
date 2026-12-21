@@ -119,3 +119,23 @@ Cloud with the same API, with TURN built in for networks that block UDP.
   conversations; a declined call closing the caller's window; axe on the call window.
 - **Next**: step 2 — calls on records (the call bar on record pages, the log on the chatter), LiveKit's webhooks as
   nudges, `shutro-erp doctor` checking LiveKit, and the starter's `compose.yaml`.
+
+## Implementation notes (2026-12-21): step 2 — calls on records, webhooks, doctor
+
+- **Calls on records**: `mail.call` has a channel *or* a record (`resModel`, `resId`). Whoever reads the record (and
+  has Messaging) starts one or joins it, from Call and Video beside Follow in the chatter; the record's followers who
+  still read it — checked as each of them, through the sign-in service — are rung with the record's name; the end
+  leaves one note in the record's chatter. Reading the record is checked as the caller first, then the call is read
+  past the rules by plain SQL (a GET runs read-only, where the system's audited elevation cannot write its marker);
+  the rules add the people asked to a call, so the ringing card reads it as them.
+- **LiveKit's webhooks** (`POST /api/v1/calls/livekit`, no session): refused unless the `Authorization` token is
+  signed with the API secret and its `sha256` claim is the body's; a person leaving or a room closing then only nudges
+  the server to ask LiveKit whether the room is empty, giving a browser 10 s to reconnect — the webhook is never
+  believed by itself. Configured in `docker/livekit/livekit.yaml` and the starter's `compose.yaml`.
+- **`shutro-erp doctor`** checks LiveKit answers with the configured key and secret; the starter's `compose.yaml` runs
+  LiveKit with a secret `shutro-erp init` generates.
+- **Tests**: on PostgreSQL, real sign-in and LiveKit — a record's reader starting and joining, its follower who reads
+  it rung with its name and one who does not left out, 403 / 404 for others, the note in the chatter, declined calls
+  missed; webhooks refused unsigned, with another secret or another body, an empty room ended once after the grace.
+  E2E: Dina calls from a purchase order's chatter, Maria who follows it answers, the chatter notes the call.
+- **Next**: step 3 — the `voip` app (the adapter, a test line, click-to-call on phone fields, inbound calls).

@@ -3,7 +3,9 @@
  * (`e2e/server.ts`): Dina video-calls Maria from their conversation; Maria, on another page, gets the ringing card and
  * answers; each sees the other's tile and camera; muting shows on the other side; the window shrinks to a corner and
  * the call goes on; the last one out ends it and both conversations note it. A declined call closes the caller's
- * window and is noted as missed. The call window has no serious accessibility violations.
+ * window and is noted as missed. The call window has no serious accessibility violations. A call on a record (step 2):
+ * Dina calls from a purchase order's chatter, Maria who follows it is rung with the order's name and answers, and the
+ * order's chatter notes the call.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { type Browser, expect, type Page, test } from '@playwright/test';
@@ -126,5 +128,47 @@ test("declined: the caller's window closes and the call is noted as missed", asy
     'Missed call',
     { timeout: 15_000 },
   );
+  await maria.close();
+});
+
+test("a call on a record: its follower is rung with the record's name, the chatter notes it", async ({
+  page,
+  browser,
+}) => {
+  const maria = await asMaria(browser);
+  await maria.page.goto('/purchase/a/purchase.action_orders');
+  await maria.page.getByRole('row', { name: /PO-R-002/ }).click();
+  const herChatter = maria.page.getByRole('region', { name: 'Chatter' });
+  const follow = herChatter.getByRole('button', { name: 'Follow', exact: true });
+  await expect(follow.or(herChatter.getByRole('button', { name: 'Following' }))).toBeVisible();
+  if ((await follow.count()) > 0) await follow.click();
+  await expect(herChatter.getByRole('button', { name: 'Following' })).toBeVisible();
+  await maria.page.goto('/');
+
+  await signIn(page, 'dina');
+  await page.goto('/purchase/a/purchase.action_orders');
+  await page.getByRole('row', { name: /PO-R-002/ }).click();
+  await expect(page.getByRole('heading', { name: 'PO-R-002' })).toBeVisible();
+  const chatter = page.getByRole('region', { name: 'Chatter' });
+  await chatter.getByRole('button', { name: 'Call', exact: true }).click();
+  const mine = page.getByRole('region', { name: 'Call: PO-R-002' });
+  await expect(mine.getByText('1 person')).toBeVisible({ timeout: 20_000 });
+
+  const ring = maria.page.getByRole('alertdialog', { name: 'Dina Rahman is calling' });
+  await expect(ring).toBeVisible({ timeout: 30_000 });
+  await expect(ring.locator('[data-kosh-call-about]')).toHaveText('PO-R-002');
+  await ring.getByRole('button', { name: 'Answer' }).click();
+  const hers = maria.page.getByRole('region', { name: 'Call: PO-R-002' });
+  await expect(hers.getByText('2 people')).toBeVisible({ timeout: 20_000 });
+  await expect(mine.getByText('2 people')).toBeVisible({ timeout: 20_000 });
+
+  await hers.getByRole('button', { name: 'Leave' }).click();
+  await expect(mine.getByText('1 person')).toBeVisible({ timeout: 20_000 });
+  await mine.getByRole('button', { name: 'Leave' }).click();
+  await expect(mine).toHaveCount(0);
+  await page.reload();
+  await expect(
+    page.getByRole('region', { name: 'Chatter' }).locator('[data-kosh-call-note="ended"]').first(),
+  ).toContainText(/Call · \d+ min · Dina Rahman, Maria Das/, { timeout: 15_000 });
   await maria.close();
 });

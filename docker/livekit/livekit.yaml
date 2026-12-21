@@ -8,5 +8,10 @@ rtc:
   node_ip: 127.0.0.1
 keys:
   devkey: kosh-development-secret-0123456789abcdef
+# Nudges the API when someone leaves or a room closes, so a call ends at once (the API asks LiveKit before it does).
+webhook:
+  api_key: devkey
+  urls:
+    - http://host.docker.internal:3000/api/v1/calls/livekit
 logging:
   level: warn

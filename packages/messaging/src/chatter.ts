@@ -24,6 +24,7 @@ import {
   richBody,
   richMentionIds,
 } from './body.js';
+import { type CallItem, recordCallNotes } from './calls.js';
 import { DEFAULT_ACTIVITY_TYPES } from './models.js';
 
 type Row = Record<string, unknown>;
@@ -131,6 +132,8 @@ export interface MessageItem {
   readonly attachments: readonly AttachmentInfo[];
   readonly editedAt: string | null;
   readonly mine: boolean;
+  /** A note of a call on the record (RFC 0042 step 2): who took part and how long, or missed. */
+  readonly call?: CallItem | null;
 }
 
 export interface FieldChange {
@@ -225,6 +228,7 @@ const MESSAGE_KEYS = [
   'attachments',
   'editedAt',
   'createdAt',
+  'call',
 ];
 
 /** @internal Message rows as items (names, attachments the caller may see). Chat reuses it. */
@@ -474,8 +478,17 @@ export async function chatterOf(
     });
   const changes = await changeItems(env, context, model, trail);
   const oldest = new Map(changes.map((c) => [c.item.id, c.oldest]));
+  const calls = await recordCallNotes(
+    env,
+    model,
+    id,
+    messages.map((m) => m['call']).filter((c): c is number => typeof c === 'number'),
+  );
   const merged: TimelineItem[] = [
-    ...(await messageItems(env, context, messages)),
+    ...(await messageItems(env, context, messages)).map((item, i) => {
+      const call = messages[i]?.['call'];
+      return typeof call === 'number' ? { ...item, call: calls.get(call) ?? null } : item;
+    }),
     ...changes.map((c) => c.item),
   ].sort(newestFirst);
   const items = merged.slice(0, limit);
