@@ -76,6 +76,7 @@
     "tailwindcss": "^4.3.3",
     "vite": "^7.1.0",
     "@testcontainers/postgresql": "^12.2.1",
+    "testcontainers": "^12.2.1",
     "@kosh/server": "workspace:*",
     "@kosh/modules-sdk": "workspace:*",
     "@kosh/views": "workspace:*",

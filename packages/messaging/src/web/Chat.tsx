@@ -62,6 +62,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { ChannelItem, ChatMessageItem } from '../chat.js';
 import type { UserRef } from '../chatter.js';
+import { CallBar, CallNote } from './Calls.js';
 import { Avatar, authorLabel, type FileInfo, Files, MentionArea, withMentions } from './Chatter.js';
 
 const MODEL = 'mail.channel';
@@ -550,6 +551,10 @@ function ChatMessage({
         )}
         {item.deleted ? (
           <p className="text-sm italic text-muted-foreground">{t('chat.removed')}</p>
+        ) : item.call !== null ? (
+          <div>
+            <CallNote call={item.call} />
+          </div>
         ) : editing === null ? (
           <div
             className={PROSE}
@@ -926,6 +931,7 @@ export function Conversation({
               <p className="truncate text-xs text-muted-foreground">{channel.description}</p>
             )}
           </div>
+          <CallBar api={api} channel={channel} />
           {channel.kind === 'direct' || compact ? null : (
             <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <Users className="size-3.5" aria-hidden />

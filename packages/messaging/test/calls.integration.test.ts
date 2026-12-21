@@ -168,6 +168,8 @@ test('a direct call: a token for its room only, accepted by LiveKit; the other s
   expect(await ringing('dave')).toEqual([]);
   expect((await call('GET', '/api/v1/calls/ringing', 'carol')).statusCode).toBe(403);
   // Outside the conversation the call does not exist.
+  expect((await call('GET', `/api/v1/calls/${started.call.id}`, 'dave')).statusCode).toBe(404);
+  expect((await call('GET', `/api/v1/calls/${started.call.id}`, 'carol')).statusCode).toBe(403);
   expect((await call('POST', `/api/v1/calls/${started.call.id}/join`, 'dave')).statusCode).toBe(
     404,
   );
@@ -196,6 +198,7 @@ test('a direct call: a token for its room only, accepted by LiveKit; the other s
     ['Bob Barua', 'left'],
   ]);
   await ok('POST', `/api/v1/calls/${started.call.id}/leave`, 'bob');
+  expect((await ok('GET', `/api/v1/calls/${started.call.id}`, 'alice')).state).toBe('ended');
   const notes = (await messages('bob', direct)).filter((m) => m.call !== null);
   expect(notes).toHaveLength(1);
   expect(notes[0]).toMatchObject({

@@ -102,8 +102,8 @@ export function verifyToken(
   }
 }
 
-/** Minutes a join token is good for: the room keeps a person once they are in. */
-export const JOIN_TOKEN_SECONDS = 5 * 60;
+/** Seconds a join token is good for: the room keeps a person once they are in. */
+export const JOIN_TOKEN_SECONDS: number = 5 * 60;
 
 /** The token a person joins one room with, as themselves. */
 export function joinToken(

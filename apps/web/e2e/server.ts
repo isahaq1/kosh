@@ -13,6 +13,7 @@
  * - `admin`: administrator with 2FA (secret {@link ADMIN_TOTP_SECRET})
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { type AddressInfo, createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAssistant, fakeClient } from '@kosh/assistant';
@@ -31,6 +32,7 @@ import { orm, pg } from '@kosh/server/orm';
 import { settings } from '@kosh/settings';
 import { createStudio } from '@kosh/studio';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
+import { GenericContainer, Wait } from 'testcontainers';
 import { library, MODULES } from './fixture/modules.ts';
 
 export const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
@@ -40,6 +42,36 @@ const PORT = Number(process.env['KOSH_E2E_PORT'] ?? 3100);
 // Attachments in a temporary directory (production: S3-compatible storage).
 process.env['KOSH_STORAGE_DIR'] ??= mkdtempSync(join(tmpdir(), 'kosh-e2e-files-'));
 const container = await new PostgreSqlContainer('postgres:18').start();
+// Calls (RFC 0042): a LiveKit of this run's own. Browsers reach its media on one TCP port that is the same inside
+// and outside the container (a free one, picked here), announced as 127.0.0.1, so WebRTC connects through Docker's
+// port mapping; signalling on a port Docker picks.
+const LIVEKIT_SECRET = 'e2e-only-livekit-secret-0123456789abcdef';
+const LIVEKIT_MEDIA_PORT = await new Promise<number>((resolve, reject) => {
+  const probe = createNetServer();
+  probe.once('error', reject);
+  probe.listen(0, '127.0.0.1', () => {
+    const { port } = probe.address() as AddressInfo;
+    probe.close(() => resolve(port));
+  });
+});
+const livekit = await new GenericContainer('livekit/livekit-server:v1.9')
+  .withEnvironment({
+    LIVEKIT_CONFIG: [
+      'port: 7880',
+      'rtc:',
+      `  tcp_port: ${LIVEKIT_MEDIA_PORT}`,
+      '  use_external_ip: false',
+      '  node_ip: 127.0.0.1',
+      'keys:',
+      `  e2e: ${LIVEKIT_SECRET}`,
+    ].join('\n'),
+  })
+  .withExposedPorts(7880, { container: LIVEKIT_MEDIA_PORT, host: LIVEKIT_MEDIA_PORT })
+  .withWaitStrategy(Wait.forHttp('/', 7880))
+  .start();
+process.env['KOSH_LIVEKIT_URL'] = `ws://127.0.0.1:${livekit.getMappedPort(7880)}`;
+process.env['KOSH_LIVEKIT_API_KEY'] = 'e2e';
+process.env['KOSH_LIVEKIT_API_SECRET'] = LIVEKIT_SECRET;
 const databaseUrl = container.getConnectionUri();
 // Studio in write mode on a project folder of its own (recreated at every start): its modules import the workspace
 // packages, and the e2e Contacts app from the fixture.
@@ -250,7 +282,7 @@ await startAppHost(host, {
   port: PORT,
   host: '127.0.0.1',
   onShutdown: async () => {
-    await container.stop();
+    await Promise.all([container.stop(), livekit.stop()]);
   },
 });
 process.stdout.write(`Kosh e2e API on http://127.0.0.1:${PORT}\n`);

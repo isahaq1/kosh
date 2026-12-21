@@ -1,4 +1,4 @@
-# Development services (CLAUDE.md): PostgreSQL, Valkey, S3-compatible storage, Mailpit.
+# Development services (CLAUDE.md): PostgreSQL, Valkey, S3-compatible storage, Mailpit, LiveKit.
 #   pnpm dev:services        # start and wait until healthy
 #   docker compose down -v   # stop and delete the data
 name: kosh
@@ -68,6 +68,14 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  # Calls in the chat (RFC 0042): the SFU that carries voice and video. Its key and secret are in
+  # docker/livekit/livekit.yaml and .env.example (KOSH_LIVEKIT_*).
+  livekit:
+    image: livekit/livekit-server:v1.9
+    command: --config /etc/livekit.yaml
+    ports: ["7880:7880", "7881:7881", "7882:7882/udp"]
+    volumes: [./docker/livekit/livekit.yaml:/etc/livekit.yaml:ro]
 
 volumes:
   postgres:

@@ -1,0 +1,12 @@
+# LiveKit for development (RFC 0042): calls in the chat. Media over TCP 7881 and UDP 7882 on this machine;
+# the key and secret match .env.example. A production server gets its own key and a secret of 32 characters or more.
+port: 7880
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: false
+  node_ip: 127.0.0.1
+keys:
+  devkey: kosh-development-secret-0123456789abcdef
+logging:
+  level: warn

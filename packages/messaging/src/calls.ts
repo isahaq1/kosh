@@ -174,7 +174,8 @@ async function callOf(env: Env, id: number): Promise<Row> {
   return call;
 }
 
-async function callItem(env: Env, id: number): Promise<CallItem> {
+/** One call as the caller reads it: 404 when they may not read its channel. */
+export async function callItem(env: Env, id: number): Promise<CallItem> {
   const [item] = await callItems(env, [await callOf(env, id)]);
   return item as CallItem;
 }

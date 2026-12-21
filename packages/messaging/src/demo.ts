@@ -1,11 +1,12 @@
 /**
  * Messaging's demo data: the chatter of a customer in use — notes and a message, a mention and a reaction,
  * followers, a file, an activity scheduled and one done — and the internal chat: a public channel, a group and a
- * direct conversation with their messages, a reply in a thread.
+ * direct conversation with their messages, a reply in a thread and a video call.
  *
  * Written as the people who would write them (their own messages, under the record rules), with the same fields
  * the chatter routes write; a file is attached only when the installation has a file store.
  */
+import { randomUUID } from 'node:crypto';
 import type { DemoContext } from '@kosh/modules-sdk';
 import type { Env } from '@kosh/server/orm';
 import { saveAttachment, storageFromEnv } from '@kosh/storage';
@@ -199,6 +200,41 @@ export async function messagingDemo(ctx: DemoContext): Promise<string> {
     );
     await say(procurement, dina, 'Padma Cement confirmed the 400 bags for Sunday morning.');
     await say(direct, dina, 'Can you join the Acme call on Tuesday at 11?');
+    // Yesterday's video call in the direct conversation, noted as the chat notes a call (RFC 0042).
+    await env.asSuperuser({ reason: 'demo: a call in a conversation' }, async (su) => {
+      const started = Date.now() - 24 * 3_600_000;
+      const answered = new Date(started + 15_000);
+      const ended = new Date(answered.getTime() + 12 * 60_000);
+      const call = (
+        await model(su, 'mail.call').create([
+          {
+            channel: direct,
+            startedBy: dina,
+            video: true,
+            state: 'ended',
+            room: `demo-call-${randomUUID()}`,
+            answeredAt: answered,
+            endedAt: ended,
+          },
+        ])
+      ).ids[0];
+      await model(su, 'mail.call.participant').create([
+        { call, user: dina, state: 'left', joinedAt: new Date(started), leftAt: ended },
+        { call, user: rahim, state: 'left', joinedAt: answered, leftAt: ended },
+      ]);
+      await model(su, 'mail.message').create([
+        {
+          resModel: 'mail.channel',
+          resId: direct,
+          kind: 'system',
+          author: dina,
+          text: 'Call · 12 min',
+          body: 'Call · 12 min',
+          call,
+        },
+      ]);
+      await su.flush();
+    });
     await model(env, 'mail.channel')
       .browse([general as number, procurement as number, direct as number])
       .write({ lastMessageAt: new Date() });
@@ -230,5 +266,5 @@ export async function messagingDemo(ctx: DemoContext): Promise<string> {
       });
     }),
   );
-  return `Messaging: ${partner === undefined ? '' : 'notes, a mention, a reaction, followers and activities on a customer; '}#general, a group and a direct conversation with messages and a reply`;
+  return `Messaging: ${partner === undefined ? '' : 'notes, a mention, a reaction, followers and activities on a customer; '}#general, a group and a direct conversation with messages, a reply and a video call`;
 }

@@ -21,6 +21,7 @@
  * - `GET    /api/v1/calls/ringing`                        the calls ringing for the caller, with their conversations
  * - `GET    /api/v1/chat/channels/:id/call`               `{ call }`: the channel's call that rings or is under way
  * - `POST   /api/v1/chat/channels/:id/call`               `{ video? }` starts one (or joins the one there): the token
+ * - `GET    /api/v1/calls/:id`                            one call (the window follows it to its end)
  * - `POST   /api/v1/calls/:id/join`                       the token for that call's room
  * - `POST   /api/v1/calls/:id/decline|leave`
  */
@@ -29,6 +30,7 @@ import { positive } from '@kosh/storage';
 import type { FastifyRequest } from 'fastify';
 import {
   CALL_MODEL,
+  callItem,
   channelCall,
   declineCall,
   joinCall,
@@ -55,7 +57,7 @@ import {
   unreact,
   updateChannel,
 } from './chat.js';
-import { type FieldMeta, pageSize } from './chatter.js';
+import { type FieldMeta, needMessaging, pageSize } from './chatter.js';
 import { liveKitConfig } from './livekit.js';
 import { chatterContext } from './routes.js';
 
@@ -180,6 +182,14 @@ export function registerChatRoutes(context: ModuleContext, sweeps = false): void
     const id = idOf(request);
     const joined = await request.env((env) => startCall(env, chat, id, bodyOf(request)));
     return reply.code(201).send(joined);
+  });
+
+  app.get('/api/v1/calls/:id', async (request) => {
+    const id = idOf(request);
+    return request.env((env) => {
+      needMessaging(env);
+      return callItem(env, id);
+    });
   });
 
   app.post('/api/v1/calls/:id/join', async (request) => {
