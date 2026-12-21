@@ -1,7 +1,7 @@
 # RFC 0042 — Calls and phone: voice and video in the chat and on records, a phone line behind an adapter
 
-Status: **proposed 2026-12-06** (RFC 0041 item 12: "an RFC of its own before any code, since it adds a service to
-run")
+Status: **accepted 2026-12-21** (proposed 2026-12-06; RFC 0041 item 12: "an RFC of its own before any code, since it
+adds a service to run")
 
 ## 1. Why
 
@@ -47,13 +47,13 @@ Cloud with the same API, with TURN built in for networks that block UDP.
 - **In the browser**: a call bar on the channel and on record pages (Call / Video), the call window with the people
   as tiles, mute, camera, screen share, devices, leave; a small floating window while one browses elsewhere;
   keyboard shortcuts; English and Bangla, light and dark.
-- **Not recorded.** Recording (LiveKit's Egress) waits for a decision on consent and storage (question 3).
+- **Not recorded** (decided 2026-12-21): calls are logged, never recorded.
 
 ## 3. Phone (`voip`, a new app)
 
-- **`VoipAdapter`**: `configured()`, `dial({ from, to, record })` — the provider rings the person's own phone
+- **`VoipAdapter`**: `configured()`, `dial({ from, to })` — the provider rings the person's own phone
   (or softphone) first, then the number, the usual *click-to-call* —, `hangup`, and a webhook for what happened
-  (ringing, answered, ended, missed, the duration, a recording's address when the provider keeps one). Credentials
+  (ringing, answered, ended, missed, the duration). Credentials
   from the environment. The **test line** is built in; real providers come as adapters certified with the kit of
   RFC 0034 §2.5.
 - **Click-to-call** on every phone field (contacts, leads, employees, tickets): the call is made by the server for
@@ -85,3 +85,12 @@ Cloud with the same API, with TURN built in for networks that block UDP.
    the same.
 2. **Phone provider**: Twilio, a local SIP trunk through Asterisk, or another?
 3. **Recording**: are calls ever recorded (with a notice to everyone in the call), and where are recordings kept?
+
+## Decisions (2026-12-21)
+
+1. **LiveKit self-hosted**: a `livekit` service in the development compose and the starter's `compose.yaml`; LiveKit
+   Cloud stays possible with the same three variables, nothing in the code changes.
+2. **Twilio** is the phone provider of step 4 (Twilio Voice: REST and signed webhooks), certified on a real account;
+   the test line comes first.
+3. **No recording.** Calls are logged — who took part, when, how long —, never recorded; `record` leaves the
+   adapter's `dial()` and Egress is not used.
