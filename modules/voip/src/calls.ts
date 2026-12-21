@@ -590,6 +590,26 @@ async function incoming(
   return created.ids[0] as number;
 }
 
+/**
+ * The phones an incoming call rings — every phone on its line — and the caller's number to show on them; null when
+ * no such incoming call is known (an unknown line). Asked again for a repeated webhook, it answers the same.
+ */
+export async function ringFor(
+  raw: AnyEnv,
+  provider: string,
+  externalId: string,
+): Promise<{ readonly callerId: string; readonly phones: string[]; readonly call: number } | null> {
+  const [found] = await raw.sql<{ id: number; number: string; line_id: number }>`
+    SELECT c.id, c.number, c.line_id FROM voip_call c JOIN voip_line l ON l.id = c.line_id
+    WHERE c.external_id = ${externalId} AND l.provider = ${provider} AND c.direction = 'inbound'
+    ORDER BY c.id LIMIT 1`;
+  if (found === undefined) return null;
+  const phones = await raw.sql<{ phone: string }>`
+    SELECT a.phone FROM voip_agent a JOIN res_users u ON u.id = a.user_id
+    WHERE a.line_id = ${found.line_id} AND u.active ORDER BY a.id`;
+  return { callerId: found.number, phones: phones.map((p) => p.phone), call: found.id };
+}
+
 const minutes = (seconds: number): number => Math.max(1, Math.round(seconds / 60));
 
 /**

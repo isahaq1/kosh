@@ -21,7 +21,7 @@ import type { Env as AnyEnv } from '@kosh/server/orm';
 import { action, form, list, pivot, search } from '@kosh/views';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Env } from './.kosh/bindings.js';
-import { type ProviderEvent, voipAdapter } from './adapters.js';
+import { type ProviderEvent, registerVoipAdapter, voipAdapter } from './adapters.js';
 import {
   CALL_MODEL,
   callItem,
@@ -31,21 +31,28 @@ import {
   myPhone,
   placeCall,
   prepareCall,
+  ringFor,
   type VoipContext,
 } from './calls.js';
 import { voipDemo } from './demo.js';
 import { VoipAgent, VoipCall, VoipLine, voipShutro } from './module.js';
+import { twilioFromEnv } from './twilio.js';
+
+// Twilio, configured from the environment (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `KOSH_API_URL`).
+registerVoipAdapter(twilioFromEnv());
 
 export {
   type DialInput,
   type ProviderEvent,
   type ProviderEventKind,
+  type Ring,
   registerVoipAdapter,
   signTestWebhook,
   type TestLine,
   testLine,
   type VoipAdapter,
   voipAdapter,
+  type WebhookReply,
   type WebhookRequest,
 } from './adapters.js';
 export {
@@ -60,6 +67,7 @@ export {
   myPhone,
   placeCall,
   prepareCall,
+  ringFor,
   type VoipContext,
 } from './calls.js';
 export {
@@ -72,6 +80,13 @@ export {
   voipShutro,
 } from './module.js';
 export { phoneKey } from './phone.js';
+export {
+  signTwilioWebhook,
+  TWILIO_WEBHOOK_PATH,
+  type TwilioVoiceOptions,
+  twilioEvents,
+  twilioVoice,
+} from './twilio.js';
 
 type Body = Record<string, unknown>;
 const bodyOf = (request: FastifyRequest): Body => {
@@ -229,13 +244,30 @@ function registerVoipRoutes(context: ModuleContext): void {
             'Unauthorized',
             'The webhook is not signed by the provider.',
           );
-        await context.shutro.bootstrap({ reason: `${provider} phone webhook` }, async (raw) => {
-          announce(
-            raw as unknown as AnyEnv,
-            await handleEvents(raw as unknown as AnyEnv, provider, events),
-          );
-        });
-        return reply.code(204).send();
+        const answer = await context.shutro.bootstrap(
+          { reason: `${provider} phone webhook` },
+          async (raw) => {
+            const env = raw as unknown as AnyEnv;
+            const changed = await handleEvents(env, provider, events);
+            // An incoming call rings the line's phones, through the provider's reply; with none, it is missed now.
+            const arriving = events.find((e) => e.kind === 'incoming');
+            const ring =
+              arriving === undefined ? null : await ringFor(env, provider, arriving.externalId);
+            if (ring !== null && ring.phones.length === 0)
+              changed.push(
+                ...(await handleEvents(env, provider, [
+                  { kind: 'missed', externalId: arriving?.externalId ?? '' },
+                ])),
+              );
+            announce(env, changed);
+            return ring;
+          },
+        );
+        if (adapter.reply === undefined) return reply.code(204).send();
+        const answered = adapter.reply(
+          answer === null ? null : { callerId: answer.callerId, phones: answer.phones },
+        );
+        return reply.code(200).type(answered.contentType).send(answered.body);
       },
     );
   });

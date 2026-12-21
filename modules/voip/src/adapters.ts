@@ -5,7 +5,7 @@
  *
  * The **test line** is built in: it calls nobody real. What happens to its calls is played by a Phone manager (or a
  * test) through `POST /api/v1/voip/test-line/events`, which goes through the very same handling as a provider's
- * webhook. Twilio comes as an adapter in step 4, certified on a real account.
+ * webhook. Twilio is an adapter of its own (`twilio.ts`, step 4).
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
@@ -44,6 +44,18 @@ export interface WebhookRequest {
   readonly url: string;
 }
 
+/** An incoming call to ring: the caller's number and the line's phones, all at once. */
+export interface Ring {
+  readonly callerId: string;
+  readonly phones: readonly string[];
+}
+
+/** What a webhook is answered with, for providers that read instructions back (Twilio's TwiML). */
+export interface WebhookReply {
+  readonly contentType: string;
+  readonly body: string;
+}
+
 export interface VoipAdapter {
   /** The provider key the lines name (`test`, `twilio`). */
   readonly provider: string;
@@ -54,6 +66,11 @@ export interface VoipAdapter {
   hangup(externalId: string): Promise<void>;
   /** The events of a webhook, or null when it is not the provider's (its signature does not hold). */
   verify(request: WebhookRequest): ProviderEvent[] | null;
+  /**
+   * The answer to a verified webhook: `ring` when it announced an incoming call that the line's phones should ring
+   * for, null otherwise. Without it the webhook is answered 204.
+   */
+  reply?(ring: Ring | null): WebhookReply;
 }
 
 const adapters = new Map<string, VoipAdapter>();
