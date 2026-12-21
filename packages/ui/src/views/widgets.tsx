@@ -541,7 +541,32 @@ const idOfValue = (v: unknown): number | null =>
 function linkWidget(kind: 'email' | 'phone' | 'url') {
   return function LinkWidget(props: WidgetProps): ReactElement {
     const value = text(props.value);
-    if (props.onChange !== undefined && !props.readonly) return <CharWidget {...props} />;
+    const { api, registry } = useKosh();
+    const actions = kind === 'phone' && value !== '' ? registry.phoneActions() : [];
+    const id = typeof props.record['id'] === 'number' ? props.record['id'] : undefined;
+    const beside = actions.map((Action, i) => (
+      <Action
+        // biome-ignore lint/suspicious/noArrayIndexKey: registered once at start, never reordered
+        key={i}
+        api={api}
+        number={value}
+        label={props.field.label}
+        {...(props.model === undefined ? {} : { model: props.model })}
+        {...(id === undefined ? {} : { id })}
+      />
+    ));
+    if (props.onChange !== undefined && !props.readonly) {
+      // Editable (a master's form saves by itself): the number stays typed in, its actions beside it.
+      if (beside.length === 0) return <CharWidget {...props} />;
+      return (
+        <span className="flex items-center gap-1">
+          <span className="min-w-0 flex-1">
+            <CharWidget {...props} />
+          </span>
+          {beside}
+        </span>
+      );
+    }
     if (value === '') return <span />;
     const href =
       kind === 'email'
@@ -551,7 +576,7 @@ function linkWidget(kind: 'email' | 'phone' | 'url') {
           : /^https?:\/\//i.test(value)
             ? value
             : `https://${value}`;
-    return (
+    const link = (
       <a
         href={href}
         className="text-primary underline-offset-2 hover:underline"
@@ -560,6 +585,13 @@ function linkWidget(kind: 'email' | 'phone' | 'url') {
       >
         {kind === 'url' ? value.replace(/^https?:\/\//i, '') : value}
       </a>
+    );
+    if (beside.length === 0) return link;
+    return (
+      <span className="inline-flex items-center gap-1">
+        {link}
+        {beside}
+      </span>
     );
   };
 }

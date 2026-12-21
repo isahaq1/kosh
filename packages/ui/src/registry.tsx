@@ -106,6 +106,19 @@ export interface CreateAssistProps {
   ) => void;
 }
 
+/**
+ * Props of a phone action: a control beside every phone number shown (Phone's click-to-call). `model` and `id` are
+ * the record the number is shown on, when there is one.
+ */
+export interface PhoneActionProps {
+  readonly api: KoshApi;
+  readonly number: string;
+  readonly model?: string;
+  readonly id?: number;
+  /** The field's label, for the control's accessible name. */
+  readonly label: string;
+}
+
 /** Props of a selection action: a control in a list's bar of selected rows (Send by email). */
 export interface SelectionActionProps {
   readonly api: KoshApi;
@@ -142,7 +155,8 @@ type Kind =
   | 'searchAssist'
   | 'chatterAssist'
   | 'createAssist'
-  | 'selectionAction';
+  | 'selectionAction'
+  | 'phoneAction';
 
 /** Renderers, widgets and components by name. */
 export class Registry {
@@ -157,6 +171,7 @@ export class Registry {
     chatterAssist: new Map(),
     createAssist: new Map(),
     selectionAction: new Map(),
+    phoneAction: new Map(),
   };
 
   #add(kind: Kind, name: string, component: ComponentType<never>, replace: boolean): this {
@@ -365,6 +380,25 @@ export class Registry {
     return [...this.#entries.selectionAction.values()] as ComponentType<SelectionActionProps>[];
   }
 
+  /** Controls beside every phone number shown in display (Phone's Call). */
+  registerPhoneAction(
+    name: string,
+    component: ComponentType<PhoneActionProps>,
+    options: { readonly replace?: boolean } = {},
+  ): this {
+    return this.#add(
+      'phoneAction',
+      name,
+      component as ComponentType<never>,
+      options.replace === true,
+    );
+  }
+
+  /** The phone actions, in registration order. */
+  phoneActions(): readonly ComponentType<PhoneActionProps>[] {
+    return [...this.#entries.phoneAction.values()] as ComponentType<PhoneActionProps>[];
+  }
+
   page(name: string): ComponentType<PageProps> | undefined {
     return this.#entries.page.get(name) as ComponentType<PageProps> | undefined;
   }
@@ -382,6 +416,7 @@ export class Registry {
       'chatterAssist',
       'createAssist',
       'selectionAction',
+      'phoneAction',
     ] as const)
       for (const [name, c] of this.#entries[kind]) copy.#entries[kind].set(name, c);
     return copy;

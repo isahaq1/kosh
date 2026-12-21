@@ -100,6 +100,7 @@ export {
   type HeaderItemProps,
   type NodeComponentProps,
   type PageProps,
+  type PhoneActionProps,
   Registry,
   RegistryError,
   type SearchAssistProps,
