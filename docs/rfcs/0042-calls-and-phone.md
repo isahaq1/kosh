@@ -94,3 +94,28 @@ Cloud with the same API, with TURN built in for networks that block UDP.
    the test line comes first.
 3. **No recording.** Calls are logged — who took part, when, how long —, never recorded; `record` leaves the
    adapter's `dial()` and Egress is not used.
+
+## Implementation notes (2026-12-21): step 1 — calls in the chat
+
+- **LiveKit on Node's crypto** (`packages/messaging/src/livekit.ts`): access tokens are HS256 JWTs and the room
+  service is JSON over HTTP, so `livekit-server-sdk` (with protobuf and jose) is not needed; `livekit-client` alone is
+  added, in the browser, loaded when a call opens.
+- **Models and service** as §2: `mail.call`, `mail.call.participant`, and `call` on `mail.message` for the note a call
+  leaves. Writes as the system after the person's checks, each under the call's row lock. `GET /api/v1/calls/:id`
+  added so the window follows its call to the end.
+- **Ringing** through `model:mail.call` changes, with the page asking again every 20 s (10 s while something rings):
+  a change sent while a page was still subscribing is otherwise missed — the E2E test found it.
+- **Ending**: the last one out, everyone declining, 45 s unanswered, or a room LiveKit reports empty for a minute
+  (the sweep every 15 s, off with `KOSH_SCHEDULES=off`).
+- **Development and tests**: a `livekit` service in `docker-compose.yml` (`docker/livekit/livekit.yaml`); the
+  integration test runs a real LiveKit, which accepts the tokens (`/rtc/validate`) and answers the sweep; the E2E
+  server starts one with its media on a free TCP port announced as 127.0.0.1, and Chrome's fake camera and microphone
+  connect through it.
+- **Tests**: on PostgreSQL and LiveKit — a token for its room only, refused when forged; the other side rung and nobody
+  else; 404 outside the conversation and 403 without Messaging; a second start joining; the last one out ending it
+  once with one note, unread for the others; missed by time and by declines; the sweep ending an empty room;
+  a public channel's call for its members; not set up without LiveKit. E2E: Dina video-calls Maria, who answers from
+  the home page; each sees the other's camera; muting shows on the other side; small in a corner; the note in both
+  conversations; a declined call closing the caller's window; axe on the call window.
+- **Next**: step 2 — calls on records (the call bar on record pages, the log on the chatter), LiveKit's webhooks as
+  nudges, `shutro-erp doctor` checking LiveKit, and the starter's `compose.yaml`.

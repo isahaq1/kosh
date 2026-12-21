@@ -394,6 +394,17 @@ conversation (day separators, grouped messages, reactions, a thread panel, who i
 is shown, and conversations read offline from the persisted cache (sending needs the network). Direct messages
 and mentions reach the bell (`chat.direct`, `mention`); `docs/messaging.md` has the routes and the rules.
 
+### Calls (RFC 0042)
+
+When LiveKit is set up (`docs/messaging.md`), each conversation's header has **Call** and **Video call**, or **Join
+the call** when one is under way there. A call ringing for the person shows a card in the corner of whatever page
+they are on (*Rina is calling* — Answer, Decline; it never takes the keyboard's focus). The call window has a tile
+per person (their camera or screen, the speaker outlined, the muted marked), mute (`Ctrl+D`), the camera
+(`Ctrl+E`), screen sharing, the microphone and camera to use, and Leave; *Make it small* keeps the call in a corner
+while working elsewhere, and moving between pages never drops it. It closes by itself when the call ends without
+the person. The note a call leaves in the conversation reads in the reader's language. `livekit-client` loads only
+when a call opens.
+
 ## Automation (RFC 0011)
 
 With the `automation` module installed (every installation has it), automation managers get the **Automation**

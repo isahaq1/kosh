@@ -118,6 +118,43 @@ conversation. Files are attached to the channel (`POST /api/v1/attachments/mail.
 private model that the manifest marks `attachable`, so the attachment routes serve it under its rules) and
 listed on the message. The Chat app and its dock are described in `docs/ui.md`.
 
+## Calls (RFC 0042)
+
+Voice and video calls in direct conversations, groups and channels, carried by **LiveKit** (the SFU: every call goes
+through it, so a call of ten people does not stutter as peer-to-peer ones do). The server is the authority: a person
+gets a token for one call's room only, minted for them after their membership was checked, good for five minutes to
+join. Without LiveKit, no call button shows and the routes answer `503 calls-not-set-up`.
+
+- **Configuration**, from the environment only: `KOSH_LIVEKIT_URL` (the address browsers connect to, `ws://` or
+  `wss://`), `KOSH_LIVEKIT_API_KEY`, `KOSH_LIVEKIT_API_SECRET`; `KOSH_LIVEKIT_HTTP_URL` when the server reaches
+  LiveKit at another address than browsers do. In development `pnpm dev:services` starts one
+  (`docker/livekit/livekit.yaml`, the values in `.env.example`). Self-hosted or LiveKit Cloud: the same variables.
+- **`mail.call`** (a channel, who started it, voice or video, ringing / in progress / ended / missed, the room,
+  answered and ended at) and **`mail.call.participant`** (invited, declined, in the call, left; joined and left at):
+  read by whoever reads the channel, written only by the service as the system. Room names carry the database and a
+  random key, never a name.
+- **Starting** a call where one is under way joins it. The others of a direct conversation or a group are rung; a
+  public channel shows its call to whoever opens it, and joining needs membership.
+- **Ringing** goes through the realtime gateway: every change of a call is announced (`model:mail.call`) and the
+  browser asks `GET /api/v1/calls/ringing`; the change carries no data.
+- **The end.** The last one out ends a call; nobody answering within 45 s, or everyone declining, makes it missed; a
+  room LiveKit says has been empty for a minute is ended by a sweep every 15 s (people who closed their browser). The
+  channel then gets one note, shown in the reader's language from the call: *Video call · 12 min · Rina, Karim*, or
+  *Missed call*. Each change takes the call's row lock, so two people leaving at once end it once.
+- **Never recorded** (decided 2026-12-21): calls are logged, not recorded.
+
+| Route | |
+|---|---|
+| `GET /api/v1/calls/config` | `{ enabled }` |
+| `GET /api/v1/calls/ringing` | the calls ringing for the caller, with their conversations |
+| `GET /api/v1/chat/channels/:id/call` | `{ call }`: the channel's call that rings or is under way |
+| `POST /api/v1/chat/channels/:id/call { video? }` | members: starts one, or joins the one there — `{ call, url, token, room, identity }` |
+| `GET /api/v1/calls/:id` | one call |
+| `POST /api/v1/calls/:id/join` | members: the token for that call's room |
+| `POST /api/v1/calls/:id/decline`, `…/leave` | |
+
+Starting emits `chat.call.started` (`{ model: 'mail.channel', id, call, by, video, rung }`).
+
 ## Replies by email (RFC 0006 part 7)
 
 Every notification email about a record carries a **reply address**, `reply+<model>-<id>-<user>-<token>@<domain>`,
