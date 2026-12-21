@@ -19,6 +19,7 @@ import {
   type ChatMessageItem,
   EMPTY_SECONDS,
   type LiveKitConfig,
+  liveKitAnswers,
   liveKitConfig,
   RING_SECONDS,
   type RingingCall,
@@ -135,6 +136,11 @@ afterAll(async () => {
 
 test('a direct call: a token for its room only, accepted by LiveKit; the other side rung, nobody else', async () => {
   expect(await ok('GET', '/api/v1/calls/config', 'alice')).toEqual({ enabled: true });
+  // What `shutro-erp doctor` asks: LiveKit answers with the right secret, not with another.
+  expect(await liveKitAnswers(config)).toBe(true);
+  expect(await liveKitAnswers({ ...config, apiSecret: 'not-the-secret-0123456789abcdefgh' })).toBe(
+    false,
+  );
   const started: CallJoin = await ok('POST', `/api/v1/chat/channels/${direct}/call`, 'alice', {
     video: true,
   });

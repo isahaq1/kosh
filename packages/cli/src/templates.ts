@@ -1116,7 +1116,7 @@ server {
 }
 
 /**
- * PostgreSQL, the API and the back-office. Credentials come from .env (POSTGRES_PASSWORD, ...); the API reaches
+ * PostgreSQL, the API, the back-office and LiveKit for calls. Credentials come from .env (POSTGRES_PASSWORD, ...); the API reaches
  * the database by its service name. DOCKER_DATABASE_URL points the API at another server instead.
  */
 export function composeYaml(options: StarterOptions): string {
@@ -1162,11 +1162,33 @@ export function composeYaml(options: StarterOptions): string {
       : ['      SHUTRO_ERP_STORAGE_DIR: /app/var/attachments']),
     '      # Plain HTTP on localhost; set "true" when the site is served over HTTPS.',
     '      SHUTRO_ERP_SECURE_COOKIES: "false"',
+    '      # Calls (RFC 0042): browsers reach LiveKit at KOSH_LIVEKIT_URL, the API at the service.',
+    `      KOSH_LIVEKIT_URL: ${v('KOSH_LIVEKIT_URL', ':-ws://localhost:7880')}`,
+    '      KOSH_LIVEKIT_HTTP_URL: http://livekit:7880',
     '    depends_on:',
     '      db:',
     '        condition: service_healthy',
     '    volumes:',
     '      - files:/app/var',
+    '',
+    '  # Calls in the chat (RFC 0042): the SFU that carries voice and video. Its key and secret are in .env.',
+    '  livekit:',
+    '    image: livekit/livekit-server:v1.9',
+    '    restart: unless-stopped',
+    '    environment:',
+    '      LIVEKIT_CONFIG: |',
+    '        port: 7880',
+    '        rtc:',
+    '          tcp_port: 7881',
+    '          udp_port: 7882',
+    '          use_external_ip: false',
+    `          node_ip: ${v('LIVEKIT_NODE_IP', ':-127.0.0.1')}`,
+    '        keys:',
+    `          ${v('KOSH_LIVEKIT_API_KEY', ':-shutro')}: ${v('KOSH_LIVEKIT_API_SECRET', ':-')}`,
+    '    ports:',
+    '      - "7880:7880"',
+    '      - "7881:7881"',
+    '      - "7882:7882/udp"',
     '',
     '  web:',
     '    build:',

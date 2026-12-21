@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { connect } from 'node:net';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { liveKitAnswers, liveKitConfig } from '@kosh/messaging';
 import { lastDataHealth, migrate, readInstalledApps } from '@kosh/server';
 import { type Driver, pg } from '@kosh/server/orm';
 import { lastVerification } from './backup.js';
@@ -433,6 +434,20 @@ export async function diagnose(
           ),
     );
   }
+
+  // Calls (RFC 0042): LiveKit, when it is set up.
+  const livekit = liveKitConfig(env);
+  out.push(
+    livekit === null
+      ? ok('calls', 'not set up (no call buttons)')
+      : (await liveKitAnswers(livekit))
+        ? ok('calls', `LiveKit answers at ${new URL(livekit.httpUrl).host}`)
+        : fail(
+            'calls',
+            `LiveKit does not answer at ${new URL(livekit.httpUrl).host}`,
+            'Start LiveKit (docker compose up -d livekit), or check KOSH_LIVEKIT_URL and its key and secret.',
+          ),
+  );
 
   // ---- exposure
   const secure = (env['SHUTRO_ERP_SECURE_COOKIES'] ?? env['KOSH_SECURE_COOKIES']) !== 'false';

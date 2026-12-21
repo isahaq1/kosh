@@ -145,6 +145,8 @@ interface Answers {
   readonly inboundSecret: string;
   /** Signs what the installation certifies (the opening certificate). */
   readonly signingKey: string;
+  /** LiveKit's API secret for the starter's compose (RFC 0042). */
+  readonly liveKitSecret: string;
   readonly inboundWebhookSecret: string;
 }
 
@@ -642,6 +644,7 @@ async function ask(
     vapid: (await import('@kosh/notify')).generateVapidKeys(),
     inboundSecret: randomBytes(24).toString('base64url'),
     signingKey: randomBytes(32).toString('base64url'),
+    liveKitSecret: randomBytes(30).toString('base64url'),
     inboundWebhookSecret: randomBytes(24).toString('base64url'),
   };
 }
@@ -852,6 +855,14 @@ function envFile(a: Answers): string {
     '',
     '# Signs what this installation certifies (the opening certificate). Keep it: without it, they cannot be verified.',
     `KOSH_SIGNING_KEY=${a.signingKey}`,
+    '',
+    '# Calls in the chat (RFC 0042): LiveKit from compose.yaml. With everything in Docker, calls are on. Running the API',
+    '# with npm start: docker compose up -d livekit, then uncomment KOSH_LIVEKIT_URL. On a server, LIVEKIT_NODE_IP is its',
+    '# public address (browsers send media to it on TCP 7881 and UDP 7882) and KOSH_LIVEKIT_URL a wss:// address.',
+    '# KOSH_LIVEKIT_URL=ws://localhost:7880',
+    'KOSH_LIVEKIT_API_KEY=shutro',
+    `KOSH_LIVEKIT_API_SECRET=${a.liveKitSecret}`,
+    '# LIVEKIT_NODE_IP=203.0.113.10',
     '',
     '# Shutro ERP Studio (RFC 0012): propose (default: changes become patches) or write (development, one server: Studio',
     '# writes src/modules/<name>/ and applies at once). SHUTRO_ERP_STUDIO_DIR: the project folder (default: the working one).',

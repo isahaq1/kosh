@@ -71,6 +71,7 @@ test('a fresh installation: the database and migrations are fine, no administrat
   expect(line(text, 'administrators')).toMatch(/^✖ administrators\s+no active administrator/);
   expect(text).toContain('→ Create one: shutro-erp user create');
   expect(line(text, 'mail')).toMatch(/^▲ mail\s+SMTP_URL is not set/);
+  expect(line(text, 'calls')).toMatch(/^✔ calls\s+not set up/);
   // Nobody looked at the data yet.
   expect(line(text, 'data')).toMatch(/^▲ data\s+the data was never checked/);
   expect(code).toBe(1);
@@ -127,4 +128,21 @@ test('shutro-erp check data checks each company and records it; the doctor then 
   expect((JSON.parse(json.text) as { ok: boolean }).ok).toBe(true);
   const { text } = await run('doctor');
   expect(line(text, 'data')).toMatch(/^✔ data\s+every check holds in \d+ company\(ies\)/);
+});
+
+test('calls set up but LiveKit not answering: doctor fails and says what to do', async () => {
+  const keys = ['KOSH_LIVEKIT_URL', 'KOSH_LIVEKIT_API_KEY', 'KOSH_LIVEKIT_API_SECRET'];
+  // A port nothing listens on.
+  Object.assign(process.env, {
+    KOSH_LIVEKIT_URL: 'ws://127.0.0.1:9',
+    KOSH_LIVEKIT_API_KEY: 'k',
+    KOSH_LIVEKIT_API_SECRET: 'a-secret-of-thirty-two-characters!',
+  });
+  try {
+    const { text } = await run('doctor');
+    expect(line(text, 'calls')).toMatch(/^✖ calls\s+LiveKit does not answer at 127\.0\.0\.1:9/);
+    expect(text).toContain('→ Start LiveKit (docker compose up -d livekit)');
+  } finally {
+    for (const key of keys) delete process.env[key];
+  }
 });
