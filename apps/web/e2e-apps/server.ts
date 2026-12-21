@@ -142,6 +142,7 @@ import { tradeFinance } from '@kosh/trade_finance';
 import { tradeFinanceAccount } from '@kosh/trade_finance_account';
 import { tradeFinancePurchase } from '@kosh/trade_finance_purchase';
 import { tradeFinanceSale } from '@kosh/trade_finance_sale';
+import { voip } from '@kosh/voip';
 import { website } from '@kosh/website';
 import { websiteCrm } from '@kosh/website_crm';
 import { websiteHiring } from '@kosh/website_hiring';
@@ -345,6 +346,7 @@ const CATALOGUE = [
   helpdesk,
   documents,
   knowledge,
+  voip,
   elearning,
   saleCommission,
   sign,
@@ -415,6 +417,7 @@ await applyApps(
         'helpdesk',
         'documents',
         'knowledge',
+        'voip',
         'elearning',
         'sale_commission',
         'sign',
@@ -536,6 +539,7 @@ for (const [login, name, groups] of [
       'helpdesk.manager',
       'documents.manager',
       'knowledge.manager',
+      'voip.manager',
       'elearning.manager',
       'sale_commission.manager',
       'sign.manager',
@@ -592,6 +596,7 @@ for (const [login, name, groups] of [
       'fleet.user',
       'marketing.user',
       'repair.user',
+      'voip.user',
       'rental.user',
       'field_service.user',
       'trade_finance.user',

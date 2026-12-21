@@ -716,6 +716,7 @@ async function modulesFor(apps: readonly AppName[]): Promise<KoshModule[]> {
     if (app === 'website_sale') modules.push((await import('@kosh/website_sale')).websiteSale);
     if (app === 'documents') modules.push((await import('@kosh/documents')).documents);
     if (app === 'knowledge') modules.push((await import('@kosh/knowledge')).knowledge);
+    if (app === 'voip') modules.push((await import('@kosh/voip')).voip);
     if (app === 'elearning') modules.push((await import('@kosh/elearning')).elearning);
     if (app === 'sale_commission')
       modules.push((await import('@kosh/sale_commission')).saleCommission);

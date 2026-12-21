@@ -38,6 +38,7 @@ import { registerStockAccountWeb, stockAccountMessages } from '@kosh/stock_accou
 import { registerStockBarcodeWeb, stockBarcodeMessages } from '@kosh/stock_barcode/web';
 import { registerStudioWeb, studioMessages } from '@kosh/studio/web';
 import { createDefaultRegistry, createKoshApi, KoshApp } from '@kosh/ui';
+import { registerVoipWeb, voipMessages } from '@kosh/voip/web';
 import { registerWebsiteWeb, websiteMessages } from '@kosh/website/web';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -77,6 +78,7 @@ registerAttendanceWeb(registry);
 registerPayrollWeb(registry);
 registerDocumentsWeb(registry);
 registerKnowledgeWeb(registry);
+registerVoipWeb(registry);
 registerElearningWeb(registry);
 const messages = {
   accounting: accountingMessages,
@@ -107,6 +109,7 @@ const messages = {
   payroll: payrollMessages,
   documents: documentsMessages,
   knowledge: knowledgeMessages,
+  voip: voipMessages,
   elearning: elearningMessages,
   approvalPanel: approvalPanelMessages,
   approvals: approvalsMessages,

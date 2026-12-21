@@ -53,6 +53,7 @@ export type AppName =
   | 'website_sale'
   | 'documents'
   | 'knowledge'
+  | 'voip'
   | 'elearning'
   | 'sale_commission'
   | 'sign'
@@ -413,6 +414,13 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '📚',
     server: 'knowledge',
     web: 'registerKnowledgeWeb',
+  },
+  voip: {
+    label:
+      'Phone: click-to-call from any phone number, incoming calls with the caller’s card, every call logged',
+    icon: '📞',
+    server: 'voip',
+    web: 'registerVoipWeb',
   },
   elearning: {
     label: 'Learning: courses made of lessons, enrolment, progress recorded by the server',
