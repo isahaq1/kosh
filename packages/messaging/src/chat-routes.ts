@@ -14,10 +14,29 @@
  * - `PATCH  /api/v1/chat/messages/:id`                    `{ text }` (its author)
  * - `DELETE /api/v1/chat/messages/:id`                    (its author, the channel's creator or a manager)
  * - `POST   /api/v1/chat/messages/:id/reactions`          `{ emoji }`; `DELETE …/reactions/:emoji`
+ *
+ * Calls (RFC 0042 §2):
+ *
+ * - `GET    /api/v1/calls/config`                         `{ enabled }`: LiveKit is set up
+ * - `GET    /api/v1/calls/ringing`                        the calls ringing for the caller, with their conversations
+ * - `GET    /api/v1/chat/channels/:id/call`               `{ call }`: the channel's call that rings or is under way
+ * - `POST   /api/v1/chat/channels/:id/call`               `{ video? }` starts one (or joins the one there): the token
+ * - `POST   /api/v1/calls/:id/join`                       the token for that call's room
+ * - `POST   /api/v1/calls/:id/decline|leave`
  */
-import type { ModuleContext } from '@kosh/server';
+import { announceChange, type ModuleContext } from '@kosh/server';
 import { positive } from '@kosh/storage';
 import type { FastifyRequest } from 'fastify';
+import {
+  CALL_MODEL,
+  channelCall,
+  declineCall,
+  joinCall,
+  leaveCall,
+  ringingCalls,
+  startCall,
+  sweepCalls,
+} from './calls.js';
 import {
   CHANNEL_MODEL,
   type ChatContext,
@@ -37,6 +56,7 @@ import {
   updateChannel,
 } from './chat.js';
 import { type FieldMeta, pageSize } from './chatter.js';
+import { liveKitConfig } from './livekit.js';
 import { chatterContext } from './routes.js';
 
 type Body = Record<string, unknown>;
@@ -48,7 +68,7 @@ const idOf = (request: FastifyRequest, key = 'id'): number =>
   positive((request.params as Record<string, unknown>)[key], key);
 
 /** Registers the chat routes. */
-export function registerChatRoutes(context: ModuleContext): void {
+export function registerChatRoutes(context: ModuleContext, sweeps = false): void {
   const { app } = context;
   const base = chatterContext(context);
   // The channel is a private model: the attachment helpers learn it (its rules decide who sees what).
@@ -144,4 +164,62 @@ export function registerChatRoutes(context: ModuleContext): void {
     const emoji = decodeURIComponent(String((request.params as { emoji: string }).emoji));
     return request.env(async (env) => ({ reactions: await unreact(env, chat, id, emoji) }));
   });
+
+  app.get('/api/v1/calls/config', async () => ({ enabled: liveKitConfig() !== null }));
+
+  app.get('/api/v1/calls/ringing', async (request) =>
+    request.env(async (env) => ({ calls: await ringingCalls(env) })),
+  );
+
+  app.get('/api/v1/chat/channels/:id/call', async (request) => {
+    const id = idOf(request);
+    return request.env(async (env) => ({ call: await channelCall(env, id) }));
+  });
+
+  app.post('/api/v1/chat/channels/:id/call', async (request, reply) => {
+    const id = idOf(request);
+    const joined = await request.env((env) => startCall(env, chat, id, bodyOf(request)));
+    return reply.code(201).send(joined);
+  });
+
+  app.post('/api/v1/calls/:id/join', async (request) => {
+    const id = idOf(request);
+    return request.env((env) => joinCall(env, chat, id));
+  });
+
+  app.post('/api/v1/calls/:id/decline', async (request) => {
+    const id = idOf(request);
+    return request.env((env) => declineCall(env, chat, id));
+  });
+
+  app.post('/api/v1/calls/:id/leave', async (request) => {
+    const id = idOf(request);
+    return request.env((env) => leaveCall(env, chat, id));
+  });
+
+  if (!sweeps) return;
+  // Every 15 s: calls nobody answered are missed, rooms everyone left are ended. A second server finds nothing left.
+  const timer = setInterval(() => {
+    const config = liveKitConfig();
+    if (config === null) return;
+    void context.shutro
+      .bootstrap({ reason: 'calls left alone' }, async (env) => {
+        const ended = await sweepCalls(env as never, config);
+        for (const call of ended) {
+          announceChange(env as never, context.driver, {
+            model: CALL_MODEL,
+            ids: [call.id],
+            op: 'update',
+          });
+          announceChange(env as never, context.driver, {
+            model: CHANNEL_MODEL,
+            ids: [call.channel],
+            op: 'update',
+          });
+        }
+      })
+      .catch((error: unknown) => app.log.warn({ err: error }, 'calls were not swept'));
+  }, 15_000);
+  timer.unref();
+  app.addHook('onClose', async () => clearInterval(timer));
 }

@@ -24,6 +24,24 @@ export {
   richMentionIds,
 } from './body.js';
 export {
+  CALL_MODEL,
+  type CallItem,
+  type CallJoin,
+  type CallPerson,
+  type CallState,
+  channelCall,
+  declineCall,
+  EMPTY_SECONDS,
+  joinCall,
+  leaveCall,
+  type ParticipantState,
+  RING_SECONDS,
+  type RingingCall,
+  ringingCalls,
+  startCall,
+  sweepCalls,
+} from './calls.js';
+export {
   CHANNEL_MODEL,
   type ChannelItem,
   type ChatContext,
@@ -72,6 +90,17 @@ export {
   type UserRef,
   updateActivity,
 } from './chatter.js';
+export {
+  closeRoom,
+  JOIN_TOKEN_SECONDS,
+  joinToken,
+  type LiveKitConfig,
+  liveKitAnswers,
+  liveKitConfig,
+  roomParticipants,
+  signToken,
+  verifyToken,
+} from './livekit.js';
 export { DEFAULT_ACTIVITY_TYPES } from './models.js';
 export { chatterContext, registerChatterRoutes } from './routes.js';
 export { messagingShutro };
@@ -121,10 +150,12 @@ export const messaging: ReturnType<typeof defineModule> = defineModule({
     'mail.message.reaction',
     'mail.channel',
     'mail.channel.member',
+    'mail.call',
+    'mail.call.participant',
   ],
   routes: (context: ModuleContext) => {
     registerChatterRoutes(context);
-    registerChatRoutes(context);
+    registerChatRoutes(context, process.env['KOSH_SCHEDULES'] !== 'off');
   },
   hooks: {
     defaults: async (env) => `${await installActivityTypes(env as Env)} activity type(s) installed`,

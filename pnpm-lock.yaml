@@ -5925,6 +5925,9 @@ importers:
       react-i18next:
         specifier: ^17.0.21
         version: 17.0.21(i18next@26.4.7(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
+      testcontainers:
+        specifier: ^12.2.1
+        version: 12.2.1
 
   packages/modules-sdk:
     dependencies:

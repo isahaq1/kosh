@@ -10,6 +10,7 @@ import { announceChange, HttpProblem, type ModuleContext } from '@kosh/server';
 import type { Env } from '@kosh/server/orm';
 import { attachmentsById } from '@kosh/storage';
 import { MAX_TEXT, mentionIds, plainText, renderBody } from './body.js';
+import { type CallItem, callNotes } from './calls.js';
 import {
   activeUsers,
   type ChatterContext,
@@ -21,8 +22,10 @@ import {
   userNames,
 } from './chatter.js';
 
-type Row = Record<string, unknown>;
-interface Rows {
+/** @internal */
+export type Row = Record<string, unknown>;
+/** @internal */
+export interface Rows {
   readonly ids: readonly number[];
   readonly length: number;
   load(
@@ -31,15 +34,18 @@ interface Rows {
   write(values: unknown): Promise<void>;
   unlink(): Promise<void>;
 }
-interface Ref {
+/** @internal */
+export interface Ref {
   search(q: unknown): Promise<Rows>;
   browse(ids: readonly number[]): Rows;
   create(rows: readonly unknown[]): Promise<Rows>;
 }
-const ref = (env: Env, name: string): Ref => env.model(name as never) as unknown as Ref;
+/** @internal */
+export const ref = (env: Env, name: string): Ref => env.model(name as never) as unknown as Ref;
 /** x2many fields of the message: loaded with an object spec (their ids), the rest as a key list. */
 const RELATIONS = new Set(['mentions', 'attachments']);
-async function rows(
+/** @internal Rows of a model as the caller reads them. */
+export async function rows(
   env: Env,
   model: string,
   where: unknown,
@@ -79,6 +85,7 @@ const MESSAGE_KEYS = [
   'parent',
   'replyCount',
   'deletedAt',
+  'call',
 ];
 const CHANNEL_KEYS = ['name', 'kind', 'description', 'public', 'lastMessageAt', 'createdBy'];
 /** Emoji reactions: a short string (one grapheme or a few), never markup. */
@@ -116,13 +123,18 @@ export interface ChatMessageItem extends MessageItem {
   readonly replyCount: number;
   readonly reactions: readonly ReactionItem[];
   readonly deleted: boolean;
+  /** The call this note is of (RFC 0042): ended with who took part and how long, or missed. */
+  readonly call: CallItem | null;
 }
 
 const isManager = (env: Env): boolean =>
   env.administrator || env.access.can('mail.channel' as never, 'unlink');
 
-/** The channel as the caller sees it (404 when the rules hide it), with their membership. */
-async function channelOf(env: Env, id: number): Promise<{ channel: Row; membership: Row | null }> {
+/** @internal The channel as the caller sees it (404 when the rules hide it), with their membership. */
+export async function channelOf(
+  env: Env,
+  id: number,
+): Promise<{ channel: Row; membership: Row | null }> {
   needMessaging(env);
   const [channel] = await rows(env, CHANNEL_MODEL, { id }, CHANNEL_KEYS);
   if (channel === undefined) return refuse(404, 'missing-record', 'Not found', 'No such channel.');
@@ -134,7 +146,11 @@ async function channelOf(env: Env, id: number): Promise<{ channel: Row; membersh
   return { channel, membership: membership ?? null };
 }
 
-async function mustBeMember(env: Env, id: number): Promise<{ channel: Row; membership: Row }> {
+/** @internal */
+export async function mustBeMember(
+  env: Env,
+  id: number,
+): Promise<{ channel: Row; membership: Row }> {
   const found = await channelOf(env, id);
   if (found.membership === null) refuse(403, 'forbidden', 'Forbidden', 'Join the channel first.');
   return found as { channel: Row; membership: Row };
@@ -428,6 +444,10 @@ async function chatItems(env: Env, context: ChatContext, found: Row[]): Promise<
     env,
     found.map((m) => m['id'] as number),
   );
+  const calls = await callNotes(
+    env,
+    found.map((m) => m['call']).filter((c): c is number => typeof c === 'number'),
+  );
   return base.map((item, i) => {
     const row = found[i] as Row;
     const deleted = row['deletedAt'] != null;
@@ -440,6 +460,7 @@ async function chatItems(env: Env, context: ChatContext, found: Row[]): Promise<
       replyCount: Number(row['replyCount'] ?? 0),
       reactions: reactions.get(item.id) ?? [],
       deleted,
+      call: typeof row['call'] === 'number' ? (calls.get(row['call']) ?? null) : null,
     };
   });
 }

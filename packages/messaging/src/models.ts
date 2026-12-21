@@ -54,6 +54,8 @@ const Message = defineModel('mail.message', {
     reactions: f.one2many('mail.message.reaction', 'message'),
     /** Removed by a channel manager: the text is gone, the row keeps the thread whole. */
     deletedAt: f.datetime(),
+    /** A channel's note of a call that ended or was missed (RFC 0042): shown from the call, in the reader's language. */
+    call: f.many2one('mail.call', { ondelete: 'set null' }),
   },
 });
 
@@ -139,6 +141,66 @@ const ChannelMember = defineModel('mail.channel.member', {
   },
 });
 
+/** Who may read a call: whoever may read its channel (its members, everyone of the company for a public one). */
+const channelReadable = (path: string) => ({
+  or: [{ [`${path}.public`]: true }, { [`${path}.members`]: { any: { user: { $env: 'uid' } } } }],
+});
+
+/**
+ * A voice or video call in a chat channel (RFC 0042 §2), carried by LiveKit in the room `room`. Read by whoever
+ * reads the channel; written only by the calls service, as the system, after it checked the person's rights.
+ */
+const Call = defineModel('mail.call', {
+  label: 'Call',
+  companyScoped: { required: true },
+  access: { 'messaging.user': ['read'] },
+  rules: {
+    channel: { groups: ['messaging.user'], perms: ['read'], domain: channelReadable('channel') },
+  },
+  indexes: [{ fields: ['room'], unique: true }, { fields: ['state'] }],
+  order: ['id desc'],
+  fields: {
+    channel: f.many2one('mail.channel', { required: true, ondelete: 'cascade' }),
+    startedBy: f.many2one('res.users', { ondelete: 'set null', label: 'Started by' }),
+    video: f.boolean({ default: false }),
+    state: f.selection(
+      { ringing: 'Ringing', active: 'In progress', ended: 'Ended', missed: 'Missed' },
+      { required: true, default: 'ringing' },
+    ),
+    /** The LiveKit room: the database and the call's key, never a name. */
+    room: f.char({ required: true, size: 80 }),
+    /** When a second person joined. */
+    answeredAt: f.datetime({ label: 'Answered at' }),
+    endedAt: f.datetime({ label: 'Ended at' }),
+    participants: f.one2many('mail.call.participant', 'call'),
+  },
+});
+
+/** A person asked to a call, or who joined it: when they joined and left. */
+const CallParticipant = defineModel('mail.call.participant', {
+  label: 'Call participant',
+  companyScoped: { required: true },
+  access: { 'messaging.user': ['read'] },
+  rules: {
+    channel: {
+      groups: ['messaging.user'],
+      perms: ['read'],
+      domain: channelReadable('call.channel'),
+    },
+  },
+  indexes: [{ fields: ['call', 'user'], unique: true }],
+  fields: {
+    call: f.many2one('mail.call', { required: true, ondelete: 'cascade' }),
+    user: f.many2one('res.users', { required: true, ondelete: 'cascade' }),
+    state: f.selection(
+      { invited: 'Invited', declined: 'Declined', joined: 'In the call', left: 'Left' },
+      { required: true, default: 'invited' },
+    ),
+    joinedAt: f.datetime({ label: 'Joined at' }),
+    leftAt: f.datetime({ label: 'Left at' }),
+  },
+});
+
 /** A user following a record: notified of its messages (RFC 0006 part 3). */
 const Follower = defineModel('mail.follower', {
   access: { 'messaging.user': ['read', 'create', 'unlink'] },
@@ -204,7 +266,17 @@ export const messagingShutro: ReturnType<typeof orm.defineModule> = defineModule
       implies: ['messaging.user'],
     }),
   ],
-  models: [Message, Follower, ActivityType, Activity, Reaction, Channel, ChannelMember],
+  models: [
+    Message,
+    Follower,
+    ActivityType,
+    Activity,
+    Reaction,
+    Channel,
+    ChannelMember,
+    Call,
+    CallParticipant,
+  ],
 });
 
 /** The activity types installed with the module (`key` keeps reinstalls from duplicating them). */
