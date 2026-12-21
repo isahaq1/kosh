@@ -172,3 +172,25 @@ Cloud with the same API, with TURN built in for networks that block UDP.
   the line reports ringing, answered and ended, the chatter notes it; an incoming call's card opens the contact and
   goes away when missed.
 - **Next**: step 4 — the Twilio adapter, certified on a real account with the kit of RFC 0034 step 2.
+
+## Implementation notes (2026-12-21): step 4 part 1 — the Twilio adapter
+
+- **`twilio.ts`**: Twilio Voice over `fetch`, no SDK. Click-to-call creates one call to the person's phone from the
+  line's number whose inline TwiML dials the number called (the line's number shown, 25 s to ring); hang up
+  completes it. Webhooks name their leg with `?leg=`: `number` (the dialled side ringing and answering, against the
+  first leg's `CallSid`, with the phone that answered), `dial` (the end with Twilio's `DialCallDuration`; busy, no
+  answer and cancelled are missed), `agent` (the person's phone not answering fails the call), none (an incoming
+  call, from the number's voice webhook).
+- **Replies**: an adapter may answer its webhooks (`reply`, Twilio's TwiML): an incoming call is answered with a
+  dial ringing every phone of its line at once, the caller's number shown — the same for Twilio asking again —; a
+  line without phones hangs up and the call is missed at once with its Call back.
+- **Signatures**: `X-Twilio-Signature`, the base64 HMAC-SHA1 of `KOSH_API_URL` with the path and query, then the
+  form's fields sorted by name, keyed by the auth token; proved on Twilio's published example. Credentials:
+  `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (shared with SMS), read when asked.
+- **Tests**: on PostgreSQL against a stubbed Twilio — the request (address, basic authentication, `To`, `From`,
+  the TwiML, the callbacks), each leg moving the call, the duration noted, hang up, a refused number failing with
+  Twilio's reason, the person's phone not answering; incoming calls ringing both phones, answered by one, missed;
+  a line without phones; unsigned, re-addressed and altered webhooks refused. The contract (`pnpm certify
+  twilio`) runs on the account's test credentials and is skipped until recorded.
+- **Next**: part 2 — certification on a real account: the contract recorded with test credentials, then one real
+  call each way on a live number.

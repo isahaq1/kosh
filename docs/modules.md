@@ -3278,5 +3278,25 @@ clicks, and calls to the company's numbers show who is calling.
   `POST /api/v1/voip/test-line/events` with `{ events: [{ kind: 'incoming' | 'ringing' | 'answered' | 'ended' |
   'missed' | 'failed', externalId, from?, to?, duration? }] }` — and a number ending in `0000` cannot be reached.
   Real providers' webhooks arrive at `POST /api/v1/voip/webhooks/:provider` and count only when signed.
-- **Providers** register a `VoipAdapter` (`registerVoipAdapter`); credentials come from the environment. Twilio is
-  next, certified on a real account (RFC 0042 step 4). Calls are never recorded.
+- **Providers** register a `VoipAdapter` (`registerVoipAdapter`); credentials come from the environment. Calls are
+  never recorded.
+
+### Twilio
+
+A line with the provider *Twilio* calls through Twilio Voice (RFC 0042 step 4).
+
+1. Set `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (the ones SMS uses) and `KOSH_API_URL`, the address Twilio
+   reaches the API at over HTTPS (`https://erp.example.com`, or the API's own address behind a proxy).
+2. Buy or port a voice number in Twilio and, under its *Voice configuration*, set *A call comes in* to
+   **Webhook**, `https://erp.example.com/api/v1/voip/webhooks/twilio`, **HTTP POST**.
+3. Make a line with that number and the provider *Twilio*, and give the people who take calls their phone on it.
+
+- **Call** rings the person's own phone from the line's number; when they answer, Twilio dials the number, showing
+  the line's number. If their phone does not answer, the call fails saying so.
+- **Incoming calls** ring every phone of the line at once for 25 seconds, showing the caller's number; the first to
+  answer takes the call. Nobody answering, or a line without phones, makes it a missed call with its *Call back*.
+- Twilio's webhooks are taken only with a valid `X-Twilio-Signature`, computed over `KOSH_API_URL` and the path:
+  the address set in Twilio and `KOSH_API_URL` must be the same.
+- `pnpm certify twilio` runs the adapter's contract against Twilio with the account's test credentials
+  (`KOSH_TWILIO_TEST_ACCOUNT_SID` / `KOSH_TWILIO_TEST_AUTH_TOKEN`) and records it; the webhooks are certified on a
+  real call to a live number.
