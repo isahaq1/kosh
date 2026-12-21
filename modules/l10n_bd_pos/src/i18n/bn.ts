@@ -14,7 +14,6 @@ export const bn: Readonly<Record<string, string>> = {
   'Its receipts are tax invoices (Mushak 6.3) with the company’s BIN and each line’s VAT; off: the plain receipt.':
     'এর রসিদ হবে কর চালানপত্র (মূসক-৬.৩), কোম্পানির বিআইএন ও প্রতিটি লাইনের ভ্যাটসহ; বন্ধ থাকলে সাধারণ রসিদ।',
   'Mushak 6.3': 'মূসক-৬.৩',
-  'Mushak 6.3 · Page {{page}} of {{pages}}': 'মূসক-৬.৩ · পৃষ্ঠা {{page}} / {{pages}}',
   'Mushak 6.3 receipts': 'মূসক-৬.৩ রসিদ',
   'Mushak receipts at the counter': 'কাউন্টারে মূসক রসিদ',
   Paid: 'পরিশোধিত',
