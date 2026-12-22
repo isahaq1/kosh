@@ -190,3 +190,76 @@ test('Unpack: the contents join the loose stock where they stand, with what is r
   ]);
   expect(Number(left?.quantity)).toBe(2);
 });
+
+test('Add package: a package moved whole to a shelf, its stock with it; part of it is refused', async () => {
+  const [wh] = await sql<{ id: number }>('SELECT id FROM stock_warehouse ORDER BY id LIMIT 1');
+  const shelf = await call('POST', '/api/v1/models/stock.location', 'maya', {
+    name: 'Shelf A',
+    parent: ids['stock'],
+    warehouse: wh?.id,
+  });
+  expect(shelf.status, JSON.stringify(shelf.json)).toBe(201);
+  const receipt = await transfer('receipt', '4', ids['carton']);
+  expect((await run('stock.picking', receipt, 'pack')).status).toBe(200);
+  const [pkg] = await packagesOf(receipt);
+  expect((await run('stock.picking', receipt, 'validate')).status).toBe(200);
+
+  // Nobody sets where a package is by hand.
+  expect(
+    (
+      await call('PATCH', `/api/v1/models/stock.package/${pkg}`, 'maya', {
+        location: shelf.json.id,
+      })
+    ).status,
+  ).toBe(403);
+
+  const move = await call('POST', T, 'rahim', {
+    kind: 'internal',
+    source: ids['stock'],
+    destination: shelf.json.id,
+    packageToAdd: pkg,
+  });
+  expect(move.status, JSON.stringify(move.json)).toBe(201);
+  const id = move.json.id as number;
+  const carried = await run('stock.picking', id, 'carry');
+  expect(carried.status, JSON.stringify(carried.json)).toBe(200);
+  const lines = await sql<{
+    quantity: string;
+    restrict_package_id: number;
+    result_package_id: number;
+  }>(
+    'SELECT quantity::text, restrict_package_id, result_package_id FROM stock_move WHERE picking_id = $1',
+    [id],
+  );
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toMatchObject({ restrict_package_id: pkg, result_package_id: pkg });
+  expect(Number(lines[0]?.quantity)).toBe(4);
+  expect((await run('stock.picking', id, 'confirm')).status).toBe(200);
+  expect((await run('stock.picking', id, 'validate')).status).toBe(200);
+  const [there] = await sql<{ location_id: number }>(
+    'SELECT location_id FROM stock_package WHERE id = $1',
+    [pkg],
+  );
+  expect(there?.location_id).toBe(shelf.json.id);
+  const held = await quants('package_id = $1', [pkg]);
+  expect(held).toHaveLength(1);
+  expect(held[0]).toMatchObject({ location_id: shelf.json.id });
+  expect(Number(held[0]?.quantity)).toBe(4);
+
+  // Half of it back to the stock, kept in the package: the package cannot be in two places.
+  const half = await call('POST', T, 'rahim', {
+    kind: 'internal',
+    source: shelf.json.id,
+    destination: ids['stock'],
+    moves: {
+      create: [
+        { product: ids['product'], quantity: '2', restrictPackage: pkg, resultPackage: pkg },
+      ],
+    },
+  });
+  expect(half.status, JSON.stringify(half.json)).toBe(201);
+  expect((await run('stock.picking', half.json.id, 'confirm')).status).toBe(200);
+  const split = await run('stock.picking', half.json.id, 'validate');
+  expect(split.status).toBeGreaterThanOrEqual(400);
+  expect(JSON.stringify(split.json)).toContain('one location');
+});

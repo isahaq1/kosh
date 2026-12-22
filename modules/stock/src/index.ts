@@ -1172,6 +1172,7 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
           k.button('validate', { primary: true, label: 'Validate' }),
           k.button('unreserve', { label: 'Unreserve' }),
           k.button('pack', { label: 'Put in pack' }),
+          k.button('carry', { label: 'Add package' }),
           k.button('cancel', {
             label: 'Cancel',
             confirm: 'Cancel this transfer? Its reservations are released.',
@@ -1182,7 +1183,7 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
       sheet: [
         // What other apps know of the transfer (Quality: its checks).
         k.stats('related', []),
-        k.group('main', ['kind', 'partner', 'warehouse', 'source', 'destination']),
+        k.group('main', ['kind', 'partner', 'warehouse', 'source', 'destination', 'packageToAdd']),
         k.group('when', [
           'scheduledDate',
           'doneDate',
@@ -1205,6 +1206,7 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
           { field: 'quantityDone', id: 'move_done' },
           { field: 'restrictLot', id: 'move_restrict_lot' },
           { field: 'destination', id: 'move_put_away' },
+          { field: 'restrictPackage', id: 'move_from_package', readonlyWhen: {} },
           { field: 'resultPackage', id: 'move_package', readonlyWhen: {} },
           { field: 'procurement', id: 'move_procurement', readonlyWhen: {} },
         ]),

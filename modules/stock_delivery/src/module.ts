@@ -3,7 +3,8 @@
  * delivery method — and whether the courier collects the cash —, and when its delivery transfer is validated the
  * shipment is drafted from what was moved: the weight of the goods sent, and the cash to collect for what they are
  * worth with tax (the transfer that completes the order collects what is left, delivery fee included). Shop orders
- * keep their own path: their shipment is drafted when they are confirmed.
+ * keep their own path: their shipment is drafted when they are confirmed. A delivery packed into packages (RFC 0043
+ * §3.2) is one parcel per package, with the package's weight; the cash is collected with the first parcel.
  */
 
 import { saleStockShutro } from '@kosh/sale_stock';
@@ -30,6 +31,11 @@ export const ShipmentDelivery = extendModel('delivery.shipment', {
       label: 'Delivery',
       help: 'The delivery transfer whose goods the parcel carries.',
     }),
+    package: f.many2one('stock.package', {
+      ondelete: 'set null',
+      label: 'Package',
+      help: 'The package this parcel is, when the delivery was packed: one parcel per package.',
+    }),
   },
 });
 
@@ -42,7 +48,7 @@ export async function draftDeliveryShipments(env: Env, ids: readonly number[]): 
   for (const p of await env
     .model('stock.picking')
     .browse(ids as never)
-    .load({ moves: { product: true, saleLine: true } })) {
+    .load({ moves: { product: true, saleLine: true, resultPackage: { type: true } } })) {
     if (p.kind !== 'delivery' || p.state !== 'done' || p.saleOrder === null) continue;
     if (p.returnOf !== null) continue;
     const exists = await env
@@ -60,9 +66,17 @@ export async function draftDeliveryShipments(env: Env, ids: readonly number[]): 
     if (o.carrier === null || o.carrier.courier === 'none') continue;
     let weight = zero;
     let worth = zero;
+    // The parcels: one per package the delivery was packed into, and one for what is loose.
+    const parcels = new Map<number | null, typeof weight>();
     for (const m of p.moves) {
       const done = m.quantityDone ?? m.quantity;
-      weight = weight.plus((m.product.weight ?? zero).times(done));
+      const goods = (m.product.weight ?? zero).times(done);
+      weight = weight.plus(goods);
+      const key = m.resultPackage?.id ?? null;
+      parcels.set(
+        key,
+        (parcels.get(key) ?? m.resultPackage?.type?.emptyWeight ?? zero).plus(goods),
+      );
       const line = m.saleLine;
       if (line !== null && line.quantity.gt(0)) {
         const total = (line.subtotal?.amount ?? zero).plus(line.taxAmount?.amount ?? zero);
@@ -87,24 +101,38 @@ export async function draftDeliveryShipments(env: Env, ids: readonly number[]): 
     const to = o.partnerShipping ?? o.partner;
     const city = to.city ?? o.partner.city ?? '';
     const street = to.street ?? o.partner.street ?? '';
-    await env.model('delivery.shipment').create([
-      {
-        order: o.id,
-        picking: p.id,
-        carrier: o.carrier.id,
-        courier: o.carrier.courier,
-        company: o.company.id,
-        recipient: to.name,
-        phone: to.phone ?? to.mobile ?? o.partner.phone ?? o.partner.mobile ?? '-',
-        address: street === '' ? '-' : street,
-        city: city === '' ? '-' : city,
-        area: await proposeArea(env as never, o.carrier.courier, city, street),
-        cod,
-        weight,
-        note: p.name,
-      },
-    ] as never);
-    made += 1;
+    const area = await proposeArea(env as never, o.carrier.courier, city, street);
+    const packed = [...parcels].filter(([pkg]) => pkg !== null);
+    const each: [number | null, typeof weight][] =
+      packed.length === 0 ? [[null, weight]] : [...parcels];
+    const names = new Map<number, string>();
+    if (packed.length > 0)
+      for (const pkg of await env
+        .model('stock.package')
+        .browse(packed.map(([id]) => id) as never)
+        .load(['name']))
+        names.set(pkg.id as number, pkg.name);
+    for (const [i, [pkg, parcelWeight]] of each.entries())
+      await env.model('delivery.shipment').create([
+        {
+          order: o.id,
+          picking: p.id,
+          package: pkg,
+          carrier: o.carrier.id,
+          courier: o.carrier.courier,
+          company: o.company.id,
+          recipient: to.name,
+          phone: to.phone ?? to.mobile ?? o.partner.phone ?? o.partner.mobile ?? '-',
+          address: street === '' ? '-' : street,
+          city: city === '' ? '-' : city,
+          area,
+          // The cash is collected once, with the first parcel.
+          cod: i === 0 ? cod : zero,
+          weight: parcelWeight,
+          note: pkg === null ? p.name : `${p.name} · ${names.get(pkg) ?? ''}`,
+        },
+      ] as never);
+    made += each.length;
   }
   await env.flush();
   return made;

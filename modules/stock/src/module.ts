@@ -25,7 +25,13 @@ import {
   record,
   records,
 } from './.kosh/bindings.js';
-import { placePackages, putInPack, StockPackage, StockPackageType } from './packages.js';
+import {
+  carryPackages,
+  placePackages,
+  putInPack,
+  StockPackage,
+  StockPackageType,
+} from './packages.js';
 import { StockReturnReason } from './returns.js';
 
 const READ = ['read'] as const;
@@ -503,6 +509,11 @@ export const StockMove = defineModel('stock.move', {
     restrictLot: f.many2one('stock.lot', { ondelete: 'set null', label: 'Lot to take' }),
     /** The package this line goes into (*Put in pack*), where the transfer lands (RFC 0043 §3.2). */
     resultPackage: f.many2one('stock.package', { ondelete: 'set null', label: 'Packed in' }),
+    /** Take from this package only: a package moved whole (*Add package*). */
+    restrictPackage: f.many2one('stock.package', {
+      ondelete: 'set null',
+      label: 'Package to take',
+    }),
     /** The document ordered for this line (make to order: `PO/2026/00012`, `MO/2026/00007`, `TR/2026/00031`). */
     procurement: f.char({ label: 'Ordered on' }),
     /** Where this line is put away inside the transfer's destination (a putaway rule's, or chosen). */
@@ -617,6 +628,7 @@ async function reserve(ids: readonly Id<'stock.picking'>[], env: Env): Promise<v
               product: m.product.id,
               location: { childOf: p.source.id },
               ...(m.restrictLot === null ? {} : { lot: m.restrictLot.id }),
+              ...(m.restrictPackage === null ? {} : { package: m.restrictPackage.id }),
             },
           })
         ).load({ lot: true });
@@ -1554,6 +1566,11 @@ export const StockPicking = defineModel('stock.picking', {
         }),
       },
     ),
+    packageToAdd: f.many2one('stock.package', {
+      ondelete: 'set null',
+      label: 'Package to move',
+      help: 'With *Add package*, the package’s contents become lines that move it whole.',
+    }),
     packType: f.many2one('stock.package.type', {
       ondelete: 'set null',
       label: 'Pack into',
@@ -1600,6 +1617,14 @@ export const StockPicking = defineModel('stock.picking', {
           to: 'confirmed',
           after: records('stock.picking', async (pickings): Promise<void> => {
             await unreserve(pickings.ids, pickings.env);
+          }),
+        },
+        /** "Add package": the package's contents as lines that move it whole (RFC 0043 §3.2). */
+        carry: {
+          from: ['draft'],
+          to: 'draft',
+          after: records('stock.picking', async (pickings): Promise<void> => {
+            await carryPackages(pickings.ids, pickings.env as unknown as Env);
           }),
         },
         /** "Put in pack": the lines done and not packed yet into a new package (RFC 0043 §3.2). */

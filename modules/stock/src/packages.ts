@@ -69,6 +69,8 @@ export const StockPackage = defineModel('stock.package', {
     type: f.many2one('stock.package.type', { ondelete: 'restrict', label: 'Package type' }),
     location: f.many2one('stock.location', {
       ondelete: 'restrict',
+      // Written by the server alone, as transfers move it.
+      groups: { write: ['base.admin'] },
       label: 'Where it is',
       help: 'Set by the server as transfers move it; empty while it is being packed.',
     }),
@@ -236,6 +238,61 @@ async function unpack(ids: readonly Id<'stock.package'>[], env: Env): Promise<vo
     }
     await su.model('stock.package').browse(ids).write({ location: null });
   });
+}
+
+/**
+ * "Add package" on a draft transfer: a line per stock line of the package, taking exactly that package and keeping
+ * it — validated, the package moves whole to where the transfer goes. Refused for a shipped or empty package and for
+ * one that is not where the transfer takes from.
+ */
+export async function carryPackages(ids: readonly Id<'stock.picking'>[], env: Env): Promise<void> {
+  for (const p of await env
+    .model('stock.picking')
+    .browse(ids)
+    .load({ source: true, packageToAdd: true })) {
+    const pkg = p.packageToAdd;
+    const refuse = (problem: string, hint: string): never => {
+      throw new orm.ValidationError('stock.picking', ['packageToAdd'], problem, hint);
+    };
+    if (pkg === null) return refuse('Choose the package to move.', 'Package to move.');
+    if (pkg.state === 'shipped')
+      refuse(`${pkg.name} was shipped.`, 'Only a package in stock is moved.');
+    const quants = await env.asSuperuser({ reason: 'a package added to a transfer' }, async (su) =>
+      (
+        await (
+          await su.model('stock.quant').search({ where: { package: pkg.id } })
+        ).load({ product: true, lot: true, location: true })
+      ).map((q) => ({
+        product: q.product.id,
+        name: q.product.name,
+        quantity: q.quantity,
+        lot: q.lot?.id ?? null,
+        location: q.location.id,
+      })),
+    );
+    if (quants.length === 0) refuse(`${pkg.name} is empty.`, 'Nothing in it to move.');
+    const within = await env.model('stock.location').search({
+      where: { id: { childOf: p.source.id } },
+    });
+    if (!within.ids.some((l) => l === quants[0]?.location))
+      refuse(
+        `${pkg.name} is not in ${p.source.name}.`,
+        'Add a package that is where this transfer takes from.',
+      );
+    await p.write({
+      packageToAdd: null,
+      moves: {
+        create: quants.map((q) => ({
+          product: q.product,
+          name: q.name,
+          quantity: q.quantity,
+          restrictLot: q.lot,
+          restrictPackage: pkg.id,
+          resultPackage: pkg.id,
+        })),
+      },
+    } as never);
+  }
 }
 
 /** Where each package lands after a validation; a package that left the company's locations is shipped. */

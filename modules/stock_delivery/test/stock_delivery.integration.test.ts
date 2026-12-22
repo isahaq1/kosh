@@ -283,3 +283,54 @@ test('people without Sales cannot read shipments; the order form offers cash on 
   const form = await call('GET', '/api/v1/views/sale.order.form', 'sumi');
   expect(JSON.stringify(form.json)).toContain('order_collect_on_delivery');
 });
+
+test('a delivery packed into packages: one parcel per package with its weight, the cash with the first', async () => {
+  const worker = deliveryShipmentWorker({ shutro: host.server.shutro });
+  await worker.drain();
+  const carton = await call('POST', '/api/v1/models/stock.package.type', 'sumi', {
+    name: 'Beam crate',
+    emptyWeight: '1',
+  });
+  expect(carton.status, JSON.stringify(carton.json)).toBe(201);
+  const made = await call('POST', O, 'sumi', {
+    partner: ids['customer'],
+    currency: ids['bdt'],
+    carrier: ids['courier'],
+    collectOnDelivery: true,
+    lines: {
+      create: [
+        { product: ids['Steel beam'], name: 'Steel beam', quantity: '2', priceUnit: '1000' },
+        { product: ids['Steel beam'], name: 'Steel beam', quantity: '2', priceUnit: '1000' },
+      ],
+    },
+  });
+  expect(made.status, JSON.stringify(made.json)).toBe(201);
+  const id = made.json.id as number;
+  await run(`${O}/${id}/transitions/confirm`);
+  await saleStockWorker({ shutro: host.server.shutro }).drain();
+  const [delivery] = await find('stock.picking', { saleOrder: id }, 'id,name');
+  const lines = await find('stock.move', { picking: delivery.id }, 'id');
+  expect(lines).toHaveLength(2);
+  await call('PATCH', `${T}/${delivery.id}`, 'sumi', { packType: carton.json.id });
+  // One crate per line: the second line waits while the first is packed.
+  await call('PATCH', `/api/v1/models/stock.move/${lines[1].id}`, 'sumi', { quantityDone: '0' });
+  await run(`${T}/${delivery.id}/transitions/pack`);
+  await call('PATCH', `/api/v1/models/stock.move/${lines[1].id}`, 'sumi', { quantityDone: '2' });
+  await run(`${T}/${delivery.id}/transitions/pack`);
+  await run(`${T}/${delivery.id}/transitions/validate`);
+  await worker.drain();
+  const parcels = await find('delivery.shipment', { order: id }, 'picking,package,cod,weight');
+  expect(parcels).toHaveLength(2);
+  expect(new Set(parcels.map((p: Json) => p.package?.id ?? p.package)).size).toBe(2);
+  // Two beams of 2.5 kg and the crate's own kilogram each.
+  expect(parcels.map((p: Json) => Number(p.weight))).toEqual([6, 6]);
+  const total = (await call('GET', `${O}/${id}?fields=amountTotal`, 'sumi')).json.amountTotal;
+  expect(Number(parcels[0].cod)).toBe(Number(total.amount ?? total));
+  expect(Number(parcels[1].cod)).toBe(0);
+  // Again: nothing more.
+  await host.server.shutro.bootstrap({ reason: 'test: replay', company }, (env) =>
+    env.emit('stock.picking.done', { id: delivery.id }),
+  );
+  await worker.drain();
+  expect(await find('delivery.shipment', { order: id }, 'id')).toHaveLength(2);
+});

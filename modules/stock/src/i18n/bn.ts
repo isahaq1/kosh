@@ -29,6 +29,7 @@ export const bn: Readonly<Record<string, string>> = {
   Active: 'সক্রিয়',
   'Add at least one line before confirming the transfer.':
     'স্থানান্তর নিশ্চিত করার আগে অন্তত একটি লাইন যোগ করুন।',
+  'Add package': 'প্যাকেজ যোগ করুন',
   'Added to the freight bill, or deducted from it.': 'ভাড়ার বিলে যোগ, বা তা থেকে বাদ।',
   Addition: 'যোগ',
   'Additional information': 'অতিরিক্ত তথ্য',
@@ -225,6 +226,8 @@ export const bn: Readonly<Record<string, string>> = {
   Package: 'প্যাকেজ',
   'Package closed': 'প্যাকেজ বন্ধ হয়েছে',
   'Package label': 'প্যাকেজ লেবেল',
+  'Package to move': 'যে প্যাকেজ সরানো হবে',
+  'Package to take': 'যে প্যাকেজ থেকে নেওয়া হবে',
   'Package type': 'প্যাকেজের ধরন',
   'Package types': 'প্যাকেজের ধরনসমূহ',
   Packages: 'প্যাকেজসমূহ',
@@ -408,6 +411,8 @@ export const bn: Readonly<Record<string, string>> = {
   Why: 'কেন',
   'Why the goods are thrown away.': 'মাল কেন ফেলে দেওয়া হচ্ছে।',
   'Width (cm)': 'প্রস্থ (সেমি)',
+  'With *Add package*, the package’s contents become lines that move it whole.':
+    '*প্যাকেজ যোগ করুন* দিলে প্যাকেজের ভেতরের জিনিস লাইন হয়ে পুরো প্যাকেজটি সরায়।',
   'With Accounting, validating drafts the transport vendor’s freight bill and, for a receipt, a vendor refund for the supplier’s deduction.':
     'হিসাব থাকলে, যাচাই করলে পরিবহন সরবরাহকারীর ভাড়ার বিল এবং রিসিপ্টের ক্ষেত্রে সরবরাহকারীর কর্তনের ফেরত নোটের খসড়া হয়।',
 };
