@@ -862,6 +862,13 @@ with its number as a barcode and what it holds.
   away from its contents.
 - **Unpack** takes everything out where it stands: the contents join the loose stock there, with what was reserved
   on them.
+- **Add package** on a draft transfer moves a package whole: choose it in *Package to move*, and its contents become
+  lines that take from that package and keep it; validated, the package and its stock are where the transfer goes.
+  A package that is not where the transfer takes from, shipped or empty is refused, and moving part of a package
+  while keeping it is refused too — it cannot be in two places.
+- **Parcels**: a delivery packed into packages, with a courier (`stock_delivery`), becomes one shipment per package
+  with the package's weight (its contents and its type's empty weight); the cash on delivery is collected with the
+  first parcel.
 
 ### Production (`modules/production`, RFC 0021)
 

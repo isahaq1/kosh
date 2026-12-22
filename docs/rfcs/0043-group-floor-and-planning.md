@@ -259,3 +259,16 @@ Each step with its tests on PostgreSQL, permission tests, E2E, demo data, Bangla
 - Next part: whole-package moves and reservations (a package taken whole), receiving the sender's packages
   (inter-company), counting by package, packages as a delivery's parcels, packing by scan on the Scanner, packages
   inside packages put together, SSCC.
+
+## Implementation notes (2026-12-22): step 2 part 2 — whole packages and parcels
+
+- *Add package* (`carry` on a draft transfer, the package in `packageToAdd`) makes one line per stock line of the
+  package with `restrictPackage` — reservations take from that package only — and `resultPackage` the same package,
+  so validation moves the package whole; refused for a package elsewhere, shipped or empty. Moving part of a package
+  while keeping it is refused by the package's one-place check.
+- A package's location is written by the server alone (`groups: { write: ['base.admin'] }`): a manager's PATCH is
+  refused.
+- `stock_delivery`: a delivery packed into packages becomes one shipment per package (`delivery.shipment.package`)
+  with the package's weight, the cash on delivery on the first parcel; loose lines are one more parcel; drafted once.
+- Next: counting by package, the inter-company receipt proposing the sender's packages (the stock link), packing by
+  scan on the Scanner, SSCC.
