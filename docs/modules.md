@@ -3085,7 +3085,8 @@ Consolidations*, for Accounting managers) names:
 - the **reporting currency** and the **period**;
 - its **companies**, each with the **share held** (the rest is the minority's), its **closing rate** and **average
   rate** to the reporting currency (reporting currency per unit of its own; not needed in the same currency), and
-  the contacts it is **known as** in the other companies' books;
+  the contacts it is **known as** in the other companies' books — left empty, the company's own *Known as*,
+  declared once for the group (*Inter-company › Companies*);
 - the **account mapping**: accounts are matched by code across the charts, and a code that differs is mapped to a
   group code, for one company or all.
 
@@ -3264,7 +3265,8 @@ before; what the bridge refused is said in the register.
 once, on the other side, as a person of that company would.
 
 1. *Inter-company › Companies* (Administrators): on each company, **Known as** lists the contacts that stand for it
-   in the other companies' books — Padma Foods Ltd. in Padma Traders' contacts.
+   in the other companies' books — Padma Foods Ltd. in Padma Traders' contacts. The list belongs to the company
+   (Accounting keeps it), so Consolidation eliminates the same contacts.
 2. *Inter-company › Rules* (Inter-company managers, in their own company): the **sister company**, **what makes
    what** — a purchase order makes the sales order, a sales order makes the purchase order, or a customer invoice
    makes the vendor bill (a credit note its vendor credit note) —, the user of the

@@ -232,6 +232,9 @@ Each step with its tests on PostgreSQL, permission tests, E2E, demo data, Bangla
   document as the first attempt did, recording the outcome again.
 - **Cost plus a margin**: a rule may price at each product's cost raised by its margin (not negative); a line
   without a product keeps its price.
-- Left: the stock link (the receipt proposing what was delivered, with lots and packages — with packages, step 2),
-  Consolidation reading *Known as*, and a Retry button on the link's form (buttons run transitions; the link has
+- *Known as* moved onto the company in Accounting (`res.company.knownAs`), the one dependency the two apps share:
+  Inter-company makes documents for those contacts and Consolidation, when a member names none of its own,
+  eliminates the same ones (decision 2, without a bridge module).
+- Left: the stock link (the receipt proposing what was delivered, with lots and packages — with packages, step 2)
+  and a Retry button on the link's form (buttons run transitions; the link has
   none).
