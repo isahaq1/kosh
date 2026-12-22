@@ -50,7 +50,8 @@
     "@kosh/contacts": "workspace:*",
     "@kosh/permissions": "workspace:*",
     "@kosh/messaging": "workspace:*",
-    "@kosh/reporting": "workspace:*"
+    "@kosh/reporting": "workspace:*",
+    "@kosh/accounting": "workspace:*"
   },
   "devDependencies": {
     "@kosh/settings": "workspace:*",

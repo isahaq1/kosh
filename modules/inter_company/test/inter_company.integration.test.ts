@@ -5,14 +5,20 @@
  * sales order makes nothing back; a source cancelled cancels the draft it made; a confirmed sister order is kept
  * with a note; the reverse rule makes a purchase order; a document to an ordinary contact, or without a rule, makes
  * nothing; a company with no contact known on the other side fails with the reason; a rule user who may not act in
- * the sister company fails without anything made. Rules are for Inter-company managers only.
+ * the sister company fails without anything made. A posted customer invoice makes the sister's draft vendor bill and
+ * a credit note its credit note, at the invoice's prices; a vendor bill makes nothing. Each link shows both sides and
+ * whether they agree, and the data check finds a bill posted for another amount. A link not made is retried by an
+ * Inter-company manager once, after its cause is fixed; a rule may price at cost plus a margin. Rules are for
+ * Inter-company managers only.
  */
 
+import { installChart } from '@kosh/accounting';
 import type { Env as AnyEnv } from '@kosh/server/orm';
 import { type TestInstallation, testInstallation } from '@kosh/server/testing';
 import { settings } from '@kosh/settings';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { interCompany, interCompanyWorkers } from '../src/index.js';
+import { interCompanyDataChecks } from '../src/pairs.js';
 
 let erp: TestInstallation;
 const ids: Record<string, number> = {};
@@ -88,7 +94,7 @@ beforeAll(async () => {
   erp = await testInstallation({
     modules: [settings, interCompany],
     users: {
-      anna: ['purchase.manager', 'sales.manager'],
+      anna: ['purchase.manager', 'sales.manager', 'account.manager'],
       boss: ['inter_company.manager'],
       sam: ['sales.user'],
       pia: ['purchase.user'],
@@ -359,4 +365,229 @@ test('the reverse rule makes a purchase order; a company unknown on the other si
     [ids['meghna']],
   );
   expect(salesAfter[0]?.n).toBe(salesBefore[0]?.n);
+});
+
+test('a posted customer invoice makes the sister’s draft vendor bill, a credit note its credit note; a bill makes nothing', async () => {
+  for (const company of [ids['padma'], ids['meghna']])
+    await inCompany(company as number, async (env) => {
+      await installChart(env as never, 'generic');
+      await env.flush();
+    });
+  const [inv] = await sql<{ id: number }>(
+    "SELECT id FROM account_journal WHERE company_id = $1 AND code = 'INV'",
+    [ids['padma']],
+  );
+  const [bill] = await sql<{ id: number }>(
+    "SELECT id FROM account_journal WHERE company_id = $1 AND code = 'BILL'",
+    [ids['padma']],
+  );
+  // Pia buys and keeps the payables in Meghna.
+  const roles = await call('PUT', `/api/v1/settings/people/${ids['pia']}/roles`, 'admin', {
+    assignments: [
+      { group: 'purchase.user', company: ids['padma'] },
+      { group: 'purchase.user', company: ids['meghna'] },
+      { group: 'account.user', company: ids['meghna'] },
+    ],
+  });
+  expect(roles.status, JSON.stringify(roles.json)).toBeLessThan(300);
+  const rule = await call('POST', '/api/v1/models/inter_company.rule', 'boss', {
+    name: 'Padma invoices Meghna',
+    targetCompany: ids['meghna'],
+    kind: 'invoice_to_bill',
+    user: ids['pia'],
+  });
+  expect(rule.status, JSON.stringify(rule.json)).toBe(201);
+  const posted = async (kind: string, journal: number, quantity: string) => {
+    const made = await call('POST', '/api/v1/models/account.move', 'anna', {
+      kind,
+      journal,
+      partner: ids['meghnaContact'],
+      currency: ids['BDT'],
+      lines: {
+        create: [
+          {
+            lineKind: 'product',
+            product: ids['product'],
+            name: 'Cotton yarn',
+            quantity,
+            priceUnit: '500',
+          },
+        ],
+      },
+    });
+    expect(made.status, JSON.stringify(made.json)).toBe(201);
+    const res = await call(
+      'POST',
+      `/api/v1/models/account.move/${made.json.id}/transitions/post`,
+      'anna',
+    );
+    expect(res.status, JSON.stringify(res.json)).toBe(200);
+    await drain();
+    return made.json.id as number;
+  };
+  const made = async (source: number) => {
+    const link = (await links()).find(
+      (l) => l.source_model === 'account.move' && l.source_id === source,
+    );
+    expect(link, JSON.stringify(await links())).toMatchObject({
+      target_model: 'account.move',
+      state: 'made',
+    });
+    const [move] = await sql<{
+      company_id: number;
+      partner_id: number;
+      kind: string;
+      state: string;
+      ref: string;
+    }>('SELECT company_id, partner_id, kind, state, ref FROM account_move WHERE id = $1', [
+      link?.target_id,
+    ]);
+    const [line] = await sql<{ quantity: string; price_unit: string }>(
+      "SELECT quantity::text, price_unit::text FROM account_move_line WHERE move_id = $1 AND line_kind = 'product'",
+      [link?.target_id],
+    );
+    const [source_] = await sql<{ name: string }>('SELECT name FROM account_move WHERE id = $1', [
+      source,
+    ]);
+    return { move, line, sourceName: source_?.name };
+  };
+
+  const invoice = await posted('out_invoice', Number(inv?.id), '2');
+  const first = await made(invoice);
+  expect(first.move).toMatchObject({
+    company_id: ids['meghna'],
+    partner_id: ids['padmaContact'],
+    kind: 'in_invoice',
+    state: 'draft',
+    ref: first.sourceName,
+  });
+  expect(Number(first.line?.quantity)).toBe(2);
+  expect(Number(first.line?.price_unit)).toBe(500);
+  expect(await drain()).toBe(0); // once
+  const linkOf = async (source: number) => {
+    const id = (
+      await sql<{ id: number }>(
+        "SELECT id FROM inter_company_link WHERE source_model = 'account.move' AND source_id = $1",
+        [source],
+      )
+    )[0]?.id;
+    const res = await call(
+      'GET',
+      `/api/v1/models/inter_company.link/${id}?fields=pair,sourceState,sourceAmount,targetState,targetAmount`,
+      'boss',
+    );
+    expect(res.status, JSON.stringify(res.json)).toBe(200);
+    return res.json;
+  };
+  expect(await linkOf(invoice)).toMatchObject({
+    pair: 'waiting',
+    sourceState: 'posted',
+    targetState: 'draft',
+  });
+  // Meghna changes the price before posting: the two sides differ, and the data check says so.
+  const billId = Number(
+    (
+      await sql<{ target_id: number }>(
+        "SELECT target_id FROM inter_company_link WHERE source_model = 'account.move' AND source_id = $1",
+        [invoice],
+      )
+    )[0]?.target_id,
+  );
+  await inCompany(ids['meghna'] as number, async (env) => {
+    const lines = (await (
+      env.model('account.move.line' as never) as unknown as {
+        search(q: unknown): Promise<{ write(v: unknown): Promise<void> }>;
+      }
+    ).search({ where: { move: billId, lineKind: 'product' } })) as {
+      write(v: unknown): Promise<void>;
+    };
+    await lines.write({ priceUnit: '450' });
+    await (
+      env.model('account.move' as never).browse([billId] as never) as unknown as {
+        post(): Promise<void>;
+      }
+    ).post();
+    await env.flush();
+  });
+  const differs = await linkOf(invoice);
+  expect(differs).toMatchObject({ pair: 'differs', targetState: 'posted' });
+  expect(Number(differs.sourceAmount)).toBe(1000);
+  expect(Number(differs.targetAmount)).toBe(900);
+  const findings = await inCompany(ids['padma'] as number, (env) =>
+    (
+      interCompanyDataChecks[0] as unknown as { run(env: never): Promise<{ detail: string }[]> }
+    ).run(env as never),
+  );
+  expect(findings.map((f) => f.detail)).toEqual(['invoiced 1000.00 untaxed, billed 900.00']);
+
+  const refund = await posted('out_refund', Number(inv?.id), '1');
+  const second = await made(refund);
+  expect(second.move).toMatchObject({ kind: 'in_refund', state: 'draft' });
+
+  // Padma's own vendor bill from Meghna is not a source: nothing made.
+  const before = (await links()).length;
+  await posted('in_invoice', Number(bill?.id), '1');
+  expect((await links()).length).toBe(before);
+});
+
+test('a link not made is retried by an Inter-company manager once its cause is fixed, and only once', async () => {
+  const [failed] = await sql<{ id: number; source_id: number }>(
+    "SELECT id, source_id FROM inter_company_link WHERE state = 'failed' AND message NOT LIKE '%no contact known%' ORDER BY id DESC LIMIT 1",
+  );
+  expect(failed).toBeDefined();
+  const url = `/api/v1/inter_company/links/${failed?.id}/retry`;
+  expect((await call('POST', url, 'anna')).status).toBe(403);
+  // Still the same cause: tried again, not made again, said again.
+  const again = await call('POST', url, 'boss');
+  expect(again.status, JSON.stringify(again.json)).toBe(200);
+  expect(again.json.link.state).toBe('failed');
+  // The cause fixed: a rule user who sells in Meghna.
+  await call('PATCH', `/api/v1/models/inter_company.rule/${ids['rule']}`, 'boss', {
+    user: ids['sam'],
+  });
+  const retried = await call(
+    'POST',
+    `/api/v1/inter_company/links/${again.json.link.id}/retry`,
+    'boss',
+  );
+  expect(retried.status, JSON.stringify(retried.json)).toBe(200);
+  expect(retried.json.link.state).toBe('made');
+  const made = (await links()).filter(
+    (l) => l.source_model === 'purchase.order' && l.source_id === failed?.source_id,
+  );
+  expect(made).toHaveLength(1);
+  expect(made[0]?.target_model).toBe('sale.order');
+  // Made: nothing more to retry.
+  expect(
+    (await call('POST', `/api/v1/inter_company/links/${retried.json.link.id}/retry`, 'boss'))
+      .status,
+  ).toBe(409);
+});
+
+test('cost plus a margin: the sister’s order priced at the product’s cost raised by the rule’s margin', async () => {
+  expect(
+    (
+      await call('PATCH', `/api/v1/models/inter_company.rule/${ids['rule']}`, 'boss', {
+        pricing: 'cost_plus',
+        markup: '-5',
+      })
+    ).status,
+  ).toBeGreaterThanOrEqual(400);
+  const patched = await call('PATCH', `/api/v1/models/inter_company.rule/${ids['rule']}`, 'boss', {
+    pricing: 'cost_plus',
+    markup: '10',
+  });
+  expect(patched.status, JSON.stringify(patched.json)).toBe(200);
+  await sql('UPDATE product_product SET standard_price = 100 WHERE id = $1', [ids['product']]);
+  const po = await confirmedPurchase(ids['meghnaContact'] as number, '5', '120');
+  await drain();
+  const link = (await links()).find(
+    (l) => l.source_model === 'purchase.order' && l.source_id === po,
+  );
+  expect(link?.state).toBe('made');
+  const [line] = await sql<{ price_unit: string }>(
+    'SELECT price_unit::text FROM sale_order_line WHERE order_id = $1',
+    [link?.target_id],
+  );
+  expect(Number(line?.price_unit)).toBe(110);
 });

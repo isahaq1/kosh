@@ -7,16 +7,18 @@
  * confirms them; a source cancelled cancels the draft it made. Each company says which contacts stand for it
  * (*Known as*); Inter-company managers keep the rules and read every link.
  */
+import { accounting } from '@kosh/accounting';
 import { defineModule } from '@kosh/modules-sdk';
 import { purchase } from '@kosh/purchase';
 import { reporting } from '@kosh/reporting';
 import { sales } from '@kosh/sales';
-import type { ModuleContext } from '@kosh/server';
+import { HttpProblem, type ModuleContext } from '@kosh/server';
 import type { Env as AnyEnv, Worker } from '@kosh/server/orm';
 import { action, form, list, search } from '@kosh/views';
 import { interCompanyDemo } from './demo.js';
 import { cancelSister, makeSister, type SourceModel } from './make.js';
 import { InterCompanyLink, InterCompanyRule, interCompanyShutro } from './module.js';
+import { interCompanyDataChecks } from './pairs.js';
 
 export { cancelSister, type MakeOutcome, makeSister, type SourceModel } from './make.js';
 export {
@@ -50,16 +52,89 @@ export function interCompanyWorkers(context: Pick<ModuleContext, 'shutro'>): Wor
   return [
     serve('purchase_confirmed', 'purchase.order.confirmed', 'purchase.order', makeSister),
     serve('sale_confirmed', 'sale.order.confirmed', 'sale.order', makeSister),
+    // Every posted entry is announced; only customer invoices and credit notes make anything.
+    serve('move_posted', 'account.move.posted', 'account.move', makeSister),
     serve('purchase_cancelled', 'purchase.order.cancelled', 'purchase.order', cancelSister),
     serve('sale_cancelled', 'sale.order.cancelled', 'sale.order', cancelSister),
   ];
+}
+
+const SOURCE_MODELS = new Set<string>(['purchase.order', 'sale.order', 'account.move']);
+
+/**
+ * `POST /api/v1/inter_company/links/:id/retry` — Inter-company managers: a link *Not made* is tried again once its
+ * cause is fixed (a contact added, a user given a role). The failed link is taken away in a transaction of its own —
+ * one retry gets it, another finds nothing —, then the sister document is made as on the first attempt, which
+ * records its link, made or not made, again.
+ */
+export async function takeFailedLink(
+  env: AnyEnv,
+  id: number,
+): Promise<{ readonly model: SourceModel; readonly id: number }> {
+  if (!env.administrator && !env.groups.has('inter_company.manager'))
+    throw new HttpProblem(
+      403,
+      'access',
+      'Forbidden',
+      'Sister documents are retried by Inter-company managers.',
+    );
+  const taken = await env.asSuperuser({ reason: 'inter-company: retry' }, async (su) => {
+    const [row] = await (su as AnyEnv).sql<{ source_model: string; source_id: number }>`
+      DELETE FROM inter_company_link
+      WHERE id = ${id}::int AND state = 'failed' AND source_company_id = ANY(${
+        [...env.companyIds] as number[]
+      }::int[])
+      RETURNING source_model, source_id`;
+    return row;
+  });
+  if (taken === undefined || !SOURCE_MODELS.has(taken.source_model))
+    throw new HttpProblem(
+      409,
+      'not-failed',
+      'Nothing to retry',
+      'Only a sister document that was not made, of one of your companies, is tried again.',
+    );
+  return { model: taken.source_model as SourceModel, id: Number(taken.source_id) };
+}
+
+function registerRoutes(context: ModuleContext): void {
+  context.app.post('/api/v1/inter_company/links/:id/retry', async (request) => {
+    const id = Number((request.params as { id?: unknown }).id);
+    if (!Number.isSafeInteger(id) || id <= 0)
+      throw new HttpProblem(400, 'invalid-query', 'Invalid request', 'id is a record id.');
+    const source = await request.env((raw) => takeFailedLink(raw as unknown as AnyEnv, id), {
+      write: true,
+    });
+    await request.env(
+      async (raw) => {
+        await makeSister(context, raw as unknown as AnyEnv, source.model, source.id);
+      },
+      { write: true },
+    );
+    // Read afresh: a document made as the rule's user committed in a transaction of its own.
+    const link = await request.env(
+      (raw) =>
+        (raw as unknown as AnyEnv).asSuperuser({ reason: 'inter-company: retried' }, async (su) => {
+          const [row] = await (su as AnyEnv).sql<{
+            id: number;
+            state: string;
+            message: string | null;
+          }>`
+            SELECT id, state, message FROM inter_company_link
+            WHERE source_model = ${source.model} AND source_id = ${source.id}::int`;
+          return row ?? null;
+        }),
+      { write: true },
+    );
+    return { link };
+  });
 }
 
 export const interCompany: ReturnType<typeof defineModule> = defineModule({
   shutro: interCompanyShutro,
   kosh: '^0.1.0',
   hooks: { demo: interCompanyDemo },
-  depends: [sales, purchase, reporting],
+  depends: [sales, purchase, accounting, reporting],
   app: {
     code: 'inter_company',
     label: 'Inter-company',
@@ -76,7 +151,9 @@ export const interCompany: ReturnType<typeof defineModule> = defineModule({
       groups: ['inter_company.manager'],
     },
   },
+  dataChecks: interCompanyDataChecks,
   routes: (context: ModuleContext) => {
+    registerRoutes(context);
     if (process.env['KOSH_SCHEDULES'] === 'off') return;
     const workers = interCompanyWorkers(context);
     for (const w of workers) w.start();
@@ -96,6 +173,7 @@ export const interCompany: ReturnType<typeof defineModule> = defineModule({
         { header: 'Made as', field: 'user' },
         { header: 'Confirm what it makes', field: 'confirm' },
         { header: 'Price', field: 'pricing' },
+        { header: 'Margin on cost (%)', field: 'markup' },
       ],
     },
   ],
@@ -208,6 +286,7 @@ export const interCompany: ReturnType<typeof defineModule> = defineModule({
         'targetName',
         'rule',
         { field: 'state', widget: 'badge' },
+        { field: 'pair', widget: 'badge' },
         'message',
       ],
       decorations: {
@@ -219,13 +298,19 @@ export const interCompany: ReturnType<typeof defineModule> = defineModule({
       header: { buttons: [] },
       readonlyWhen: { id: { gt: 0 } },
       sheet: [
-        k.group('source', ['sourceCompany', 'sourceName', 'sourceModel', 'sourceId'], {
-          label: 'Made from',
+        k.group(
+          'source',
+          ['sourceCompany', 'sourceName', 'sourceState', 'sourceAmount', 'sourceModel', 'sourceId'],
+          { label: 'Made from' },
+        ),
+        k.group(
+          'target',
+          ['targetCompany', 'targetName', 'targetState', 'targetAmount', 'targetModel', 'targetId'],
+          { label: 'Made' },
+        ),
+        k.group('outcome', ['rule', 'state', 'pair', 'message', 'createdAt'], {
+          label: 'Outcome',
         }),
-        k.group('target', ['targetCompany', 'targetName', 'targetModel', 'targetId'], {
-          label: 'Made',
-        }),
-        k.group('outcome', ['rule', 'state', 'message', 'createdAt'], { label: 'Outcome' }),
       ],
     })),
     'inter_company.rule.list': list(InterCompanyRule, {
@@ -238,7 +323,7 @@ export const interCompany: ReturnType<typeof defineModule> = defineModule({
           description:
             'When a document of this company is confirmed with a contact that stands for the sister company, the sister’s document is made.',
         }),
-        k.group('how', ['user', 'confirm', 'pricing'], { label: 'How it is made' }),
+        k.group('how', ['user', 'confirm', 'pricing', 'markup'], { label: 'How it is made' }),
         k.group('notes', ['note'], { label: 'Notes' }),
       ],
     })),

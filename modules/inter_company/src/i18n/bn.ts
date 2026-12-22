@@ -1,5 +1,7 @@
 /** Bangla for the module's labels, keyed by their English text (RFC 0023 §3.1; `pnpm i18n:extract`). */
 export const bn: Readonly<Record<string, string>> = {
+  'A customer invoice makes the vendor bill': 'একটি গ্রাহক ইনভয়েস বিক্রেতার বিল তৈরি করে',
+  'A margin on cost is not negative.': 'খরচের ওপর মার্জিন ঋণাত্মক হয় না।',
   'A purchase order makes the sales order': 'একটি ক্রয় অর্ডার বিক্রয় অর্ডার তৈরি করে',
   'A rule makes documents in another company, not in its own.':
     'একটি নিয়ম অন্য কোম্পানিতে নথি তৈরি করে, নিজের কোম্পানিতে নয়।',
@@ -8,14 +10,22 @@ export const bn: Readonly<Record<string, string>> = {
     'সহযোগী কোম্পানির যে ব্যবহারকারী হিসেবে নথিটি তৈরি হয়: তার রেকর্ড নিয়ম, দাম ও অনুমোদন সেই ব্যক্তির মতোই প্রযোজ্য। অ্যাডমিনিস্ট্রেটর নয়।',
   Accounting: 'হিসাব',
   Active: 'সক্রিয়',
+  Agree: 'মিলেছে',
+  'Agree: both documents are for the same untaxed amount. Amounts differ: one side was changed after it was made. Not confirmed on the other side: the made document is still a draft. Cancelled or deleted on the other side: the made document is gone while the source stands.':
+    'মিলেছে: দুটি নথিই একই করবিহীন অঙ্কের। অঙ্ক আলাদা: তৈরির পরে এক দিক বদলানো হয়েছে। অন্য দিকে নিশ্চিত হয়নি: তৈরি নথিটি এখনও খসড়া। অন্য দিকে বাতিল বা মুছে ফেলা: মূল নথি থাকলেও তৈরি নথিটি নেই।',
+  'Amounts differ': 'অঙ্ক আলাদা',
   Cancelled: 'বাতিল',
+  'Cancelled or deleted on the other side': 'অন্য দিকে বাতিল বা মুছে ফেলা',
   Companies: 'কোম্পানিসমূহ',
   Company: 'কোম্পানি',
   'Confirm what it makes': 'যা তৈরি করে তা নিশ্চিত করুন',
+  'Cost plus a margin': 'খরচের সাথে মার্জিন',
   'Created At': 'তৈরির সময়',
   'Created By': 'তৈরি করেছেন',
   'Display Name': 'প্রদর্শিত নাম',
   Documents: 'নথি',
+  'Each inter-company invoice has its bill, for the same amount':
+    'প্রতিটি আন্তঃকোম্পানি ইনভয়েসের একই অঙ্কের বিল আছে',
   Failed: 'ব্যর্থ',
   'From company': 'যে কোম্পানি থেকে',
   'How it is made': 'যেভাবে তৈরি হয়',
@@ -36,13 +46,18 @@ export const bn: Readonly<Record<string, string>> = {
   'Made from': 'যা থেকে তৈরি',
   'Made id': 'তৈরি নথির আইডি',
   'Made model': 'তৈরি নথির মডেল',
+  'Made status': 'তৈরি নথির অবস্থা',
+  'Made untaxed': 'তৈরি নথির করবিহীন অঙ্ক',
   'Made: the sister company’s document exists. Failed: it could not be made, for the reason given. Cancelled: the source was cancelled and the draft it made with it.':
     'তৈরি হয়েছে: সহযোগী কোম্পানির নথিটি আছে। ব্যর্থ: দেওয়া কারণে তৈরি করা যায়নি। বাতিল: মূল নথি বাতিল হয়েছে, তার তৈরি খসড়াও সঙ্গে।',
+  'Margin on cost (%)': 'খরচের ওপর মার্জিন (%)',
+  'Not confirmed on the other side': 'অন্য দিকে নিশ্চিত হয়নি',
   'Not made': 'তৈরি হয়নি',
   'Not made: to look at': 'তৈরি হয়নি: দেখতে হবে',
   Notes: 'নোট',
-  'Off: the document is a draft for the sister company to check and confirm. On: confirmed as the user above when the sister company’s own checks allow it.':
-    'বন্ধ: নথিটি খসড়া থাকে, সহযোগী কোম্পানি যাচাই করে নিশ্চিত করবে। চালু: সহযোগী কোম্পানির নিজস্ব যাচাই অনুমতি দিলে ওপরের ব্যবহারকারী হিসেবে নিশ্চিত হয়।',
+  'Nothing made': 'কিছু তৈরি হয়নি',
+  'Off: the document is a draft for the sister company to check and confirm. On: confirmed — a bill posted — as the user above when the sister company’s own checks allow it.':
+    'বন্ধ: নথিটি খসড়া থাকে, সহযোগী কোম্পানি যাচাই করে নিশ্চিত করবে। চালু: সহযোগী কোম্পানির নিজস্ব যাচাই অনুমতি দিলে ওপরের ব্যবহারকারী হিসেবে নিশ্চিত হয় — বিল হলে পোস্ট হয়।',
   'Orders with these contacts are made on this company’s side by the rules of the company that issued them.':
     'এই যোগাযোগগুলোর সাথে অর্ডার, যে কোম্পানি দিয়েছে তার নিয়ম অনুযায়ী, এই কোম্পানির দিকে তৈরি হয়।',
   Outcome: 'ফলাফল',
@@ -58,14 +73,21 @@ export const bn: Readonly<Record<string, string>> = {
   'Sister documents made this month': 'এই মাসে তৈরি সহযোগী নথি',
   'Source id': 'মূল নথির আইডি',
   'Source model': 'মূল নথির মডেল',
+  'Source status': 'মূল নথির অবস্থা',
+  'Source untaxed': 'মূল নথির করবিহীন অঙ্ক',
   Status: 'অবস্থা',
   'The company whose document this one makes.': 'যে কোম্পানির নথি এটি তৈরি করে।',
   'The contacts that stand for this company in the other companies’ books: their orders and invoices with these contacts are inter-company.':
     'অন্য কোম্পানিগুলোর খাতায় এই কোম্পানির প্রতিনিধি যোগাযোগ: এদের সাথে অর্ডার ও ইনভয়েস আন্তঃকোম্পানি।',
+  'The made document’s untaxed amount now, in the sister company.':
+    'সহযোগী কোম্পানিতে তৈরি নথির বর্তমান করবিহীন অঙ্ক।',
   'The receiving company’s prices': 'গ্রহণকারী কোম্পানির দাম',
   'The sender’s price': 'প্রেরকের দাম',
-  'The sender’s price on each line, typed in on the made document (the user above may type prices), or the receiving company’s own prices.':
-    'প্রতিটি লাইনে প্রেরকের দাম, তৈরি নথিতে লিখে দেওয়া (ওপরের ব্যবহারকারী দাম লিখতে পারেন), অথবা গ্রহণকারী কোম্পানির নিজস্ব দাম।',
+  'The sender’s price on each line, typed in on the made document (the user above may type prices), or the receiving company’s own prices. A bill always takes the invoice’s prices: it owes what was invoiced.':
+    'প্রতিটি লাইনে প্রেরকের দাম, তৈরি নথিতে লিখে দেওয়া (ওপরের ব্যবহারকারী দাম লিখতে পারেন), অথবা গ্রহণকারী কোম্পানির নিজস্ব দাম। বিল সবসময় ইনভয়েসের দাম নেয়: যা ইনভয়েস হয়েছে তা-ই দেনা।',
+  'The source document’s untaxed amount now; taxes are each company’s own.':
+    'মূল নথির বর্তমান করবিহীন অঙ্ক; কর প্রতিটি কোম্পানির নিজস্ব।',
+  'The two sides': 'দুই দিক',
   'There is already a rule for this company and kind.': 'এই কোম্পানি ও ধরনের জন্য আগেই একটি নিয়ম আছে।',
   'This document already made its sister document.': 'এই নথি আগেই তার সহযোগী নথি তৈরি করেছে।',
   'Updated At': 'হালনাগাদের সময়',
@@ -76,4 +98,6 @@ export const bn: Readonly<Record<string, string>> = {
     'এই কোম্পানির কোনো নথি সহযোগী কোম্পানির প্রতিনিধি যোগাযোগের সাথে নিশ্চিত হলে, সহযোগী কোম্পানির নথি তৈরি হয়।',
   'Which confirmed document of this company makes which document in the sister company.':
     'এই কোম্পানির কোন নিশ্চিত নথি সহযোগী কোম্পানিতে কোন নথি তৈরি করে।',
+  'With *Cost plus a margin*: each product’s cost raised by this share — the transfer price agreed in the group.':
+    '*খরচের সাথে মার্জিন* হলে: প্রতিটি পণ্যের খরচ এই অংশে বাড়ানো হয় — গ্রুপে সম্মত হস্তান্তর মূল্য।',
 };

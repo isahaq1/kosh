@@ -11,6 +11,8 @@
  *    the reason, noted on the source, never forced.
  *
  * A source cancelled cancels the draft it made; a sister document already confirmed is left as it is, with a note.
+ * A posted customer invoice makes the vendor bill, a posted credit note the vendor's credit note, at the invoice's
+ * prices (what the sister owes is what was invoiced); invoices are reversed, never cancelled, so none follows.
  */
 import { groupsOf } from '@kosh/permissions';
 import type { ModuleContext } from '@kosh/server';
@@ -62,18 +64,42 @@ const escapeHtml = (text: string): string =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
   );
 
-export type SourceModel = 'purchase.order' | 'sale.order';
+export type SourceModel = 'purchase.order' | 'sale.order' | 'account.move';
 
-/** What each source makes, and the transition that confirms what it made. */
-const SOURCES: Readonly<
-  Record<
-    SourceModel,
-    { readonly kind: RuleKind; readonly target: SourceModel; readonly what: string }
-  >
-> = {
+interface Source {
+  readonly kind: RuleKind;
+  readonly target: SourceModel;
+  readonly what: string;
+  /** For invoices: the kind of entry made from the source's kind. */
+  readonly moveKind?: 'in_invoice' | 'in_refund';
+}
+/** What each source makes. */
+const ORDERS: Readonly<Record<'purchase.order' | 'sale.order', Source>> = {
   'purchase.order': { kind: 'purchase_to_sale', target: 'sale.order', what: 'sales order' },
   'sale.order': { kind: 'sale_to_purchase', target: 'purchase.order', what: 'purchase order' },
 };
+/** A customer invoice makes the vendor bill; a customer credit note the vendor's credit note. */
+const MOVES: Readonly<Record<string, Source>> = {
+  out_invoice: {
+    kind: 'invoice_to_bill',
+    target: 'account.move',
+    what: 'vendor bill',
+    moveKind: 'in_invoice',
+  },
+  out_refund: {
+    kind: 'invoice_to_bill',
+    target: 'account.move',
+    what: 'vendor credit note',
+    moveKind: 'in_refund',
+  },
+};
+/** What a source document makes; null when it makes nothing (an entry, a bill). */
+async function sourceOf(su: AnyEnv, model: SourceModel, id: number): Promise<Source | null> {
+  if (model !== 'account.move') return ORDERS[model];
+  const [move] = await rows(su, 'account.move', { id }, ['kind', 'state']);
+  if (move === undefined || move['state'] !== 'posted') return null;
+  return MOVES[String(move['kind'])] ?? null;
+}
 
 export interface MakeOutcome {
   readonly state: 'made' | 'failed' | 'skipped';
@@ -82,6 +108,7 @@ export interface MakeOutcome {
 }
 
 interface Plan {
+  readonly spec: Source;
   readonly source: { readonly id: number; readonly name: string; readonly company: number };
   readonly companyName: string;
   readonly target: number;
@@ -91,6 +118,7 @@ interface Plan {
     readonly user: number;
     readonly confirm: boolean;
     readonly pricing: string;
+    readonly markup: string;
   };
   readonly groups: string[];
   readonly partner: number | null;
@@ -124,9 +152,17 @@ async function planFor(
   model: SourceModel,
   id: number,
 ): Promise<
-  Plan | { readonly failed: string; readonly target: number; readonly rule: number } | null
+  | Plan
+  | {
+      readonly failed: string;
+      readonly target: number;
+      readonly rule: number;
+      readonly spec: Source;
+    }
+  | null
 > {
-  const spec = SOURCES[model];
+  const spec = await sourceOf(su, model, id);
+  if (spec === null) return null;
   // Made by this module: it makes nothing in return.
   if (
     (await rows(su, 'inter_company.link', { targetModel: model, targetId: id }, ['id'])).length > 0
@@ -153,7 +189,7 @@ async function planFor(
     su,
     'inter_company.rule',
     { company, targetCompany: target, kind: spec.kind, active: true },
-    ['user', 'confirm', 'pricing'],
+    ['user', 'confirm', 'pricing', 'markup'],
     { limit: 1 },
   );
   if (rule === undefined) return null;
@@ -175,18 +211,29 @@ async function planFor(
       failed: `${companyName} has no contact known in ${String(sister['name'])}’s books: add it under Inter-company › Companies.`,
       target,
       rule: rule['id'] as number,
+      spec,
     };
   const user = idOf(rule['user']) as number;
-  const lines = await rows(
-    su,
-    `${model}.line`,
-    { order: id },
-    model === 'sale.order'
-      ? ['product', 'name', 'quantity', 'uom', 'priceUnit', 'discount']
-      : ['product', 'name', 'quantity', 'uom', 'priceUnit'],
-    { order: ['id asc'] },
-  );
+  const lines =
+    model === 'account.move'
+      ? await rows(
+          su,
+          'account.move.line',
+          { move: id, lineKind: 'product' },
+          ['product', 'name', 'quantity', 'priceUnit', 'discount'],
+          { order: ['id asc'] },
+        )
+      : await rows(
+          su,
+          `${model}.line`,
+          { order: id },
+          model === 'sale.order'
+            ? ['product', 'name', 'quantity', 'uom', 'priceUnit', 'discount']
+            : ['product', 'name', 'quantity', 'uom', 'priceUnit'],
+          { order: ['id asc'] },
+        );
   return {
+    spec,
     source: { id, name: String(source['name']), company },
     companyName,
     target,
@@ -196,18 +243,44 @@ async function planFor(
       user,
       confirm: rule['confirm'] === true,
       pricing: String(rule['pricing']),
+      markup: String(rule['markup'] ?? '0'),
     },
     groups: await groupsOf(su as never, user, target),
     partner: counterpart[0]?.['id'] as number,
     currency: idOf(source['currency']),
-    lines: lines.map((l) => ({
-      product: idOf(l['product']),
+    lines: await priced(su, spec, String(rule['pricing']), String(rule['markup'] ?? '0'), lines),
+  };
+}
+
+/**
+ * Each line with the price it is made at: the agreed price, or with *cost plus a margin* the product's cost raised
+ * by the rule's margin (a line without a product keeps its price). A bill always takes the invoice's prices.
+ */
+async function priced(
+  su: AnyEnv,
+  spec: Source,
+  pricing: string,
+  markup: string,
+  lines: readonly Row[],
+): Promise<Plan['lines']> {
+  const costPlus = pricing === 'cost_plus' && spec.target !== 'account.move';
+  const products = lines.map((l) => idOf(l['product'])).filter((p): p is number => p !== null);
+  const costs = new Map<number, number>();
+  if (costPlus && products.length > 0)
+    for (const p of await rows(su, 'product.product', { id: { in: products } }, ['standardPrice']))
+      costs.set(p['id'] as number, Number(p['standardPrice'] ?? 0));
+  const factor = 1 + (Number(markup) || 0) / 100;
+  return lines.map((l) => {
+    const product = idOf(l['product']);
+    const cost = product === null ? undefined : costs.get(product);
+    return {
+      product,
       name: String(l['name'] ?? ''),
       quantity: String(l['quantity'] ?? '0'),
       uom: idOf(l['uom']),
-      price: agreedPrice(l),
-    })),
-  };
+      price: costPlus && cost !== undefined ? (cost * factor).toFixed(2) : agreedPrice(l),
+    };
+  });
 }
 
 /** The taxes of a product that belong to the company (the sister's own, never copied from the source). */
@@ -231,48 +304,35 @@ async function makeAsUser(
   model: SourceModel,
   plan: Plan,
 ): Promise<{ id: number; name: string; confirmed: string | null }> {
-  const spec = SOURCES[model];
-  const sale = spec.target === 'sale.order';
-  const lines = [];
-  for (const l of plan.lines) {
-    const taxes = await taxesOf(asUser, l.product, sale ? 'taxes' : 'purchaseTaxes', plan.target);
-    lines.push({
-      ...(l.product === null ? {} : { product: l.product }),
-      name: l.name,
-      quantity: l.quantity,
-      ...(l.uom === null ? {} : { uom: l.uom }),
-      ...(plan.rule.pricing === 'source' ? { priceUnit: l.price } : {}),
-      taxes: { set: taxes },
-    });
-  }
-  const created = await ref(asUser, spec.target).create([
-    {
-      partner: plan.partner,
-      company: plan.target,
-      ...(plan.currency === null ? {} : { currency: plan.currency }),
-      ...(sale ? { clientReference: plan.source.name } : { partnerReference: plan.source.name }),
-      lines: { create: lines },
-    },
-  ]);
-  const id = created.ids[0] as number;
+  const spec = plan.spec;
+  const id =
+    spec.target === 'account.move'
+      ? await makeBill(asUser, plan)
+      : await makeOrder(asUser, plan, spec.target === 'sale.order');
   let confirmed: string | null = null;
   if (plan.rule.confirm) {
     // The sister company's own checks decide: an approval or a credit limit leaves the document waiting, said.
     const made = asUser.model(spec.target as never).browse([id] as never) as unknown as {
       confirm(): Promise<void>;
       submit(): Promise<void>;
+      post(): Promise<void>;
     };
     try {
       await asUser.transaction(async () => {
-        if (!sale) await made.submit();
-        await made.confirm();
+        if (spec.target === 'account.move') await made.post();
+        else {
+          if (spec.target === 'purchase.order') await made.submit();
+          await made.confirm();
+        }
       });
     } catch (error) {
       confirmed = error instanceof Error ? error.message : String(error);
     }
   }
   const [read] = await rows(asUser, spec.target, { id }, ['name']);
-  const name = String(read?.['name'] ?? id);
+  // A draft bill has no number yet: its reference says what it is.
+  const name =
+    read?.['name'] && String(read['name']) !== '/' ? String(read['name']) : `${spec.what} ${id}`;
   await asUser.asSuperuser({ reason: 'inter-company link' }, async (su) => {
     await ref(su as AnyEnv, 'inter_company.link').create([
       {
@@ -293,6 +353,73 @@ async function makeAsUser(
   return { id, name, confirmed };
 }
 
+/** The sister's vendor bill or credit note, at the invoice's prices, with its own taxes; posting finds the accounts. */
+async function makeBill(asUser: AnyEnv, plan: Plan): Promise<number> {
+  const [journal] = await rows(
+    asUser,
+    'account.journal',
+    { company: plan.target, type: 'purchase' },
+    ['id'],
+    { limit: 1, order: ['id asc'] },
+  );
+  if (journal === undefined)
+    throw new Error(
+      `${plan.targetName} has no purchases journal: install its chart of accounts first.`,
+    );
+  const lines = [];
+  for (const l of plan.lines)
+    lines.push({
+      lineKind: 'product',
+      ...(l.product === null ? {} : { product: l.product }),
+      name: l.name,
+      quantity: l.quantity,
+      priceUnit: l.price,
+      taxes: { set: await taxesOf(asUser, l.product, 'purchaseTaxes', plan.target) },
+      debit: '0',
+      credit: '0',
+    });
+  const created = await ref(asUser, 'account.move').create([
+    {
+      kind: plan.spec.moveKind,
+      journal: journal['id'],
+      partner: plan.partner,
+      company: plan.target,
+      ...(plan.currency === null ? {} : { currency: plan.currency }),
+      date: asUser.today(),
+      ref: plan.source.name,
+      invoiceOrigin: plan.source.name,
+      lines: { create: lines },
+    },
+  ]);
+  return created.ids[0] as number;
+}
+
+/** The sister's sales or purchase order. */
+async function makeOrder(asUser: AnyEnv, plan: Plan, sale: boolean): Promise<number> {
+  const lines = [];
+  for (const l of plan.lines) {
+    const taxes = await taxesOf(asUser, l.product, sale ? 'taxes' : 'purchaseTaxes', plan.target);
+    lines.push({
+      ...(l.product === null ? {} : { product: l.product }),
+      name: l.name,
+      quantity: l.quantity,
+      ...(l.uom === null ? {} : { uom: l.uom }),
+      ...(plan.rule.pricing === 'pricelist' ? {} : { priceUnit: l.price }),
+      taxes: { set: taxes },
+    });
+  }
+  const created = await ref(asUser, sale ? 'sale.order' : 'purchase.order').create([
+    {
+      partner: plan.partner,
+      company: plan.target,
+      ...(plan.currency === null ? {} : { currency: plan.currency }),
+      ...(sale ? { clientReference: plan.source.name } : { partnerReference: plan.source.name }),
+      lines: { create: lines },
+    },
+  ]);
+  return created.ids[0] as number;
+}
+
 /**
  * Serves one confirmed source document: makes its sister document once, or records why it could not. `env` is the
  * subscriber's (the source's confirmer); the making runs in its own unit of work as the rule's user.
@@ -303,11 +430,11 @@ export async function makeSister(
   model: SourceModel,
   id: number,
 ): Promise<MakeOutcome> {
-  const spec = SOURCES[model];
   const plan = await env.asSuperuser({ reason: 'inter-company: the sister of a document' }, (raw) =>
     planFor((raw as AnyEnv).withFlags({ checkCompany: false }) as AnyEnv, model, id),
   );
   if (plan === null) return { state: 'skipped' };
+  const spec = plan.spec;
   const fail = async (message: string, target: number, rule: number): Promise<MakeOutcome> => {
     await env.asSuperuser({ reason: 'inter-company: could not make' }, async (raw) => {
       const su = (raw as AnyEnv).withFlags({ checkCompany: false }) as AnyEnv;
@@ -357,7 +484,11 @@ export async function makeSister(
       spec.target,
       made.id,
       `Made from ${plan.source.name} of ${plan.companyName}${
-        plan.rule.confirm && made.confirmed === null ? ', confirmed' : ''
+        plan.rule.confirm && made.confirmed === null
+          ? spec.target === 'account.move'
+            ? ', posted'
+            : ', confirmed'
+          : ''
       }.${made.confirmed === null ? '' : ` Left to confirm: ${made.confirmed}`}`,
     );
   });
