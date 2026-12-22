@@ -345,7 +345,7 @@ const EMPTY_BY_NATURE: Readonly<Record<string, string>> = {
     'inter-company balances need a group of companies; the demo is one company',
   inter_company_rule: 'rules join two companies; the demo is one company',
   inter_company_link: 'sister documents need two companies; the demo is one company',
-  inter_company_known_as:
+  res_company_known_as:
     'contacts standing for a company in another’s books need two companies; the demo is one',
   consolidation_partner:
     'contacts standing for another company need a group of companies; the demo is one',

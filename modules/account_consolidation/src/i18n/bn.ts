@@ -87,8 +87,8 @@ export const bn: Readonly<Record<string, string>> = {
     'গ্রুপ যে হিসাবের অধীনে এটি দেখায়; অন্যথায় হিসাব কোড দিয়ে মেলানো হয়।',
   'The company’s balance with the other one, translated.':
     'অন্য কোম্পানির সঙ্গে এই কোম্পানির স্থিতি, রূপান্তরিত।',
-  'The contacts that stand for this company in the other companies’ books: their entries with it are inter-company.':
-    'অন্য কোম্পানিগুলোর খাতায় যে যোগাযোগগুলো এই কোম্পানির প্রতিনিধি: তাদের সঙ্গে এন্ট্রি আন্তঃকোম্পানি।',
+  'The contacts that stand for this company in the other companies’ books: their entries with it are inter-company. Empty: the company’s own *Known as*, declared once for the group.':
+    'অন্য কোম্পানিগুলোর খাতায় এই কোম্পানির প্রতিনিধি যোগাযোগ: এদের সাথে এন্ট্রি আন্তঃকোম্পানি। খালি থাকলে: কোম্পানির নিজস্ব *যে নামে পরিচিত*, গ্রুপের জন্য একবার ঘোষিত।',
   'The currency the group reports in; each company’s books are translated into it.':
     'যে মুদ্রায় গ্রুপ প্রতিবেদন দেয়; প্রতিটি কোম্পানির খাতা এতে রূপান্তরিত হয়।',
   'The other company’s balance with this one, translated: the mirror, opposite in sign.':

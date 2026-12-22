@@ -129,7 +129,11 @@ export async function computeConsolidation(su: Env, id: number): Promise<Compute
   const [c] = await su
     .model('account.consolidation')
     .browse([id as never])
-    .load({ currency: true, members: { company: true, partners: true }, mappings: true });
+    .load({
+      currency: true,
+      members: { company: { knownAs: true }, partners: true },
+      mappings: true,
+    });
   if (c === undefined)
     throw new HttpProblem(404, 'not-found', 'Not found', 'No such consolidation.');
   if (c.state === 'closed')
@@ -163,10 +167,15 @@ export async function computeConsolidation(su: Env, id: number): Promise<Compute
       );
     return orm.toDecimal(String(rate));
   };
+  // The contacts a member is known as: its own list here, else its company's *Known as* (Accounting).
+  const partnersOf = (m: (typeof members)[number]): number[] => {
+    const own = [...m.partners].map((p) => p.id as number);
+    return own.length > 0 ? own : [...m.company.knownAs].map((p) => p.id as number);
+  };
   // Whose contact a partner is: the member it stands for.
   const memberOfPartner = new Map<number, number>();
   for (const m of members)
-    for (const p of m.partners) memberOfPartner.set(p.id as number, m.company.id as number);
+    for (const p of partnersOf(m)) memberOfPartner.set(p, m.company.id as number);
   const groupCode = (company: number, code: string): string => {
     const own = [...c.mappings].find((x) => x.memberCompany?.id === company && x.code === code);
     const all = [...c.mappings].find((x) => x.memberCompany === null && x.code === code);
@@ -185,7 +194,7 @@ export async function computeConsolidation(su: Env, id: number): Promise<Compute
     const company = m.company.id as number;
     const others = members
       .filter((o) => o.company.id !== m.company.id)
-      .flatMap((o) => [...o.partners].map((p) => p.id as number));
+      .flatMap((o) => partnersOf(o));
     const totals = await balancesOf(su, company, dateFrom, dateTo, null);
     const withGroup =
       others.length === 0 ? [] : await balancesOf(su, company, dateFrom, dateTo, others);

@@ -161,7 +161,7 @@ export const AccountConsolidationMember = defineModel('account.consolidation.mem
     partners: f.many2many('res.partner', {
       relation: 'consolidation_partner',
       label: 'Known as',
-      help: 'The contacts that stand for this company in the other companies’ books: their entries with it are inter-company.',
+      help: 'The contacts that stand for this company in the other companies’ books: their entries with it are inter-company. Empty: the company’s own *Known as*, declared once for the group.',
     }),
     minorityProfit: figure('Minority’s share of profit', 'Of this company’s translated profit.'),
     minorityNetAssets: figure('Minority interest', 'Of this company’s translated net assets.'),

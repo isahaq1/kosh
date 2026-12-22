@@ -219,6 +219,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Journal lines': 'জার্নালের লাইন',
   Journals: 'জার্নাল',
   Kind: 'ধরন',
+  'Known as': 'যে নামে পরিচিত',
   Label: 'লেবেল',
   'Label contains': 'বিবরণে আছে',
   'Last entry at the load': 'লোডের সময়ের শেষ এন্ট্রি',
@@ -425,6 +426,8 @@ export const bn: Readonly<Record<string, string>> = {
   Term: 'শর্ত',
   'Text message': 'টেক্সট বার্তা',
   'The bank and cash journals it watches; empty: all.': 'যে ব্যাংক ও নগদ জার্নাল এটি দেখে; খালি: সব।',
+  'The contacts that stand for this company in the other companies’ books: orders, invoices and balances with these contacts are inter-company.':
+    'অন্য কোম্পানিগুলোর খাতায় এই কোম্পানির প্রতিনিধি যোগাযোগ: এদের সাথে অর্ডার, ইনভয়েস ও ব্যালান্স আন্তঃকোম্পানি।',
   'The department, project or branch the amount belongs to; reports and budgets read it.':
     'যে বিভাগ, প্রকল্প বা শাখার অঙ্ক; প্রতিবেদন ও বাজেট এটি ব্যবহার করে।',
   'The figures this company started from in Shutro ERP at {{cutoff}}, loaded from one workbook and proved against the books before they were kept.':

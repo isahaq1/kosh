@@ -1,6 +1,6 @@
 /**
  * The data layer of Inter-company (RFC 0043 §2). Each company says which **contacts stand for it** in the other
- * companies' books (`knownAs`, once for the group: Consolidation reads the same list). A document whose partner is
+ * companies' books (`knownAs`, declared on the company by Accounting, once for the group: Consolidation reads it too). A document whose partner is
  * such a contact is inter-company. A **rule** of a company says what its documents make in a sister company — a
  * purchase order its sales order, a sales order its purchase order —, as which user of the sister company, and at
  * which price. A **link** records what was made from what, once per source document; written by the server alone.
@@ -9,7 +9,7 @@ import { accountingShutro } from '@kosh/accounting';
 import { purchaseShutro } from '@kosh/purchase';
 import { salesShutro } from '@kosh/sales';
 import { type Env as AnyEnv, orm } from '@kosh/server/orm';
-import { check, compute, defineModel, defineModule, extendModel, f } from './.kosh/bindings.js';
+import { check, compute, defineModel, defineModule, f } from './.kosh/bindings.js';
 import { PAIR_STATES, pairsOf } from './pairs.js';
 
 const ALL = ['read', 'write', 'create', 'unlink'] as const;
@@ -28,16 +28,6 @@ export const PRICINGS = {
 } as const;
 
 export const LINK_STATES = { made: 'Made', failed: 'Failed', cancelled: 'Cancelled' } as const;
-
-export const CompanyInterCompany = extendModel('res.company', {
-  fields: {
-    knownAs: f.many2many('res.partner', {
-      relation: 'inter_company_known_as',
-      label: 'Known as',
-      help: 'The contacts that stand for this company in the other companies’ books: their orders and invoices with these contacts are inter-company.',
-    }),
-  },
-});
 
 export const InterCompanyRule = defineModel('inter_company.rule', {
   label: 'Inter-company rule',
@@ -195,5 +185,4 @@ export const interCompanyShutro = defineModule({
     }),
   ],
   models: [InterCompanyRule, InterCompanyLink],
-  extensions: [CompanyInterCompany],
 });

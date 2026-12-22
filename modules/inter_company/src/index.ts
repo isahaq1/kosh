@@ -22,7 +22,6 @@ import { interCompanyDataChecks } from './pairs.js';
 
 export { cancelSister, type MakeOutcome, makeSister, type SourceModel } from './make.js';
 export {
-  CompanyInterCompany,
   InterCompanyLink,
   InterCompanyRule,
   interCompanyShutro,

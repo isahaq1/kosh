@@ -484,6 +484,15 @@ export function fiscalYearOf(date: string, start: number): { dateFrom: string; d
 /** The company's accounting settings: lock dates and the accounts its documents post to. */
 export const CompanyAccounting = extendModel('res.company', {
   fields: {
+    /**
+     * The contacts that stand for this company in the other companies' books, declared once for the group:
+     * Inter-company makes documents for them, Consolidation eliminates their balances (RFC 0043 §2.1).
+     */
+    knownAs: f.many2many('res.partner', {
+      relation: 'res_company_known_as',
+      label: 'Known as',
+      help: 'The contacts that stand for this company in the other companies’ books: orders, invoices and balances with these contacts are inter-company.',
+    }),
     /** The first month of its fiscal years (July in Bangladesh: July–June). */
     fiscalYearStart: f.integer({
       required: true,

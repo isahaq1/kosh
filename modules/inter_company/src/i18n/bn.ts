@@ -37,7 +37,6 @@ export const bn: Readonly<Record<string, string>> = {
   'Inter-company manager (the rules and every link)': 'আন্তঃকোম্পানি ব্যবস্থাপক (নিয়ম ও সব সংযোগ)',
   'Inter-company rule': 'আন্তঃকোম্পানি নিয়ম',
   'Inter-company rules': 'আন্তঃকোম্পানি নিয়মসমূহ',
-  'Known as': 'যে নামে পরিচিত',
   'Known as in the other companies’ books': 'অন্য কোম্পানিগুলোর খাতায় যে নামে পরিচিত',
   'Links by status': 'অবস্থা অনুযায়ী সংযোগ',
   Made: 'তৈরি হয়েছে',
@@ -77,8 +76,6 @@ export const bn: Readonly<Record<string, string>> = {
   'Source untaxed': 'মূল নথির করবিহীন অঙ্ক',
   Status: 'অবস্থা',
   'The company whose document this one makes.': 'যে কোম্পানির নথি এটি তৈরি করে।',
-  'The contacts that stand for this company in the other companies’ books: their orders and invoices with these contacts are inter-company.':
-    'অন্য কোম্পানিগুলোর খাতায় এই কোম্পানির প্রতিনিধি যোগাযোগ: এদের সাথে অর্ডার ও ইনভয়েস আন্তঃকোম্পানি।',
   'The made document’s untaxed amount now, in the sister company.':
     'সহযোগী কোম্পানিতে তৈরি নথির বর্তমান করবিহীন অঙ্ক।',
   'The receiving company’s prices': 'গ্রহণকারী কোম্পানির দাম',

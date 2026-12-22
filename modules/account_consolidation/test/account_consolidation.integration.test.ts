@@ -191,6 +191,17 @@ afterAll(async () => {
 });
 
 test('a consolidation of two companies: a rate is asked for the company in another currency', async () => {
+  // Meghna's contact is declared once on the company (Accounting's *Known as*); its member names none of its own.
+  await inCompany(ids['padma'] as number, async (env) => {
+    await (
+      env.model('res.company' as never) as unknown as {
+        browse(ids: number[]): { write(v: unknown): Promise<void> };
+      }
+    )
+      .browse([ids['meghna'] as number])
+      .write({ knownAs: { set: [ids['meghnaContact']] } });
+    await env.flush();
+  });
   const made = await call('POST', K, 'admin', {
     name: 'Group',
     currency: ids['BDT'],
@@ -199,7 +210,7 @@ test('a consolidation of two companies: a rate is asked for the company in anoth
     members: {
       create: [
         { company: ids['padma'], share: '100', partners: { set: [ids['padmaContact']] } },
-        { company: ids['meghna'], share: '80', partners: { set: [ids['meghnaContact']] } },
+        { company: ids['meghna'], share: '80' },
       ],
     },
   });
