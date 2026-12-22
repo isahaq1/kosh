@@ -166,6 +166,7 @@ test('every app with demo data loaded it, once', async () => {
     'product',
     'production',
     'production_account',
+    'production_floor',
     'production_subcontract',
     'project',
     'project_account',
@@ -228,7 +229,7 @@ test('every app with demo data loaded it, once', async () => {
     text: 'SELECT count(*)::text AS n FROM kosh_module WHERE demo_at IS NOT NULL',
     params: [],
   });
-  expect(Number(marks[0]?.n)).toBe(82);
+  expect(Number(marks[0]?.n)).toBe(83);
 });
 
 test('the salesperson sees the orders and the invoices made from them; the buyer the approvals', async () => {
@@ -346,6 +347,7 @@ const EMPTY_BY_NATURE: Readonly<Record<string, string>> = {
   inter_company_rule: 'rules join two companies; the demo is one company',
   inter_company_link: 'sister documents need two companies; the demo is one company',
   inter_company_shipped: 'sister deliveries need two companies; the demo is one company',
+  production_floor_attempt: 'wrong PINs typed on a shop floor tablet',
   res_company_known_as:
     'contacts standing for a company in another’s books need two companies; the demo is one',
   consolidation_partner:

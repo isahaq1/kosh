@@ -88,6 +88,7 @@ import { posStock } from '@kosh/pos_stock';
 import { product } from '@kosh/product';
 import { production } from '@kosh/production';
 import { productionAccount } from '@kosh/production_account';
+import { productionFloor } from '@kosh/production_floor';
 import { makeSubcontracts, productionSubcontract } from '@kosh/production_subcontract';
 import { productionSubcontractAccount } from '@kosh/production_subcontract_account';
 import { project } from '@kosh/project';
@@ -318,6 +319,7 @@ const CATALOGUE = [
   elearningHr,
   saleCommissionPayroll,
   productionSubcontract,
+  productionFloor,
   productionSubcontractAccount,
   repairStock,
   repairAccount,
@@ -728,6 +730,27 @@ const crate = (await as('dina', 'POST', '/api/v1/models/product.product', {
   listPrice: '250',
   standardPrice: '180',
 })) as { id: number };
+// The shop floor (RFC 0043 step 3): a work centre of its own with one confirmed order, and an operator with a badge.
+const bench = (await as('dina', 'POST', '/api/v1/models/production.workcenter', {
+  name: 'Floor bench',
+})) as { id: number };
+const stool = (await as('dina', 'POST', '/api/v1/models/product.product', {
+  name: 'Floor stool',
+})) as { id: number };
+const stoolBill = (await as('dina', 'POST', '/api/v1/models/production.bom', {
+  product: stool.id,
+  operations: { create: [{ name: 'Sand the stool', workcenter: bench.id, minutes: '20' }] },
+})) as { id: number };
+const stoolOrder = (await as('dina', 'POST', '/api/v1/models/production.order', {
+  product: stool.id,
+  quantity: '4',
+  bom: stoolBill.id,
+})) as { id: number };
+await as('dina', 'POST', `/api/v1/models/production.order/${stoolOrder.id}/transitions/confirm`, {});
+await as('dina', 'POST', '/api/v1/models/hr.employee', {
+  name: 'Floor operator',
+  attendanceBadge: 'E2E-FLOOR',
+});
 // Approvals (RFC 0025): Rahim's order of 140 000 waits for a Purchase manager (Dina) in the Approvals app.
 const toApprove = (await as('rahim', 'POST', '/api/v1/models/purchase.order', {
   partner: partners.id,

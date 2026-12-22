@@ -100,6 +100,7 @@ export type AppName =
   | 'elearning_hr'
   | 'sale_commission_payroll'
   | 'production_subcontract'
+  | 'production_floor'
   | 'production_subcontract_account'
   | 'repair_stock'
   | 'repair_account'
@@ -721,6 +722,14 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'productionSubcontract',
     bridge: ['production', 'purchase'],
+  },
+  production_floor: {
+    label:
+      'Bridge: the shop floor — a tablet per work centre, operators by badge or PIN, time logs per operator (Production ↔ Attendance)',
+    icon: '🔗',
+    server: 'productionFloor',
+    web: 'registerProductionFloorWeb',
+    bridge: ['production', 'attendance'],
   },
   production_subcontract_account: {
     label:

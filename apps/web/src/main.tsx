@@ -28,6 +28,7 @@ import { portalMessages, registerPortalWeb } from '@kosh/portal/web';
 import { posMessages, registerPosWeb } from '@kosh/pos/web';
 import { registerRestaurantWeb, restaurantMessages } from '@kosh/pos_restaurant/web';
 import { productMessages, registerProductWeb } from '@kosh/product/web';
+import { productionFloorMessages, registerProductionFloorWeb } from '@kosh/production_floor/web';
 import { projectMessages, registerProjectWeb } from '@kosh/project/web';
 import { purchaseStockMessages, registerPurchaseStockWeb } from '@kosh/purchase_stock/web';
 import { recruitmentMessages, registerRecruitmentWeb } from '@kosh/recruitment/web';
@@ -64,6 +65,7 @@ registerProjectWeb(registry);
 registerRecruitmentWeb(registry);
 registerStockWeb(registry);
 registerStockBarcodeWeb(registry);
+registerProductionFloorWeb(registry);
 registerMarketingJourneyWeb(registry);
 registerPurchaseStockWeb(registry);
 registerStockAccountWeb(registry);
@@ -96,6 +98,7 @@ const messages = {
   recruitment: recruitmentMessages,
   stock: stockMessages,
   stock_barcode: stockBarcodeMessages,
+  production_floor: productionFloorMessages,
   marketing_journey: marketingJourneyMessages,
   purchase_stock: purchaseStockMessages,
   stock_account: stockAccountMessages,

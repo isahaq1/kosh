@@ -69,6 +69,7 @@ import { posStock } from '@kosh/pos_stock';
 import { product } from '@kosh/product';
 import { production } from '@kosh/production';
 import { productionAccount } from '@kosh/production_account';
+import { productionFloor } from '@kosh/production_floor';
 import { productionSubcontract } from '@kosh/production_subcontract';
 import { productionSubcontractAccount } from '@kosh/production_subcontract_account';
 import { project } from '@kosh/project';
@@ -273,6 +274,7 @@ export function demoCatalogue(): KoshModule[] {
     elearningHr,
     saleCommissionPayroll,
     productionSubcontract,
+    productionFloor,
     productionSubcontractAccount,
     repairStock,
     repairAccount,
