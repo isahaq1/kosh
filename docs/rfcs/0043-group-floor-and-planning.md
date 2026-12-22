@@ -193,3 +193,25 @@ Each step with its tests on PostgreSQL, permission tests, E2E, demo data, Bangla
 5. **Planning leads**: a published slot is the shift expected that day in Attendance; rosters apply on days without
    one.
 6. **Order**: inter-company first, then packages, the shop floor and Planning.
+
+## Implementation notes (2026-12-22): step 1 part 1 — orders between sister companies
+
+- `@kosh/inter_company` (with Sales and Purchase): *Known as* on each company (`res.company.knownAs`, kept under
+  *Inter-company › Companies* by Administrators), `inter_company.rule` per company, sister company and direction
+  (purchase → sale, sale → purchase), kept by Inter-company managers in their own company, and `inter_company.link`,
+  one per source document — unique on the source, so a document makes its sister once however often its event is
+  delivered.
+- Four outbox subscribers: a confirmed purchase or sales order whose partner is a contact the sister company is
+  *known as* makes the sister's sales or purchase order. It is made in one transaction **as the rule's user** in the
+  sister company — that user's groups there, its record rules, its price permissions —, with the sister's contact
+  for the source company, the source's number as the customer's or vendor's reference, the source's price less its
+  discount when the rule says *the sender's price* (else the sister's price list through the form's onchange), and
+  the products' taxes of the sister company, never copied. A draft by default (decision 1); with *Confirm what it
+  makes*, submitted and confirmed as that user, left a draft with the reason when the sister's own checks refuse.
+- Nothing is forced: a missing contact on the other side, a user who may not act there or any error becomes a link
+  *Not made* with its message and a note on the source's chatter. A document made by a link makes nothing back.
+- `purchase.order.cancelled` (new in Purchase) and `sale.order.cancelled` cancel a made document still in draft or
+  sent, as the rule's user; a confirmed one is left alone with a note on it saying what happened.
+- Purchase now announces its cancellation; the Phone app's icon (missing from the icon map) is fixed on the way.
+- Left for part 2: invoices → bills, the pair view and its data check, cost-plus pricing, the stock link, a retry
+  of a link *Not made*, and Consolidation reading *Known as*.

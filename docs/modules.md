@@ -3258,6 +3258,26 @@ npx shutro-erp bridge --origin http://localhost:5173 --simulate     # a printer,
 Without a bridge, or when it does not answer, the register prints through the browser and weights are typed, as
 before; what the bridge refused is said in the register.
 
+## Inter-company
+
+`@kosh/inter_company` (RFC 0043 step 1) makes the orders between companies of the same installation once, on the
+other side, as a person of that company would.
+
+1. *Inter-company › Companies* (Administrators): on each company, **Known as** lists the contacts that stand for it
+   in the other companies' books — Padma Foods Ltd. in Padma Traders' contacts.
+2. *Inter-company › Rules* (Inter-company managers, in their own company): the **sister company**, **what makes
+   what** — a purchase order makes the sales order, or a sales order makes the purchase order —, the user of the
+   sister company it is **made as** (its rights, record rules and price permissions apply; never an Administrator),
+   **how the price is set** (the sender's price on each line, or the sister's price list) and whether to **confirm
+   what it makes**.
+3. Confirm a purchase order to Padma Foods Ltd.: within seconds Padma Foods has a draft sales order to the contact
+   it knows Padma Traders as, with the purchase order's number as the customer's reference and its own taxes.
+
+- Each document makes its sister once: *Inter-company › Sister documents* lists every link — made, not made with the
+  reason, or cancelled — and the source's chatter says what happened.
+- A source cancelled cancels the made document while it is a draft; a confirmed one is left with a note.
+- A document made by Inter-company makes nothing back, so two rules in opposite directions do not loop.
+
 ## Phone
 
 `@kosh/voip` (RFC 0042 step 3) puts a phone line behind an adapter: calls are made by the server for the person who
