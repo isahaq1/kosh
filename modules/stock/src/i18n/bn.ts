@@ -8,9 +8,14 @@ export const bn: Readonly<Record<string, string>> = {
   'A done quantity cannot be negative.': 'সম্পন্ন পরিমাণ ঋণাত্মক হতে পারে না।',
   'A line moves a positive quantity.': 'প্রতিটি লাইনে ধনাত্মক পরিমাণ সরানো হয়।',
   'A lot has one stock line per location.': 'প্রতিটি অবস্থানে একটি লটের একটিই মজুদ লাইন থাকে।',
+  'A lot has one stock line per package.': 'একটি প্যাকেজে একটি লটের একটি স্টক লাইন থাকে।',
   'A lot is counted once per count.': 'প্রতিটি গণনায় একটি লট একবারই গণনা করা হয়।',
   'A lot line has a positive quantity.': 'লট লাইনের পরিমাণ ধনাত্মক হতে হবে।',
+  'A package is in one location: what it holds is where it is.':
+    'একটি প্যাকেজ এক জায়গায় থাকে: এর ভেতরের সব কিছু সেখানেই।',
+  'A package is not inside itself.': 'একটি প্যাকেজ নিজের ভেতরে থাকে না।',
   'A product has one stock line per location.': 'প্রতিটি অবস্থানে একটি পণ্যের একটিই মজুদ লাইন থাকে।',
+  'A product has one stock line per package.': 'একটি প্যাকেজে একটি পণ্যের একটি স্টক লাইন থাকে।',
   'A product is counted once per count.': 'প্রতিটি গণনায় একটি পণ্য একবারই গণনা করা হয়।',
   'A putaway rule is for a product or a category (one of them), into a location inside the one it arrives in.':
     'পুটঅ্যাওয়ে নিয়ম একটি পণ্য বা একটি শ্রেণির (যেকোনো একটির) জন্য, যা পৌঁছানোর অবস্থানের ভেতরের কোনো অবস্থানে রাখে।',
@@ -44,6 +49,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Back to draft': 'খসড়ায় ফেরত নিন',
   'Backorder of': 'যার বকেয়া অর্ডার',
   Backorders: 'বকেয়া অর্ডার',
+  Barcode: 'বারকোড',
   'Below the minimum': 'সর্বনিম্নের নিচে',
   'Below the minimum, the forecast proposes enough to reach the maximum, in steps of the multiple.':
     'সর্বনিম্নের নিচে নামলে পূর্বাভাস গুণিতকের ধাপে সর্বোচ্চ পর্যন্ত পৌঁছানোর মতো পরিমাণ প্রস্তাব করে।',
@@ -57,12 +63,16 @@ export const bn: Readonly<Record<string, string>> = {
   Carrier: 'বাহক',
   'Check availability': 'প্রাপ্যতা যাচাই করুন',
   Children: 'অন্তর্ভুক্ত অবস্থান',
+  Close: 'বন্ধ করুন',
+  Closed: 'বন্ধ',
   Code: 'কোড',
   Company: 'কোম্পানি',
   Configuration: 'কনফিগারেশন',
   Confirm: 'নিশ্চিত করুন',
   Confirmed: 'নিশ্চিত',
   Contact: 'যোগাযোগ',
+  Contents: 'ভেতরে যা আছে',
+  'Contents (kg)': 'ভেতরের ওজন (কেজি)',
   Count: 'গণনা',
   'Count line': 'গণনার লাইন',
   Counted: 'গণনাকৃত',
@@ -92,12 +102,15 @@ export const bn: Readonly<Record<string, string>> = {
   Dropship: 'ড্রপশিপ',
   'Dropship (the vendor delivers to the customer)': 'ড্রপশিপ (সরবরাহকারী সরাসরি গ্রাহককে সরবরাহ করে)',
   Dropships: 'ড্রপশিপ',
+  'Empty weight (kg)': 'খালি ওজন (কেজি)',
   'Everything reserved': 'সব সংরক্ষিত',
   Expected: 'প্রত্যাশিত',
   Expired: 'মেয়াদোত্তীর্ণ',
   'Expires on': 'মেয়াদ শেষ',
   'Extra product': 'অতিরিক্ত পণ্য',
   'Extra products': 'অতিরিক্ত পণ্যসমূহ',
+  'For a package of one product: how many units fit; empty: no limit.':
+    'এক পণ্যের প্যাকেজের জন্য: কত একক ধরে; খালি: কোনো সীমা নেই।',
   'For each delivery (make to order)': 'প্রতিটি সরবরাহের জন্য (অর্ডার অনুযায়ী)',
   Forecast: 'পূর্বাভাস',
   'Freight bill': 'ভাড়ার বিল',
@@ -110,7 +123,12 @@ export const bn: Readonly<Record<string, string>> = {
   'Give the lot or serial number: an existing one, or the name of a new one.':
     'লট বা সিরিয়াল নম্বর দিন: বিদ্যমান একটি, অথবা নতুন একটির নাম।',
   'Goods in transit': 'ট্রানজিটে থাকা পণ্য',
+  'Height (cm)': 'উচ্চতা (সেমি)',
   History: 'ইতিহাস',
+  'Holds at most': 'সর্বোচ্চ ধারণক্ষমতা',
+  'Holds at most (kg)': 'সর্বোচ্চ ধরে (কেজি)',
+  'Holds at most (units of one product)': 'সর্বোচ্চ ধরে (এক পণ্যের একক)',
+  'Holds at most (units)': 'সর্বোচ্চ ধরে (একক)',
   'Holds goods shipped from this warehouse to another and not received yet: the company’s stock, not counted in the warehouse’s.':
     'এই গুদাম থেকে অন্য গুদামে পাঠানো, এখনো গৃহীত হয়নি এমন পণ্য রাখে: কোম্পানির স্টক, গুদামের হিসাবে নয়।',
   'How it is ordered': 'যেভাবে অর্ডার করা হয়',
@@ -133,6 +151,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Input, quality control, then stock': 'ইনপুট, মান নিয়ন্ত্রণ, তারপর মজুদ',
   'Input, then stock': 'ইনপুট, তারপর মজুদ',
   Inside: 'যার ভেতরে',
+  'Inside dimensions': 'ভেতরের মাপ',
   Internal: 'অভ্যন্তরীণ',
   'Internal (holds stock)': 'অভ্যন্তরীণ (মজুদ রাখে)',
   'Internal move': 'অভ্যন্তরীণ স্থানান্তর',
@@ -142,6 +161,7 @@ export const bn: Readonly<Record<string, string>> = {
   Kind: 'ধরন',
   'Last ordered': 'সর্বশেষ অর্ডার',
   'Lead time (days)': 'সরবরাহ সময় (দিন)',
+  'Length (cm)': 'দৈর্ঘ্য (সেমি)',
   Lines: 'লাইন',
   'Lines › Counted': 'লাইন › গণনাকৃত',
   'Lines › Description': 'লাইন › বিবরণ',
@@ -179,6 +199,7 @@ export const bn: Readonly<Record<string, string>> = {
     'সম্পন্ন সব পরিমাণ সংরক্ষিত নয়: প্রাপ্যতা যাচাই করুন, মজুদের অপেক্ষা করুন, অথবা সম্পন্ন পরিমাণ কমান।',
   'Not tracked': 'ট্র্যাক করা হয় না',
   Note: 'নোট',
+  Notes: 'নোট',
   'Nothing reserved': 'কিছুই সংরক্ষিত নয়',
   'Off: stock is reserved only with Check availability.':
     'বন্ধ থাকলে: মজুদ শুধু "প্রাপ্যতা যাচাই করুন" দিয়ে সংরক্ষিত হয়।',
@@ -186,6 +207,9 @@ export const bn: Readonly<Record<string, string>> = {
   'On hand by location': 'অবস্থান অনুযায়ী হাতে আছে',
   'Only internal locations hold stock; the others are where goods come from or go to.':
     'শুধু অভ্যন্তরীণ অবস্থানে মজুদ থাকে; অন্যগুলো হলো মাল যেখান থেকে আসে বা যেখানে যায়।',
+  Open: 'খোলা',
+  'Open while things go in or out; closed once sealed; shipped when it left with a delivery.':
+    'জিনিস ঢোকানো বা বের করার সময় খোলা; সিল করার পর বন্ধ; ডেলিভারির সাথে চলে গেলে পাঠানো।',
   Operations: 'কার্যক্রম',
   'Order automatically': 'স্বয়ংক্রিয়ভাবে অর্ডার করুন',
   'Order in steps of': 'অর্ডারের গুণিতক',
@@ -197,6 +221,15 @@ export const bn: Readonly<Record<string, string>> = {
   Other: 'অন্যান্য',
   Output: 'আউটপুট',
   Overview: 'সারসংক্ষেপ',
+  'Pack into': 'যাতে প্যাক হবে',
+  Package: 'প্যাকেজ',
+  'Package closed': 'প্যাকেজ বন্ধ হয়েছে',
+  'Package label': 'প্যাকেজ লেবেল',
+  'Package type': 'প্যাকেজের ধরন',
+  'Package types': 'প্যাকেজের ধরনসমূহ',
+  Packages: 'প্যাকেজসমূহ',
+  'Packages inside': 'ভেতরের প্যাকেজ',
+  'Packed in': 'যাতে প্যাক হয়েছে',
   Packing: 'প্যাকিং',
   'Page {{page}} of {{pages}}': 'পৃষ্ঠা {{page}} / {{pages}}',
   'Parent Path': 'মূল পথ',
@@ -208,6 +241,7 @@ export const bn: Readonly<Record<string, string>> = {
   Production: 'উৎপাদন',
   'Products to reorder': 'পুনরায় অর্ডারযোগ্য পণ্য',
   'Put away in': 'যেখানে রাখা হবে',
+  'Put in pack': 'প্যাকে রাখুন',
   'Put it away in': 'যেখানে রাখুন',
   'Putaway rule': 'পুটঅ্যাওয়ে নিয়ম',
   'Putaway rules': 'পুটঅ্যাওয়ে নিয়ম',
@@ -223,6 +257,7 @@ export const bn: Readonly<Record<string, string>> = {
   Reference: 'রেফারেন্স',
   Refreshed: 'হালনাগাদের সময়',
   Remarks: 'মন্তব্য',
+  Reopen: 'আবার খুলুন',
   'Reorder rule': 'পুনঃঅর্ডার নিয়ম',
   'Reorder rules': 'পুনঃঅর্ডার নিয়ম',
   'Replenish by': 'পূরণের উপায়',
@@ -254,6 +289,9 @@ export const bn: Readonly<Record<string, string>> = {
   'Services are not counted: only goods are kept in stock.': 'সেবা গণনা করা হয় না: শুধু মালামাল মজুদে রাখা হয়।',
   'Services are not kept in stock: only goods are transferred.':
     'সেবা মজুদে রাখা হয় না: শুধু মালামাল স্থানান্তর করা হয়।',
+  'Set by the server as transfers move it; empty while it is being packed.':
+    'ট্রান্সফারে সরলে সার্ভার ঠিক করে; প্যাক হওয়ার সময় খালি।',
+  Shipped: 'পাঠানো হয়েছে',
   'Short code': 'সংক্ষিপ্ত কোড',
   Snoozed: 'স্থগিত',
   'Snoozed until': 'স্থগিত পর্যন্ত',
@@ -278,6 +316,10 @@ export const bn: Readonly<Record<string, string>> = {
   'Stockroom manager': 'স্টকরুম ব্যবস্থাপক',
   'Stockroom user': 'স্টকরুম ব্যবহারকারী',
   'Supplier deduction': 'সরবরাহকারী কর্তন',
+  'Take everything out of this package where it stands?': 'এই প্যাকেজের সব কিছু এখানেই বের করে নেবেন?',
+  'The contents and the package type’s empty weight.': 'ভেতরের জিনিস ও প্যাকেজের ধরনের খালি ওজন।',
+  'The heaviest it may be with what is inside, its own weight included; empty: no limit.':
+    'ভেতরের জিনিসসহ, নিজের ওজন ধরে, সর্বোচ্চ যত ভারী হতে পারে; খালি: কোনো সীমা নেই।',
   'The line’s quantity converted to the product’s unit, as stock is counted.':
     'লাইনের পরিমাণ পণ্যের এককে রূপান্তরিত, যে এককে মজুদ গোনা হয়।',
   'The line’s unit must measure the same thing as the product’s unit (a dozen of units, grams of kg).':
@@ -285,6 +327,9 @@ export const bn: Readonly<Record<string, string>> = {
   'The lines’ products’ weight times their quantities.': 'লাইনগুলোর পণ্যের ওজন গুণ তাদের পরিমাণ।',
   'The minimum is zero or more, the maximum at least the minimum, the step and the lead time positive.':
     'সর্বনিম্ন শূন্য বা তার বেশি, সর্বোচ্চ অন্তত সর্বনিম্নের সমান, আর গুণিতক ও সরবরাহ সময় ধনাত্মক হতে হবে।',
+  'The package it is in: a carton on a pallet.': 'যে প্যাকেজের ভেতরে আছে: প্যালেটের ওপর একটি কার্টন।',
+  'The package type *Put in pack* uses: a carton, a crate, a pallet; empty: a package of no type.':
+    '*প্যাকে রাখুন* যে প্যাকেজের ধরন ব্যবহার করে: কার্টন, ক্রেট, প্যালেট; খালি: ধরন ছাড়া প্যাকেজ।',
   'The part of the quantity on hand held for transfers waiting to go out.':
     'হাতে থাকা পরিমাণের যে অংশ বের হওয়ার অপেক্ষায় থাকা স্থানান্তরের জন্য রাখা আছে।',
   'The quantity actually moved, or the whole line when none is entered, in the product’s unit.':
@@ -318,6 +363,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Transport vendor': 'পরিবহন সরবরাহকারী',
   Type: 'ধরন',
   Unit: 'একক',
+  Unpack: 'প্যাক খুলুন',
   Unreserve: 'সংরক্ষণ ছাড়ুন',
   'Updated At': 'হালনাগাদের সময়',
   'Updated By': 'হালনাগাদ করেছেন',
@@ -334,9 +380,17 @@ export const bn: Readonly<Record<string, string>> = {
   Warehouses: 'গুদাম',
   'Warehouses, transfers with one clear status, reservations that say what they are for':
     'গুদাম, একটি স্পষ্ট অবস্থাসহ স্থানান্তর, কীসের জন্য তা জানানো সংরক্ষণ',
+  'Weighed (kg)': 'ওজন মাপা (কেজি)',
+  Weight: 'ওজন',
   'Weight (kg)': 'ওজন (কেজি)',
+  'Weights are not negative, and a limit is more than nothing.':
+    'ওজন ঋণাত্মক নয়, এবং সীমা শূন্যের বেশি।',
   'What arrives in the location — this product, or any product of this category — is put away in the location inside it.':
     'এই অবস্থানে যা আসে — এই পণ্য, অথবা এই শ্রেণির যেকোনো পণ্য — তা এর ভেতরের অবস্থানে রাখা হয়।',
+  'What is inside: each product’s weight times its quantity.':
+    'ভেতরে যা আছে: প্রতিটি পণ্যের ওজন গুণ তার পরিমাণ।',
+  'What the scale said, when it was weighed: told apart from the weight worked out.':
+    'মাপার সময় দাঁড়িপাল্লা যা দেখিয়েছে: হিসাব করা ওজন থেকে আলাদা রাখা।',
   'What the transfer does: brings goods in, sends them out, moves them inside or adjusts stock.':
     'স্থানান্তরটি কী করে: মাল আনে, পাঠায়, ভেতরে সরায় বা মজুদ সমন্বয় করে।',
   'What the transport vendor bills for this transfer.':
@@ -345,12 +399,15 @@ export const bn: Readonly<Record<string, string>> = {
     'গোনা পরিমাণ থেকে প্রত্যাশিত পরিমাণ বাদে; লাইনটি গোনা না হওয়া পর্যন্ত খালি।',
   'When it arrives in': 'যখন এখানে পৌঁছায়',
   'When transfers hold the stock they take.': 'স্থানান্তর কখন তার নেওয়া মজুদ সংরক্ষণ করে।',
+  Where: 'কোথায়',
+  'Where it is': 'কোথায় আছে',
   'Whether more is bought, made, transferred from another warehouse or shipped by the vendor straight to the customer.':
     'আরও কেনা হবে, তৈরি হবে, অন্য গুদাম থেকে আনা হবে, নাকি সরবরাহকারী সরাসরি গ্রাহককে পাঠাবে।',
   'Who carried the goods: their freight bill is drafted when the transfer is validated (with Accounting).':
     'যিনি পণ্য বহন করেছেন: স্থানান্তর যাচাই হলে তাঁর ভাড়ার বিলের খসড়া হয় (হিসাবসহ)।',
   Why: 'কেন',
   'Why the goods are thrown away.': 'মাল কেন ফেলে দেওয়া হচ্ছে।',
+  'Width (cm)': 'প্রস্থ (সেমি)',
   'With Accounting, validating drafts the transport vendor’s freight bill and, for a receipt, a vendor refund for the supplier’s deduction.':
     'হিসাব থাকলে, যাচাই করলে পরিবহন সরবরাহকারীর ভাড়ার বিল এবং রিসিপ্টের ক্ষেত্রে সরবরাহকারীর কর্তনের ফেরত নোটের খসড়া হয়।',
 };

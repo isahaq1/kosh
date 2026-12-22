@@ -25,6 +25,7 @@ import {
   record,
   records,
 } from './.kosh/bindings.js';
+import { placePackages, putInPack, StockPackage, StockPackageType } from './packages.js';
 import { StockReturnReason } from './returns.js';
 
 const READ = ['read'] as const;
@@ -303,6 +304,8 @@ export const StockQuant = defineModel('stock.quant', {
     location: f.many2one('stock.location', { required: true, ondelete: 'restrict' }),
     /** The lot or serial number, for a tracked product. */
     lot: f.many2one('stock.lot', { ondelete: 'restrict' }),
+    /** The package it is in (RFC 0043 §3), in the same location. */
+    package: f.many2one('stock.package', { ondelete: 'restrict', label: 'Package' }),
     /** On hand, in the product's unit. */
     quantity: f.decimal({ scale: 4, required: true, default: '0', label: 'On hand' }),
     reservations: f.one2many('stock.reservation', 'quant'),
@@ -326,16 +329,36 @@ export const StockQuant = defineModel('stock.quant', {
       }),
     }),
   },
+  constraints: {
+    packageHere: {
+      ...check('stock.quant', ['package', 'location'], async (quants) =>
+        (await quants.load({ package: true }))
+          .filter((q) => q.package !== null && q.package.location?.id !== q.location.id)
+          .map((q) => q.id),
+      ),
+      message: 'A package is in one location: what it holds is where it is.',
+    },
+  },
   sqlConstraints: {
     onePerPlace: {
       unique: ['product', 'location'],
-      where: orm.sql`lot_id IS NULL`,
+      where: orm.sql`lot_id IS NULL AND package_id IS NULL`,
       message: 'A product has one stock line per location.',
     },
     onePerLot: {
       unique: ['product', 'location', 'lot'],
-      where: orm.sql`lot_id IS NOT NULL`,
+      where: orm.sql`lot_id IS NOT NULL AND package_id IS NULL`,
       message: 'A lot has one stock line per location.',
+    },
+    onePerPackage: {
+      unique: ['product', 'package'],
+      where: orm.sql`lot_id IS NULL AND package_id IS NOT NULL`,
+      message: 'A product has one stock line per package.',
+    },
+    onePerPackageLot: {
+      unique: ['product', 'package', 'lot'],
+      where: orm.sql`lot_id IS NOT NULL AND package_id IS NOT NULL`,
+      message: 'A lot has one stock line per package.',
     },
     notNegative: {
       check: orm.sql`quantity >= 0`,
@@ -478,6 +501,8 @@ export const StockMove = defineModel('stock.move', {
     }),
     /** Take this lot only (a customer's batch, a count's loss); otherwise the lots that expire first. */
     restrictLot: f.many2one('stock.lot', { ondelete: 'set null', label: 'Lot to take' }),
+    /** The package this line goes into (*Put in pack*), where the transfer lands (RFC 0043 §3.2). */
+    resultPackage: f.many2one('stock.package', { ondelete: 'set null', label: 'Packed in' }),
     /** The document ordered for this line (make to order: `PO/2026/00012`, `MO/2026/00007`, `TR/2026/00031`). */
     procurement: f.char({ label: 'Ordered on' }),
     /** Where this line is put away inside the transfer's destination (a putaway rule's, or chosen). */
@@ -650,7 +675,12 @@ async function applyMoves(ids: readonly Id<'stock.picking'>[], env: Env): Promis
         source: true,
         destination: true,
         company: true,
-        moves: { product: true, destination: true, reservations: { quant: true } },
+        moves: {
+          product: true,
+          destination: true,
+          resultPackage: true,
+          reservations: { quant: true },
+        },
         lotLines: { lot: true, product: true },
       });
     const out = new Map<Id<'stock.quant'>, Decimal>();
@@ -660,12 +690,15 @@ async function applyMoves(ids: readonly Id<'stock.picking'>[], env: Env): Promis
       company: Id<'res.company'>;
       lot: Id<'stock.lot'> | null;
       quantity: Decimal;
+      package?: Id<'stock.package'> | null;
     };
     const into = new Map<string, Place>();
     const add = (place: Place) => {
-      const key = `${place.product}:${place.location}:${place.lot ?? ''}`;
+      const key = `${place.product}:${place.location}:${place.lot ?? ''}:${place.package ?? ''}`;
       into.set(key, { ...place, quantity: (into.get(key)?.quantity ?? zero).plus(place.quantity) });
     };
+    // Where each package packed on these transfers lands (RFC 0043 §3.2).
+    const landed = new Map<Id<'stock.package'>, Id<'stock.location'>>();
     const used: Id<'stock.reservation'>[] = [];
     const shipped: {
       picking: Id<'stock.picking'>;
@@ -697,6 +730,7 @@ async function applyMoves(ids: readonly Id<'stock.picking'>[], env: Env): Promis
                 company,
                 lot,
                 quantity: take,
+                package: m.resultPackage?.id ?? null,
               });
             if (lot !== null)
               shipped.push({ picking: p.id, product: m.product.id, lot, quantity: take });
@@ -714,6 +748,7 @@ async function applyMoves(ids: readonly Id<'stock.picking'>[], env: Env): Promis
                 company,
                 lot: null,
                 quantity: done,
+                package: m.resultPackage?.id ?? null,
               });
             continue;
           }
@@ -769,19 +804,21 @@ async function applyMoves(ids: readonly Id<'stock.picking'>[], env: Env): Promis
                   'A serial number is received once.',
                 );
             }
+            const line = [...p.moves].find((m) => m.product.id === product);
             add({
               product: orm.asId(product, 'product.product'),
-              location:
-                [...p.moves].find((m) => m.product.id === product)?.destination?.id ??
-                p.destination.id,
+              location: line?.destination?.id ?? p.destination.id,
               company,
               lot,
               quantity: l.quantity,
+              package: line?.resultPackage?.id ?? null,
             });
           }
         }
       }
       for (const m of p.moves) {
+        if (m.resultPackage !== null)
+          landed.set(m.resultPackage.id, m.destination?.id ?? p.destination.id);
         const lineDone = m.quantityDone ?? m.quantity;
         if (lineDone.lt(m.quantity)) rest.set(m.id, m.quantity.minus(lineDone));
         if (m.quantityDone === null) await m.write({ quantityDone: m.quantity });
@@ -790,17 +827,31 @@ async function applyMoves(ids: readonly Id<'stock.picking'>[], env: Env): Promis
     }
     if (used.length > 0) await su.model('stock.reservation').browse(used).unlink();
     for (const [quant, quantity] of out) {
-      const [q] = await su.model('stock.quant').browse([quant]).load(['quantity']);
-      if (q !== undefined) await q.write({ quantity: q.quantity.minus(quantity) });
+      const [q] = await su.model('stock.quant').browse([quant]).load(['quantity', 'package']);
+      if (q === undefined) continue;
+      const left = q.quantity.minus(quantity);
+      // A package's line emptied goes: the package may move on without it.
+      if (left.eq(0) && q.package !== null) await q.unlink();
+      else await q.write({ quantity: left });
     }
-    for (const { product, location, company, lot, quantity } of into.values()) {
+    // Packages first, so that their lines are where they are.
+    await placePackages(su as unknown as Env, landed);
+    for (const { product, location, company, lot, quantity, package: pkg } of into.values()) {
       const found = await su.model('stock.quant').search({
-        where: { product, location, lot: lot === null ? { isNull: true } : lot },
+        where: {
+          product,
+          location,
+          lot: lot === null ? { isNull: true } : lot,
+          package: pkg == null ? { isNull: true } : pkg,
+        },
         limit: 1,
       });
       const [q] = await found.load(['quantity']);
       if (q !== undefined) await q.write({ quantity: q.quantity.plus(quantity) });
-      else await su.model('stock.quant').create([{ product, location, company, lot, quantity }]);
+      else
+        await su
+          .model('stock.quant')
+          .create([{ product, location, company, lot, quantity, package: pkg ?? null }]);
     }
     // What left, lot by lot (what was listed on an outgoing transfer is replaced by what actually moved).
     const outgoing = [...pickings].filter((p) => p.source.usage === 'internal').map((p) => p.id);
@@ -1503,6 +1554,11 @@ export const StockPicking = defineModel('stock.picking', {
         }),
       },
     ),
+    packType: f.many2one('stock.package.type', {
+      ondelete: 'set null',
+      label: 'Pack into',
+      help: 'The package type *Put in pack* uses: a carton, a crate, a pallet; empty: a package of no type.',
+    }),
     state: f.state({
       states: { draft: 'Draft', confirmed: 'Confirmed', done: 'Done', cancel: 'Cancelled' },
       initial: 'draft',
@@ -1544,6 +1600,14 @@ export const StockPicking = defineModel('stock.picking', {
           to: 'confirmed',
           after: records('stock.picking', async (pickings): Promise<void> => {
             await unreserve(pickings.ids, pickings.env);
+          }),
+        },
+        /** "Put in pack": the lines done and not packed yet into a new package (RFC 0043 §3.2). */
+        pack: {
+          from: ['confirmed'],
+          to: 'confirmed',
+          after: records('stock.picking', async (pickings): Promise<void> => {
+            await putInPack(pickings.ids, pickings.env as unknown as Env);
           }),
         },
         validate: emitting('stock.picking.done', {
@@ -2351,6 +2415,7 @@ export const stockShutro = defineModule({
       padding: 5,
       reset: 'yearly',
     }),
+    orm.defineSequence({ code: 'stock.package', prefix: 'PACK/', padding: 7, reset: 'never' }),
     orm.defineSequence({
       code: 'stock.count',
       prefix: 'CNT/{year}/',
@@ -2372,6 +2437,8 @@ export const stockShutro = defineModule({
     StockWarehouse,
     StockLocation,
     StockLot,
+    StockPackageType,
+    StockPackage,
     StockQuant,
     StockReservation,
     StockMove,

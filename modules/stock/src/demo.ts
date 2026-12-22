@@ -90,6 +90,22 @@ export async function stockDemo(ctx: DemoContext): Promise<string> {
       { product: panel, quantity: '4', uom: 'Dozens' },
       { product: cable, quantity: '500' },
     ]);
+    // Packed into a carton on arrival (RFC 0043 §3): the package is where the panels and the cable are.
+    const types = await env.model('stock.package.type').create([
+      {
+        name: 'Carton',
+        emptyWeight: '0.8',
+        maxWeight: '30',
+        lengthCm: '60',
+        widthCm: '40',
+        heightCm: '40',
+      },
+      { name: 'Pallet', emptyWeight: '25', maxWeight: '1000', lengthCm: '120', widthCm: '100' },
+    ]);
+    if (electronics !== undefined) {
+      await electronics.write({ packType: types.ids[0] ?? null });
+      await electronics.pack();
+    }
     await electronics?.validate();
     await transfer('delivery', 'Acme Trading', [
       { product: cement, quantity: '40' },
@@ -220,5 +236,5 @@ export async function stockDemo(ctx: DemoContext): Promise<string> {
         .model('stock.putaway')
         .create(putaway.map((rule) => ({ ...rule, sequence: 10 })) as never);
     });
-  return 'Stockroom: 3 receipts validated (one with its transport charges and pallets, one by lot), a delivery ready, a delivery waiting for stock, a delivery by lot, 2 reorder rules, a count applied, a scrap and a putaway rule.';
+  return 'Stockroom: 3 receipts validated (one with its transport charges and pallets, one by lot), a delivery ready, a delivery waiting for stock, a delivery by lot, 2 reorder rules, a count applied, a scrap, a putaway rule, and the electronics packed in a carton of the two package types.';
 }

@@ -35,6 +35,7 @@ import {
   StockWarehouse,
   stockShutro,
 } from './module.js';
+import { StockPackage, StockPackageType } from './packages.js';
 import { orderAutomatic, orderRules, refreshRules } from './replenish.js';
 import {
   createReturn,
@@ -493,6 +494,12 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
     waive: [
       {
         rule: 'I1',
+        model: 'stock.package',
+        reason:
+          'Packages are made by Put in pack on a transfer and filled by its validation, never imported.',
+      },
+      {
+        rule: 'I1',
         model: 'stock.return.reason',
         reason: 'A short list of reasons, installed with the app and edited on screen.',
       },
@@ -589,6 +596,40 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
           },
           { kind: 'text', id: 'note', text: '{{note}}' },
           { kind: 'signature', id: 'sign', labels: ['Counted by', 'Checked by'] },
+        ],
+      },
+    },
+    {
+      key: 'package_label',
+      name: 'Package label',
+      model: 'stock.package',
+      // One package a page, 100 × 150 mm (RFC 0043 §3.2): its number as a barcode, what it holds and its weight.
+      layout: {
+        paper: 'Label100x150',
+        blocks: [
+          { kind: 'text', id: 'from', text: '{{company.name}}' },
+          { kind: 'heading', id: 'title', text: '{{name}}', level: 1 },
+          { kind: 'barcode', id: 'number', bind: 'name', label: 'Package' },
+          {
+            kind: 'fields',
+            id: 'package',
+            items: [
+              { label: 'Type', bind: 'type.name' },
+              { label: 'Where', bind: 'location.name' },
+              { label: 'Weight (kg)', bind: 'weight' },
+              { label: 'Weighed (kg)', bind: 'weighedWeight' },
+            ],
+          },
+          {
+            kind: 'table',
+            id: 'contents',
+            bind: 'quants',
+            columns: [
+              { label: 'Product', bind: 'product.name' },
+              { label: 'Lot', bind: 'lot.name' },
+              { label: 'Quantity', bind: 'quantity' },
+            ],
+          },
         ],
       },
     },
@@ -696,6 +737,21 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
       ],
     },
     {
+      key: 'stock_package_type',
+      model: 'stock.package.type',
+      label: 'Package types',
+      columns: [
+        { header: 'Package type', field: 'name' },
+        { header: 'Barcode', field: 'barcode' },
+        { header: 'Empty weight (kg)', field: 'emptyWeight' },
+        { header: 'Holds at most (kg)', field: 'maxWeight' },
+        { header: 'Holds at most (units)', field: 'maxUnits' },
+        { header: 'Length (cm)', field: 'lengthCm' },
+        { header: 'Width (cm)', field: 'widthCm' },
+        { header: 'Height (cm)', field: 'heightCm' },
+      ],
+    },
+    {
       key: 'stock_scrap',
       model: 'stock.scrap',
       label: 'Scrap',
@@ -714,6 +770,7 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
     { topic: 'stock.picking.done', model: 'stock.picking', label: 'Transfer done' },
     { topic: 'stock.count.applied', model: 'stock.count', label: 'Stock count applied' },
     { topic: 'stock.scrap.done', model: 'stock.scrap', label: 'Scrap done' },
+    { topic: 'stock.package.closed', model: 'stock.package', label: 'Package closed' },
   ],
   // Bangla for the labels it serves (RFC 0023 §3.1; `pnpm i18n:extract`).
   i18n: { bn: () => import('./i18n/bn.js') },
@@ -880,6 +937,15 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
       label: 'Reservations',
       views: ['list'],
     }),
+    'stockroom.action_packages': action(StockPackage, {
+      label: 'Packages',
+      views: ['list', 'form'],
+      defaultFilters: ['in_stock'],
+    }),
+    'stockroom.action_package_types': action(StockPackageType, {
+      label: 'Package types',
+      views: ['list', 'form'],
+    }),
     'stockroom.action_lots': action(StockLot, {
       label: 'Lots and serial numbers',
       views: ['list', 'form'],
@@ -993,6 +1059,13 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
       sequence: 5,
     },
     {
+      id: 'stockroom.packages',
+      parent: 'stockroom.root',
+      label: 'Packages',
+      action: 'stockroom.action_packages',
+      sequence: 5,
+    },
+    {
       id: 'stockroom.counts',
       parent: 'stockroom.root',
       label: 'Counts',
@@ -1054,6 +1127,13 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
       action: 'stockroom.action_putaway',
       sequence: 4,
     },
+    {
+      id: 'stockroom.package_types',
+      parent: 'stockroom.configuration',
+      label: 'Package types',
+      action: 'stockroom.action_package_types',
+      sequence: 5,
+    },
   ],
   views: {
     'stock.picking.list': list(StockPicking, {
@@ -1091,6 +1171,7 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
           k.button('reserve', { label: 'Check availability' }),
           k.button('validate', { primary: true, label: 'Validate' }),
           k.button('unreserve', { label: 'Unreserve' }),
+          k.button('pack', { label: 'Put in pack' }),
           k.button('cancel', {
             label: 'Cancel',
             confirm: 'Cancel this transfer? Its reservations are released.',
@@ -1124,6 +1205,7 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
           { field: 'quantityDone', id: 'move_done' },
           { field: 'restrictLot', id: 'move_restrict_lot' },
           { field: 'destination', id: 'move_put_away' },
+          { field: 'resultPackage', id: 'move_package', readonlyWhen: {} },
           { field: 'procurement', id: 'move_procurement', readonlyWhen: {} },
         ]),
         k.lines('lotLines', [
@@ -1132,7 +1214,7 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
           { field: 'lotName', id: 'lot_line_name' },
           { field: 'quantity', id: 'lot_line_quantity' },
         ]),
-        k.group('info', ['responsible', 'carrier', 'trackingRef', 'weight'], {
+        k.group('info', ['responsible', 'packType', 'carrier', 'trackingRef', 'weight'], {
           label: 'Additional information',
         }),
         k.group(
@@ -1180,8 +1262,56 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
       sheet: [k.group('main', ['name', 'code', 'sequence'])],
     })),
     'stock.quant.list': list(StockQuant, {
-      columns: ['product', 'location', 'lot', 'quantity', 'reserved', 'available'],
+      columns: ['product', 'location', 'lot', 'package', 'quantity', 'reserved', 'available'],
     }),
+    'stock.package.type.list': list(StockPackageType, {
+      columns: ['name', 'barcode', 'emptyWeight', 'maxWeight', 'maxUnits'],
+    }),
+    'stock.package.type.form': form(StockPackageType, (k) => ({
+      header: { buttons: [] },
+      sheet: [
+        k.group('main', ['name', 'barcode', 'emptyWeight']),
+        k.group('limits', ['maxWeight', 'maxUnits'], { label: 'Holds at most' }),
+        k.group('size', ['lengthCm', 'widthCm', 'heightCm'], { label: 'Inside dimensions' }),
+      ],
+    })),
+    'stock.package.list': list(StockPackage, {
+      columns: [
+        'name',
+        'type',
+        'location',
+        'parent',
+        'weight',
+        'weighedWeight',
+        { field: 'state', widget: 'badge' },
+      ],
+      decorations: { neutral: { state: 'shipped' } },
+    }),
+    'stock.package.form': form(StockPackage, (k) => ({
+      header: {
+        statusbar: 'state',
+        buttons: [
+          k.button('close', { primary: true, label: 'Close' }),
+          k.button('reopen', { label: 'Reopen' }),
+          k.button('unpack', {
+            label: 'Unpack',
+            confirm: 'Take everything out of this package where it stands?',
+          }),
+        ],
+      },
+      sheet: [
+        k.group('main', ['name', 'type', 'location', 'parent']),
+        k.group('weighing', ['contentWeight', 'weight', 'weighedWeight'], { label: 'Weight' }),
+        k.lines('quants', [
+          { field: 'product', id: 'package_quant_product', readonlyWhen: {} },
+          { field: 'lot', id: 'package_quant_lot', readonlyWhen: {} },
+          { field: 'quantity', id: 'package_quant_quantity', readonlyWhen: {} },
+          { field: 'reserved', id: 'package_quant_reserved', readonlyWhen: {} },
+        ]),
+        k.group('about', ['note'], { columns: 1 }),
+      ],
+      chatter: true,
+    })),
     'stock.lot.list': list(StockLot, {
       columns: ['name', 'product', 'expiryDate', 'qtyOnHand'],
     }),
@@ -1415,6 +1545,15 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
       },
       groupBy: ['product', 'expiryDate'],
     }),
+    'stock.package': search(StockPackage, {
+      fields: ['name', 'quants.product.name'],
+      filters: {
+        in_stock: { label: 'In stock', domain: { state: { in: ['open', 'closed'] } } },
+        shipped: { label: 'Shipped', domain: { state: 'shipped' } },
+      },
+      groupBy: ['type', 'location', 'state'],
+    }),
+    'stock.package.type': search(StockPackageType, { fields: ['name', 'barcode'] }),
     'stock.lot.line': search(StockLotLine, {
       fields: ['lot.name', 'product.name', 'picking.name'],
     }),
