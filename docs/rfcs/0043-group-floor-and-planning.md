@@ -272,3 +272,14 @@ Each step with its tests on PostgreSQL, permission tests, E2E, demo data, Bangla
   with the package's weight, the cash on delivery on the first parcel; loose lines are one more parcel; drafted once.
 - Next: counting by package, the inter-company receipt proposing the sender's packages (the stock link), packing by
   scan on the Scanner, SSCC.
+
+## Implementation notes (2026-12-22): step 2 part 3 — counting by package
+
+- Count lines carry the package (one line per product, lot and package); a count lists the loose stock and each
+  package apart, each with what is expected there (`onHandIn` takes the package: one, the loose stock, or all).
+- Applying: a gain goes into its package; a loss leaves its package (`restrictPackage`) or the loose stock alone
+  (`stock.move.restrictLoose`, honoured by reservations), so a count never takes from a package what was missing
+  from the shelf.
+- Scanning a package's number on the count counts everything it holds as expected, without opening it; a product's
+  barcode counts its loose line.
+- Next: the inter-company receipt proposing the sender's packages, packing by scan on the Scanner, SSCC.

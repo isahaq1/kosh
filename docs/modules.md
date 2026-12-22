@@ -866,6 +866,9 @@ with its number as a barcode and what it holds.
   lines that take from that package and keep it; validated, the package and its stock are where the transfer goes.
   A package that is not where the transfer takes from, shipped or empty is refused, and moving part of a package
   while keeping it is refused too — it cannot be in two places.
+- **Counted by package**: a count lists the loose stock and each package apart. Scanning a package's number counts
+  everything it holds as expected without opening it; scanning a product counts the loose stock. Applied, what was
+  found goes into its package and what is missing leaves the package — or the loose stock — it was missing from.
 - **Parcels**: a delivery packed into packages, with a courier (`stock_delivery`), becomes one shipment per package
   with the package's weight (its contents and its type's empty weight); the cash on delivery is collected with the
   first parcel.
