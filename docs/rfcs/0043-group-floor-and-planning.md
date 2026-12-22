@@ -1,6 +1,6 @@
 # RFC 0043 — Inter-company documents, packages, the shop floor and Planning
 
-Status: **proposed 2026-12-22** (from the comparison with Odoo of 2026-12-22: the four gaps that matter most to a
+Status: **accepted 2026-12-22** (proposed the same day, from the comparison with Odoo of 2026-12-22: the four gaps that matter most to a
 group of companies that makes, stores and ships goods)
 
 ## 1. Why
@@ -180,3 +180,16 @@ Each step with its tests on PostgreSQL, permission tests, E2E, demo data, Bangla
 5. **Planning and Attendance**: should a published slot take the place of the roster for its day (recommended), or
    should rosters stay the only expected shift with Planning for project work only?
 6. **Order**: inter-company first, as listed, or packages first as the smallest step that the other parts use?
+
+## Decisions (2026-12-22)
+
+1. **Drafts**: a made document is a draft for a person of the receiving company to confirm; a rule may be switched
+   to confirmed later, the target's own checks still applying.
+2. **Who is who** is declared once by Inter-company and read by Consolidation (the recommendation, not asked; to
+   revisit if the group prefers otherwise).
+3. **Internal package numbers first** (`PACK/…` with a barcode); SSCC-18 when the company has a GS1 prefix and a
+   customer asks for it, without changing the models.
+4. **Operators by badge or PIN** on a shared tablet (the recommendation, not asked; to revisit likewise).
+5. **Planning leads**: a published slot is the shift expected that day in Attendance; rosters apply on days without
+   one.
+6. **Order**: inter-company first, then packages, the shop floor and Planning.
