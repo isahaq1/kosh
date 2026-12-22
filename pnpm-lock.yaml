@@ -140,6 +140,9 @@ importers:
       '@kosh/indent_purchase':
         specifier: workspace:*
         version: link:../../modules/indent_purchase
+      '@kosh/inter_company':
+        specifier: workspace:*
+        version: link:../../modules/inter_company
       '@kosh/knowledge':
         specifier: workspace:*
         version: link:../../modules/knowledge
@@ -538,6 +541,9 @@ importers:
       '@kosh/indent':
         specifier: workspace:*
         version: link:../../modules/indent
+      '@kosh/inter_company':
+        specifier: workspace:*
+        version: link:../../modules/inter_company
       '@kosh/knowledge':
         specifier: workspace:*
         version: link:../../modules/knowledge
@@ -2210,6 +2216,46 @@ importers:
       '@kosh/permissions':
         specifier: workspace:*
         version: link:../../packages/permissions
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+
+  modules/inter_company:
+    dependencies:
+      '@kosh/contacts':
+        specifier: workspace:*
+        version: link:../contacts
+      '@kosh/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
+      '@kosh/product':
+        specifier: workspace:*
+        version: link:../product
+      '@kosh/purchase':
+        specifier: workspace:*
+        version: link:../purchase
+      '@kosh/reporting':
+        specifier: workspace:*
+        version: link:../../packages/reporting
+      '@kosh/sales':
+        specifier: workspace:*
+        version: link:../sales
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+    devDependencies:
       '@kosh/settings':
         specifier: workspace:*
         version: link:../../packages/settings
@@ -5530,6 +5576,9 @@ importers:
       '@kosh/integrations':
         specifier: workspace:*
         version: link:../integrations
+      '@kosh/inter_company':
+        specifier: workspace:*
+        version: link:../../modules/inter_company
       '@kosh/knowledge':
         specifier: workspace:*
         version: link:../../modules/knowledge

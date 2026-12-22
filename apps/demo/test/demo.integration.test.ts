@@ -145,6 +145,7 @@ test('every app with demo data loaded it, once', async () => {
     'hr_onboarding',
     'hr_referral',
     'indent',
+    'inter_company',
     'knowledge',
     'l10n_bd',
     'livechat',
@@ -227,7 +228,7 @@ test('every app with demo data loaded it, once', async () => {
     text: 'SELECT count(*)::text AS n FROM kosh_module WHERE demo_at IS NOT NULL',
     params: [],
   });
-  expect(Number(marks[0]?.n)).toBe(81);
+  expect(Number(marks[0]?.n)).toBe(82);
 });
 
 test('the salesperson sees the orders and the invoices made from them; the buyer the approvals', async () => {
@@ -342,6 +343,10 @@ const EMPTY_BY_NATURE: Readonly<Record<string, string>> = {
   marketing_journey_move: 'a journey takes people once it runs, which needs a mail server',
   account_consolidation_pair:
     'inter-company balances need a group of companies; the demo is one company',
+  inter_company_rule: 'rules join two companies; the demo is one company',
+  inter_company_link: 'sister documents need two companies; the demo is one company',
+  inter_company_known_as:
+    'contacts standing for a company in another’s books need two companies; the demo is one',
   consolidation_partner:
     'contacts standing for another company need a group of companies; the demo is one',
   stock_scan: 'a scan is what a device sends from the Scanner',

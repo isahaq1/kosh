@@ -127,7 +127,8 @@
     "@kosh/website_sale_stock": "workspace:*",
     "@kosh/stock_delivery": "workspace:*",
     "@kosh/sale_crm": "workspace:*",
-    "@kosh/voip": "workspace:*"
+    "@kosh/voip": "workspace:*",
+    "@kosh/inter_company": "workspace:*"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.1",

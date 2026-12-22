@@ -35,6 +35,7 @@ import { hrOnboarding } from '@kosh/hr_onboarding';
 import { hrReferral } from '@kosh/hr_referral';
 import { indent } from '@kosh/indent';
 import { indentPurchase } from '@kosh/indent_purchase';
+import { interCompany } from '@kosh/inter_company';
 import { knowledge } from '@kosh/knowledge';
 import { l10nBd } from '@kosh/l10n_bd';
 import { l10nBdPayroll } from '@kosh/l10n_bd_payroll';
@@ -164,6 +165,7 @@ export const DEMO_APPS: readonly string[] = [
   'documents',
   'knowledge',
   'voip',
+  'inter_company',
   'elearning',
   'sale_commission',
   'sign',
@@ -224,6 +226,7 @@ export function demoCatalogue(): KoshModule[] {
     documents,
     knowledge,
     voip,
+    interCompany,
     elearning,
     saleCommission,
     sign,

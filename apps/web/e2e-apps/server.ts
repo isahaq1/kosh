@@ -53,6 +53,7 @@ import { hrReferral, hrReferralWorker } from '@kosh/hr_referral';
 import { dataImport } from '@kosh/import';
 import { indent } from '@kosh/indent';
 import { indentPurchase } from '@kosh/indent_purchase';
+import { interCompany } from '@kosh/inter_company';
 import { knowledge } from '@kosh/knowledge';
 import { l10nBd } from '@kosh/l10n_bd';
 import { l10nBdPayroll } from '@kosh/l10n_bd_payroll';
@@ -347,6 +348,7 @@ const CATALOGUE = [
   documents,
   knowledge,
   voip,
+  interCompany,
   elearning,
   saleCommission,
   sign,
@@ -418,6 +420,7 @@ await applyApps(
         'documents',
         'knowledge',
         'voip',
+        'inter_company',
         'elearning',
         'sale_commission',
         'sign',
@@ -540,6 +543,7 @@ for (const [login, name, groups] of [
       'documents.manager',
       'knowledge.manager',
       'voip.manager',
+      'inter_company.manager',
       'elearning.manager',
       'sale_commission.manager',
       'sign.manager',

@@ -63,7 +63,8 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "@kosh/sale_crm": "workspace:*",
-    "@kosh/voip": "workspace:*"
+    "@kosh/voip": "workspace:*",
+    "@kosh/inter_company": "workspace:*"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

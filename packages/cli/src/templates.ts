@@ -54,6 +54,7 @@ export type AppName =
   | 'documents'
   | 'knowledge'
   | 'voip'
+  | 'inter_company'
   | 'elearning'
   | 'sale_commission'
   | 'sign'
@@ -421,6 +422,12 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '📞',
     server: 'voip',
     web: 'registerVoipWeb',
+  },
+  inter_company: {
+    label:
+      'Inter-company: sister companies’ orders made once on the other side, as one of its users, under its rules',
+    icon: '🏢',
+    server: 'interCompany',
   },
   elearning: {
     label: 'Learning: courses made of lessons, enrolment, progress recorded by the server',
