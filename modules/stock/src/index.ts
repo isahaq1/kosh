@@ -96,19 +96,21 @@ export {
 
 /** Every company without a warehouse gets its main one, `WH`, with its stock location `WH/Stock`. */
 async function mainWarehouses(env: Env): Promise<string | undefined> {
-  const companies = await env.model('res.company').search({});
+  // Every company's, not only the request's: a company made in Settings runs this as it is created.
+  const all = env.withFlags({ checkCompany: false });
+  const companies = await all.model('res.company').search({});
   let made = 0;
   for (const company of companies.ids) {
-    const any = await env
+    const any = await all
       .withFlags({ activeTest: false })
       .model('stock.warehouse')
       .search({ where: { company }, limit: 1 });
     if (any.length > 0) continue;
     const warehouse = (
-      await env.model('stock.warehouse').create([{ name: 'Main warehouse', code: 'WH', company }])
+      await all.model('stock.warehouse').create([{ name: 'Main warehouse', code: 'WH', company }])
     ).ids[0];
     if (warehouse === undefined) continue;
-    await env
+    await all
       .model('stock.location')
       .create([{ name: 'Stock', usage: 'internal', warehouse, company }]);
     made += 1;
