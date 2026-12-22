@@ -6,6 +6,7 @@
  */
 import type { DemoContext } from '@kosh/modules-sdk';
 import { idByName } from '@kosh/modules-sdk';
+import { defaultLocations } from '@kosh/stock';
 import type { Env } from './.kosh/bindings.js';
 
 const DINA = {
@@ -14,7 +15,48 @@ const DINA = {
   groups: ['maintenance.manager', 'product.manager'],
 } as const;
 
+/**
+ * What the story takes from stock is there whichever apps' demo ran before (Sales delivers LED panels too): a small
+ * receipt brings each part up to what is needed in the main warehouse. As the system.
+ */
+async function stockUp(ctx: DemoContext, needs: readonly [string, number][]): Promise<void> {
+  await ctx.system('spare parts for Asset Care', async (raw) => {
+    const env = raw as Env;
+    const at = await defaultLocations(env as never, 'receipt');
+    if (at.source === null || at.destination === null) return;
+    const lines: { product: number; quantity: string }[] = [];
+    for (const [name, need] of needs) {
+      const product = (await idByName(env as never, 'product.product', name)) as number | undefined;
+      if (product === undefined) continue;
+      const [row] = await (env as unknown as { sql: Env['sql'] }).sql<{ held: string | null }>`
+        SELECT SUM(q.quantity - COALESCE(r.reserved, 0))::text AS held
+        FROM stock_quant q
+        LEFT JOIN (SELECT quant_id, SUM(quantity) AS reserved FROM stock_reservation GROUP BY quant_id) r
+          ON r.quant_id = q.id
+        WHERE q.product_id = ${product}::int AND q.location_id = ${at.destination}::int`;
+      const short = need - Number(row?.held ?? 0);
+      if (short > 0) lines.push({ product, quantity: String(short) });
+    }
+    if (lines.length === 0) return;
+    const made = await env.model('stock.picking').create([
+      {
+        kind: 'receipt',
+        source: at.source,
+        destination: at.destination,
+        origin: 'Spare parts for Asset Care',
+        moves: { create: lines },
+      } as never,
+    ]);
+    await made.confirm();
+    await made.validate();
+  });
+}
+
 export async function maintenanceStockDemo(ctx: DemoContext): Promise<string> {
+  await stockUp(ctx, [
+    ['Copper cable 2.5 mm²', 6],
+    ['LED panel 40 W', 2],
+  ]);
   await ctx.as(DINA, async (raw) => {
     const env = raw as Env;
     const id = (model: string, name: string) =>
