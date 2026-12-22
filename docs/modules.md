@@ -2890,6 +2890,33 @@ is worth **the components it consumed plus the vendor's price**:
 A board bought at 80 from 30 of components is worth 110. The subcontract order shows the **components' value**
 carried so far.
 
+## The shop floor
+
+`@kosh/production_floor` is installed by itself when Production and Attendance are. *Production › Shop floor* is a
+page made for a tablet fixed at a work centre, and for phones, with large buttons, in English and Bangla.
+
+- **Who uses it**: Production's users and managers as they are, or a device user given only the **Shop floor
+  screen** role — signed in once on the tablet, it can do nothing else. The operators share the device without
+  sharing a password: each action names its **operator by the Attendance badge** (scanned or typed) **or by choosing
+  their name and typing their Attendance PIN**. The server checks them; three wrong PINs pause that person's PIN for
+  15 minutes (their badge still works), each wrong one in the audit log.
+- **The queue**: the work centre's work orders still to do, by planned start, each saying what it waits for —
+  components short, the step before it — and who is on it, working or paused and why. The tablet remembers its work
+  centre.
+- **Actions**: *Start* (the first one starts the work order), *Join* for a second operator, *Pause* with a reason
+  (*Configuration › Pause reasons*: waiting for material, a machine problem, waiting for quality, a break, a
+  changeover — each saying whether the time still counts as work), *Resume*, *Leave*, and *Finish* with the good
+  units and those scrapped with the reason. A second tap changes nothing; one person is on one work order at a time
+  (leave the other first). A finished or cancelled work order takes nothing more.
+- **Time logs** (*Production › Time logs*, for managers, as a list or a pivot by work centre, person or reason):
+  every stretch of each operator, working or paused. A work order's **actual minutes are the operators' working
+  time** from these logs — two people for an hour are 120 minutes, a pause for a machine is not counted — not the
+  clock between start and finish. The work order's form shows its logs, the minutes worked, produced and scrapped.
+- Every action is in the audit log under the operator's name and the device's user.
+- API: `GET /api/v1/floor/workcenters`, `GET /api/v1/floor/workcenters/:id/queue`, `GET /api/v1/floor/people`,
+  `POST /api/v1/floor/workorders/:id/start|pause|resume|leave|finish` with `{ operator: { badge } | { employee, pin
+  }, reason, produced, scrapped, scrapReason }`.
+
 ## The Scanner
 
 *Stockroom › Scanner* (`@kosh/stock_barcode`, RFC 0041 item 4) is installed with Stockroom. It is one screen, made

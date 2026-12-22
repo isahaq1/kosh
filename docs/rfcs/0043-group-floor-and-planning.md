@@ -314,3 +314,25 @@ Each step with its tests on PostgreSQL, permission tests, E2E, demo data, Bangla
 - A packed line takes no more scans (`packed`, naming its package): confirmed lines are never split, so the rest of
   it goes to the backorder at validation. Each line of the Scanner's work carries its package.
 - Next: SSCC labels and receiving a vendor's SSCC, then step 3 (the shop floor).
+
+## Implementation notes (2026-12-22): step 3 part 1 — the screen, operators and time logs
+
+- `@kosh/production_floor`, a bridge of Production and Attendance. The page `production.Floor` (*Production › Shop
+  floor*) for a tablet: the work centre chosen once and kept on the device, its queue by planned start with what each
+  work order waits for (components not all reserved, an earlier step not done) and who is on it.
+- Operators are named on each action by Attendance's badge, or their name and Attendance PIN, verified by the
+  server. Three wrong PINs pause the PIN for 15 minutes in `production.floor.attempt` (a private model); the wrong
+  answer is returned, not thrown, so the count commits with the request — a refusal would roll it back. Wrong PINs
+  and every action are audited.
+- Who may use it: a device user with only `production_floor.device`, or Production's users and managers (both
+  access levels of the module). The routes work as the system after that check, scoped to the user's companies.
+- `production.workorder.time`: workorder, work centre, employee, `work` or `pause` with a `production.pause.reason`,
+  start, stop and stored minutes. Start / join / resume opens a `work` stretch (one open stretch per person
+  anywhere: elsewhere is refused with its name), pause closes it and opens a `pause` with its reason, leave closes,
+  finish closes every stretch, runs the work order's finish and writes `actualMinutes` from the logs — working
+  stretches plus pauses whose reason counts as work — with `producedQty`, `scrappedQty` and `scrapReason` (a scrap
+  needs its reason).
+- Demo: the first ready work order started this morning by two operators, with a pause for material; the first two
+  employees get badges `FLOOR-1` / `FLOOR-2` and the first the PIN 1234 when they have none.
+- Next (step 3 part 2): the operation's instructions as steps, components consumed with their lots scanned, the
+  order's quality checks in place, *Raise a problem* with Asset Care; then OEE and offline.
