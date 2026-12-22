@@ -746,7 +746,12 @@ const stoolOrder = (await as('dina', 'POST', '/api/v1/models/production.order', 
   quantity: '4',
   bom: stoolBill.id,
 })) as { id: number };
-await as('dina', 'POST', `/api/v1/models/production.order/${stoolOrder.id}/transitions/confirm`, {});
+await as(
+  'dina',
+  'POST',
+  `/api/v1/models/production.order/${stoolOrder.id}/transitions/confirm`,
+  {},
+);
 await as('dina', 'POST', '/api/v1/models/hr.employee', {
   name: 'Floor operator',
   attendanceBadge: 'E2E-FLOOR',

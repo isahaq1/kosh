@@ -51,7 +51,10 @@ test('a work order on the shop floor: started by badge, paused with a reason, re
   await expect(card).toContainText('In progress');
   await expect(card).toContainText('Floor operator working');
 
-  await page.getByRole('region', { name: 'Sand the stool' }).getByRole('button', { name: 'Pause' }).click();
+  await page
+    .getByRole('region', { name: 'Sand the stool' })
+    .getByRole('button', { name: 'Pause' })
+    .click();
   await page.getByRole('dialog').getByRole('button', { name: 'Machine problem' }).click();
   const box = page.getByRole('dialog').getByLabel('Badge');
   await box.fill('E2E-FLOOR');
@@ -61,7 +64,10 @@ test('a work order on the shop floor: started by badge, paused with a reason, re
   await byBadge(page, 'Resume');
   await expect(card).toContainText('Floor operator working');
 
-  await page.getByRole('region', { name: 'Sand the stool' }).getByRole('button', { name: 'Finish' }).click();
+  await page
+    .getByRole('region', { name: 'Sand the stool' })
+    .getByRole('button', { name: 'Finish' })
+    .click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Produced').fill('3');
   await dialog.getByLabel('Scrapped', { exact: true }).fill('1');
