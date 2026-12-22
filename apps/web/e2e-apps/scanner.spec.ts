@@ -93,6 +93,10 @@ test('a receipt scanned on the Scanner: counted once, refused in words, what is 
   await box.fill(CRATE);
   await box.press('Enter');
   await expect(page.getByText(/3 of 3 done already/).first()).toBeVisible();
+  // The three crates packed together: the package named on the line.
+  await page.getByRole('button', { name: 'Pack what is scanned' }).click();
+  await expect(page.getByText(/^Packed into PACK\/\d{7}: 1 line$/)).toBeVisible();
+  await expect(line).toContainText(/In PACK\/\d{7}/);
   await page.getByRole('button', { name: 'Validate', exact: true }).click();
   await expect(dialog).toContainText('Everything is done.');
   await dialog.getByRole('button', { name: 'Validate' }).click();

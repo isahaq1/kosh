@@ -15,6 +15,8 @@ export interface QueuedScan {
   readonly at: string;
   /** On a receipt of a tracked product: the lot or serial number that came in. */
   readonly lot?: string;
+  /** *Pack*: what was scanned and is not packed yet goes into a new package. */
+  readonly pack?: true;
 }
 
 const KEY = 'kosh.scanner.queue';

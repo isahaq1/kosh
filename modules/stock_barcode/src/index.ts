@@ -140,6 +140,7 @@ function registerScannerRoutes(context: ModuleContext): void {
         ...(s['quantity'] === undefined ? {} : { quantity: String(s['quantity']) }),
         ...(typeof s['at'] === 'string' ? { at: s['at'] } : {}),
         ...(typeof s['lot'] === 'string' ? { lot: s['lot'] } : {}),
+        ...(s['pack'] === true ? { pack: true as const } : {}),
       };
     });
     return request.env(

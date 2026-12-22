@@ -22,6 +22,8 @@ interface Line {
   readonly done: string;
   readonly unit: string | null;
   readonly tracking?: 'none' | 'lot' | 'serial';
+  /** The package it was packed into on this transfer. */
+  readonly package?: string | null;
   readonly from: readonly { location: string; lot: string | null; quantity: string }[];
 }
 interface Transfer {
@@ -56,6 +58,7 @@ interface Result {
   readonly product?: string;
   readonly lot?: string;
   readonly line?: { id: number; done: string; quantity: string };
+  readonly packed?: { name: string; lines: number };
 }
 interface Missing {
   readonly line: number;
@@ -168,20 +171,29 @@ export function Scanner({ api }: PageProps): ReactElement {
           setRefused((list) => [...no.map((r) => r.reason as string), ...list].slice(0, 20));
           navigator.vibrate?.(200);
         }
+        // A package made: the lines show it once the work is read again.
+        if (results.some((r) => r.packed !== undefined))
+          void client.invalidateQueries({ queryKey: ['scanner', 'work'] });
         const last = results[results.length - 1];
         if (last !== undefined)
           setSaid(
-            last.applied
+            last.packed !== undefined
               ? {
                   ok: true,
-                  text: t(last.tote == null ? 'counted' : 'countedTote', {
-                    tote: last.tote,
-                    product: last.lot === undefined ? last.product : `${last.product} ${last.lot}`,
-                    done: last.line?.done,
-                    quantity: last.line?.quantity,
-                  }),
+                  text: t('packedInto', { name: last.packed.name, count: last.packed.lines }),
                 }
-              : { ok: false, text: last.reason ?? t('refused') },
+              : last.applied
+                ? {
+                    ok: true,
+                    text: t(last.tote == null ? 'counted' : 'countedTote', {
+                      tote: last.tote,
+                      product:
+                        last.lot === undefined ? last.product : `${last.product} ${last.lot}`,
+                      done: last.line?.done,
+                      quantity: last.line?.quantity,
+                    }),
+                  }
+                : { ok: false, text: last.reason ?? t('refused') },
           );
         setProblem(null);
       }
@@ -206,6 +218,26 @@ export function Scanner({ api }: PageProps): ReactElement {
       clearInterval(timer);
     };
   }, [send]);
+
+  /** *Pack*: what was scanned and is not packed yet goes into a package, through the same queue as scans. */
+  const packScanned = (): void => {
+    if (transfer === null) return;
+    const queued: QueuedScan = {
+      clientId: crypto.randomUUID(),
+      picking: transfer.id,
+      barcode: 'PACK',
+      quantity: '1',
+      at: new Date().toISOString(),
+      pack: true,
+    };
+    if (!writeQueue([...readQueue(), queued])) {
+      setProblem(t('noStorage'));
+      return;
+    }
+    setWaiting((n) => n + 1);
+    void send();
+    box.current?.focus();
+  };
 
   const scan = (code: string = typed): void => {
     const parsed = parseScan(code);
@@ -549,6 +581,9 @@ export function Scanner({ api }: PageProps): ReactElement {
                     .join(' · ')}
                 </span>
               )}
+              {l.package == null ? null : (
+                <span className="text-sm">{t('inPackage', { name: l.package })}</span>
+              )}
               {full ? <span className="text-sm">{t('complete')}</span> : null}
             </li>
           );
@@ -564,6 +599,9 @@ export function Scanner({ api }: PageProps): ReactElement {
           </ul>
         </section>
       )}
+      <Button type="button" variant="secondary" className="h-12" onClick={packScanned}>
+        {t('pack')}
+      </Button>
       <Button type="button" variant="primary" className="h-12" onClick={() => void validate(true)}>
         {short.length === 0 ? t('validate') : t('validateShort', { count: short.length })}
       </Button>

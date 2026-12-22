@@ -269,3 +269,55 @@ test('who may scan: the Scanner role, on transfers they may read', async () => {
   );
   expect((await call('POST', '/api/v1/scanner/scans', 'rahim', { scans: [] })).status).toBe(400);
 });
+
+test('packing by scan: a package type’s barcode or Pack puts what was scanned into a package; a packed line takes no more', async () => {
+  const receipt = await transfer('receipt', [
+    { product: ids['tea'], quantity: '4' },
+    { product: ids['rice'], quantity: '3' },
+    { product: ids['salt'], quantity: '2' },
+  ]);
+  expect(await scan(receipt, 'PACK', { pack: true })).toMatchObject({
+    applied: false,
+    refusal: 'nothing-to-pack',
+  });
+  await make('stock.package.type', 'dina', { name: 'Crate', barcode: 'CRATE-01' });
+  await make('stock.package.type', 'dina', { name: 'Small box', barcode: 'BOX-1', maxUnits: '1' });
+  expect(await scan(receipt, '8901234000011', { quantity: '4' })).toMatchObject({ applied: true });
+  expect(await scan(receipt, '8901234000028')).toMatchObject({ applied: true });
+
+  const crate = await scan(receipt, 'CRATE-01');
+  expect(crate).toMatchObject({ applied: true, packed: { lines: 2 } });
+  expect(crate.packed.name).toMatch(/^PACK\/\d{7}$/);
+  // Once packed, a line takes no more scans: the rest of the rice goes to the backorder.
+  const more = await scan(receipt, '8901234000028');
+  expect(more).toMatchObject({ applied: false, refusal: 'packed' });
+  expect(more.reason).toContain(crate.packed.name);
+
+  // Too much for the type: refused, nothing packed.
+  expect(await scan(receipt, '8901234000035', { quantity: '2' })).toMatchObject({ applied: true });
+  const small = await scan(receipt, 'BOX-1');
+  expect(small).toMatchObject({ applied: false, refusal: 'too-big' });
+  expect(small.reason).toContain('at most 1');
+  // Pack without a type: the salt into a package of its own.
+  const loose = await scan(receipt, 'PACK', { pack: true });
+  expect(loose).toMatchObject({ applied: true, packed: { lines: 1 } });
+
+  const work = await call('GET', '/api/v1/scanner/work', 'rahim');
+  const mine = work.json.transfers.find((p: Json) => p.id === receipt);
+  expect(mine.lines.map((l: Json) => l.package)).toEqual([
+    crate.packed.name,
+    crate.packed.name,
+    loose.packed.name,
+  ]);
+
+  const validated = await call('POST', `/api/v1/scanner/pickings/${receipt}/validate`, 'rahim', {});
+  expect(validated.status, JSON.stringify(validated.json)).toBe(200);
+  const inCrate = await sql<{ product: number; quantity: string }>(
+    'SELECT q.product_id AS product, q.quantity::text AS quantity FROM stock_quant q JOIN stock_package p ON p.id = q.package_id WHERE p.name = $1 ORDER BY q.product_id',
+    [crate.packed.name],
+  );
+  expect(inCrate.map((q) => [Number(q.product), Number(q.quantity)])).toEqual([
+    [ids['tea'], 4],
+    [ids['rice'], 1],
+  ]);
+});

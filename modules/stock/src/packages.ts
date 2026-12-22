@@ -160,13 +160,20 @@ export const StockPackage = defineModel('stock.package', {
 export async function putInPack(
   ids: readonly Id<'stock.picking'>[],
   env: Env,
+  /** Only these lines (the Scanner packs what was scanned), into this type rather than *Pack into*. */
+  only?: { readonly moves?: readonly number[]; readonly type?: number | null },
 ): Promise<Id<'stock.package'>[]> {
   const made: Id<'stock.package'>[] = [];
   for (const p of await env
     .model('stock.picking')
     .browse(ids)
     .load({ company: true, packType: true, moves: { product: true, resultPackage: true } })) {
-    const moves = [...p.moves].filter((m) => m.resultPackage === null && (m.doneQty ?? zero).gt(0));
+    const moves = [...p.moves].filter(
+      (m) =>
+        m.resultPackage === null &&
+        (m.doneQty ?? zero).gt(0) &&
+        (only?.moves === undefined || only.moves.includes(m.id)),
+    );
     if (moves.length === 0)
       throw new orm.ValidationError(
         'stock.picking',
@@ -174,7 +181,15 @@ export async function putInPack(
         `Nothing on ${p.name} is left to pack.`,
         'Every line done is in a package already.',
       );
-    const type = p.packType;
+    const type =
+      only?.type == null
+        ? p.packType
+        : ([
+            ...(await env
+              .model('stock.package.type')
+              .browse([only.type as Id<'stock.package.type'>])
+              .load({})),
+          ][0] ?? null);
     const weight = moves.reduce(
       (s, m) => s.plus((m.product.weight ?? zero).times(m.doneQty ?? zero)),
       type?.emptyWeight ?? zero,

@@ -85,6 +85,7 @@ export {
   transitLocation,
   warehouseStock,
 } from './module.js';
+export { PACKAGE_STATES, putInPack, StockPackage, StockPackageType } from './packages.js';
 export { orderAutomatic, orderRules, reckon, refreshRules } from './replenish.js';
 export {
   createReturn,

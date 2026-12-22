@@ -6,6 +6,7 @@
  * scans and the transfer's *Scanned* mark are the system's.
  */
 import { orm } from '@kosh/server/orm';
+import { putInPack } from '@kosh/stock';
 import type { Env } from './.kosh/bindings.js';
 
 type Decimal = ReturnType<typeof orm.toDecimal>;
@@ -23,6 +24,8 @@ export interface ScanIn {
   readonly at?: string;
   /** On a receipt of a tracked product: the lot or serial number that came in, a new one or one there is. */
   readonly lot?: string;
+  /** *Pack*: what was scanned and is not packed yet goes into a new package (the transfer's *Pack into* type). */
+  readonly pack?: true;
 }
 
 /** Why a scan was not counted. */
@@ -34,7 +37,10 @@ export type Refusal =
   | 'not-here'
   | 'complete'
   | 'other-lot'
-  | 'needs-lot';
+  | 'needs-lot'
+  | 'packed'
+  | 'nothing-to-pack'
+  | 'too-big';
 
 /** What the server answers for one scan. */
 export interface ScanOut {
@@ -47,6 +53,8 @@ export interface ScanOut {
   readonly line?: { readonly id: number; readonly done: string; readonly quantity: string };
   readonly product?: string;
   readonly lot?: string;
+  /** A pack scan: the package made and how many lines went into it. */
+  readonly packed?: { readonly name: string; readonly lines: number };
 }
 
 const text = (d: Decimal): string => d.toString();
@@ -82,7 +90,7 @@ export async function applyScan(env: Env, scan: ScanIn): Promise<ScanOut> {
     };
   const [picking] = await (
     await env.model('stock.picking').search({ where: { id: scan.picking as never }, limit: 1 })
-  ).load({ source: true, moves: { product: true, uom: true } });
+  ).load({ source: true, moves: { product: true, uom: true, resultPackage: true } });
   if (picking === undefined)
     return { clientId, applied: false, refusal: 'no-transfer', reason: 'No such transfer.' };
 
@@ -129,6 +137,42 @@ export async function applyScan(env: Env, scan: ScanIn): Promise<ScanOut> {
       null,
     );
 
+  /**
+   * Packing: what was scanned and is not packed yet goes into a new package of the type (the transfer's *Pack into*
+   * when none is scanned). Lines are never split once confirmed: a packed line takes no more scans.
+   */
+  const pack = async (type: number | null): Promise<ScanOut> => {
+    const scanned = [...picking.moves].filter(
+      (m) => m.resultPackage === null && (m.quantityDone ?? zero).gt(0),
+    );
+    if (scanned.length === 0)
+      return log(
+        {
+          applied: false,
+          refusal: 'nothing-to-pack',
+          reason: `Nothing scanned on ${picking.name} is left to pack: scan what goes in first.`,
+        },
+        null,
+      );
+    let made: number | undefined;
+    try {
+      [made] = await putInPack([picking.id], env as never, {
+        moves: scanned.map((m) => m.id as number),
+        type,
+      });
+      await env.flush();
+    } catch (error) {
+      if (!(error instanceof orm.ValidationError)) throw error;
+      return log({ applied: false, refusal: 'too-big', reason: error.message }, null);
+    }
+    const [box] = await env
+      .model('stock.package')
+      .browse([made] as never)
+      .load({});
+    return log({ applied: true, packed: { name: box?.name ?? '', lines: scanned.length } }, null);
+  };
+  if (scan.pack === true) return pack(null);
+
   // A lot or serial number of one of the transfer's products, or a product's barcode.
   const moves = [...picking.moves];
   const products = [...new Set(moves.map((m) => m.product.id))];
@@ -145,6 +189,8 @@ export async function applyScan(env: Env, scan: ScanIn): Promise<ScanOut> {
       ? lot.product.id
       : moves.find((m) => m.product.barcode === barcode)?.product.id;
   if (productId === undefined) {
+    const [type] = await env.model('stock.package.type').search({ where: { barcode }, limit: 1 });
+    if (type !== undefined) return pack(type.id as number);
     const [elsewhere] = await env.model('product.product').search({ where: { barcode }, limit: 1 });
     return elsewhere === undefined
       ? log(
@@ -161,8 +207,23 @@ export async function applyScan(env: Env, scan: ScanIn): Promise<ScanOut> {
         );
   }
   const lines = moves.filter((m) => m.product.id === productId).sort((a, b) => a.id - b.id);
-  const line = lines.find((m) => (m.quantityDone ?? zero).plus(quantity).lte(m.quantity));
+  const line = lines.find(
+    (m) => m.resultPackage === null && (m.quantityDone ?? zero).plus(quantity).lte(m.quantity),
+  );
   const name = lines[0]?.product.name ?? '';
+  const sealed = lines.find(
+    (m) => m.resultPackage !== null && (m.quantityDone ?? zero).plus(quantity).lte(m.quantity),
+  );
+  if (line === undefined && sealed !== undefined)
+    return log(
+      {
+        applied: false,
+        refusal: 'packed',
+        reason: `${name} is packed in ${sealed.resultPackage?.name ?? ''}: what is left of it goes to the backorder.`,
+        product: name,
+      },
+      sealed.id,
+    );
   if (line === undefined) {
     const done = lines.reduce((s, m) => s.plus(m.quantityDone ?? zero), zero);
     const wanted = lines.reduce((s, m) => s.plus(m.quantity), zero);
@@ -310,6 +371,8 @@ export interface WorkTransfer {
     readonly unit: string | null;
     /** `lot` or `serial` when the product is tracked: a receipt asks for it. */
     readonly tracking: 'none' | 'lot' | 'serial';
+    /** The package it was packed into on this transfer. */
+    readonly package: string | null;
     /** Where it is reserved: the walk. Empty for what comes from outside. */
     readonly from: readonly {
       readonly location: string;
@@ -346,7 +409,7 @@ export async function workOf(
       order: ['scheduledDate asc', 'id asc'],
       limit: 200,
     })
-  ).load({ partner: true, moves: { product: true, uom: true } });
+  ).load({ partner: true, moves: { product: true, uom: true, resultPackage: true } });
   const lineIds = [...pickings].flatMap((p) => [...p.moves].map((m) => m.id));
   const reserved =
     lineIds.length === 0
@@ -389,6 +452,7 @@ export async function workOf(
           done: text(m.quantityDone ?? zero),
           unit: m.uom?.name ?? null,
           tracking: m.product.tracking as 'none' | 'lot' | 'serial',
+          package: m.resultPackage?.name ?? null,
           from: (places.get(m.id as number) ?? [])
             .sort((a, b) => a.order - b.order || a.location.localeCompare(b.location))
             .map(({ location, lot, quantity }) => ({ location, lot, quantity })),
