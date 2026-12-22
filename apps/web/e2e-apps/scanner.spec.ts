@@ -21,7 +21,7 @@ async function signIn(page: Page, login: string): Promise<void> {
 /** A confirmed receipt of `quantity` crates; its reference. */
 async function receipt(page: Page, quantity: string): Promise<string> {
   await page.goto('/stockroom/a/stockroom.action_receipts/new');
-  await expect(page.getByRole('combobox', { name: 'To' })).not.toHaveText(/^$/);
+  await expect(page.getByRole('combobox', { name: 'To', exact: true })).not.toHaveText(/^$/);
   const moves = page.getByRole('table', { name: 'moves' });
   await moves.locator('..').getByRole('button', { name: 'Add a line' }).click();
   const row = moves.locator('tbody tr').last();

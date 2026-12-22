@@ -18,7 +18,7 @@ async function signIn(page: Page, login: string): Promise<void> {
 /** A new transfer of `quantity` steel beams from the action's new form, saved and confirmed. */
 async function transfer(page: Page, action: string, quantity: string): Promise<string> {
   await page.goto(`/stockroom/a/${action}/new`);
-  await expect(page.getByRole('combobox', { name: 'To' })).not.toHaveText(/^$/);
+  await expect(page.getByRole('combobox', { name: 'To', exact: true })).not.toHaveText(/^$/);
   const moves = page.getByRole('table', { name: 'moves' });
   await moves.locator('..').getByRole('button', { name: 'Add a line' }).click();
   const row = moves.locator('tbody tr').last();
@@ -127,7 +127,7 @@ test('serial numbers: a tracked product received with its serials, listed in Lot
   await expect(page).toHaveURL(/product\.action_products\/\d+$/);
 
   await page.goto('/stockroom/a/stockroom.action_receipts/new');
-  await expect(page.getByRole('combobox', { name: 'To' })).not.toHaveText(/^$/);
+  await expect(page.getByRole('combobox', { name: 'To', exact: true })).not.toHaveText(/^$/);
   const moves = page.getByRole('table', { name: 'moves' });
   await moves.locator('..').getByRole('button', { name: 'Add a line' }).click();
   await moves.locator('tbody tr').last().getByRole('combobox').first().click();
