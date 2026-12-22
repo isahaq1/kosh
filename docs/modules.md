@@ -3315,6 +3315,23 @@ once, on the other side, as a person of that company would.
 - A document *not made* is tried again after its cause is fixed with
   `POST /api/v1/inter_company/links/:id/retry` (Inter-company managers), once however often it is asked.
 
+### Deliveries between sister companies
+
+With Stockroom, `@kosh/inter_company_stock` is proposed by the App manager. When the sister company validates its
+delivery of an inter-company order, our receipt of the purchase order on the other side is proposed with it:
+
+- **Delivered by the sister company** on the receipt lists what came — the product, the quantity, the lot or serial
+  number with its expiry and the package it travelled in —, written once per delivery by the server.
+- The receipt's lines get what was delivered as done (lines the sister sent nothing for receive nothing), the lots
+  are made in our company with the sister's expiry, and each of the sister's packages becomes a package of ours whose
+  *Shipped as* names it (`PACK/0000012 · Meghna Mills`). A package takes whole lines; what was not delivered goes to
+  the backorder when the receipt is validated, as usual.
+- What finds no line yet — the purchase order not confirmed, or a second delivery while the first receipt is open —
+  waits, and is proposed on the next receipt of the order: when the order is confirmed, or when our receipt is
+  validated and leaves its backorder.
+- **Receiving more of a product than the sister delivered is refused** by the server when the receipt is validated,
+  saying how much was delivered.
+
 ## Phone
 
 `@kosh/voip` (RFC 0042 step 3) puts a phone line behind an adapter: calls are made by the server for the person who

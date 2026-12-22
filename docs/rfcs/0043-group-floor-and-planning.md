@@ -283,3 +283,23 @@ Each step with its tests on PostgreSQL, permission tests, E2E, demo data, Bangla
 - Scanning a package's number on the count counts everything it holds as expected, without opening it; a product's
   barcode counts its loose line.
 - Next: the inter-company receipt proposing the sender's packages, packing by scan on the Scanner, SSCC.
+
+## Implementation notes (2026-12-22): the stock link — the sister's delivery on our receipt
+
+- `@kosh/inter_company_stock` (Inter-company ↔ Stockroom, through Sales and Purchase): on `stock.picking.done` of a
+  delivery whose sales order an inter-company link joins to one of our purchase orders (either direction of rule),
+  `inter_company.shipped` writes down what left — product, quantity in the product's unit, lot with its expiry,
+  the package — once per delivery. A delivery's lot lines are not tied to its packages, so lots are paired with
+  packages in order: the receiving user may correct the lot lines before validating.
+- Proposing on our open receipt: lines without a done quantity receive nothing; delivered quantities become done;
+  lots are found or made in our company with the sister's expiry; each sister package becomes one of ours with
+  `stock.package.shippedAs`. Stockroom never changes a confirmed transfer's lines (reservations would no longer
+  match), so lines are not split: a package takes whole lines nothing was proposed on yet, and what finds no line
+  waits — split off on the shipped line — for the next receipt of the order, proposed when a receipt is confirmed
+  (`routing`) and when one of ours is validated (its backorder).
+- Validating a receipt of such an order (`validated`) refuses, per product, more received over the order's receipts
+  than the sister delivered.
+- Found on the way: Stockroom's main warehouse for a company made in Settings searched only the request's companies
+  and failed to make the new company (a second `WH` for the first); and a rule's *Confirm what it makes* confirmed
+  nothing — it used the outer env inside its savepoint — and only noted *Left to confirm*. Both fixed, both tested.
+- Next: packing by scan on the Scanner, SSCC, then step 3 (the shop floor).
