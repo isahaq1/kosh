@@ -238,3 +238,24 @@ Each step with its tests on PostgreSQL, permission tests, E2E, demo data, Bangla
 - Left: the stock link (the receipt proposing what was delivered, with lots and packages — with packages, step 2)
   and a Retry button on the link's form (buttons run transitions; the link has
   none).
+
+## Implementation notes (2026-12-22): step 2 part 1 — package types, packages, Put in pack
+
+- In Stockroom: `stock.package.type` (empty weight, most weight and units, inside dimensions; archivable, kept by
+  Stockroom managers, with an import template) and `stock.package` (`PACK/0000001` from a sequence that never
+  resets, type, location, the package it is inside, contents as its stock lines, the contents' weight and the
+  package's, the weighed weight, open / closed / shipped with `stock.package.closed`, chatter, the 100 × 150 mm
+  label with its number as a barcode).
+- `stock.quant.package`: a stock line is loose or in one package — one line per product (and lot) per package —, and
+  a package is in one location, checked from both sides (a stock line in a package is where the package is; a
+  package holding stock is not moved away from it).
+- *Put in pack* (`pack` on a confirmed transfer) puts the lines done and not packed into a new package of the
+  transfer's *Pack into* type (`stock.move.resultPackage`), refused beyond the type's weight or units. Validation
+  carries the package: the stock lands in it, the package is placed where the transfer lands — shipped when that is
+  not one of the company's locations —, and a package's stock line emptied by a move is removed so that the package
+  moves on without it. *Unpack* merges the contents into the loose stock where they stand, their reservations with
+  them.
+- Valuation, counts, scrap, reservations and the data checks are unchanged: every other app sums stock lines.
+- Next part: whole-package moves and reservations (a package taken whole), receiving the sender's packages
+  (inter-company), counting by package, packages as a delivery's parcels, packing by scan on the Scanner, packages
+  inside packages put together, SSCC.

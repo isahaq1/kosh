@@ -843,6 +843,26 @@ values, price, picture and availability, for the storefront to swap as the visit
 variants of a template fold into one family tile ("from" the lowest price); tapping it opens the chooser and the
 variant picked joins the sale (part 2).
 
+### Packages (`modules/stock`, RFC 0043)
+
+Cartons, crates and pallets that hold stock. **Package types** (*Stockroom › Configuration › Package types*,
+Stockroom managers) say what a container weighs empty, the most it may hold — in kilograms, its own weight included,
+and in units of one product — and its inside dimensions. A **package** (*Stockroom › Packages*) is numbered
+`PACK/0000001`, has its type, where it is, the package it is inside (a carton on a pallet), its contents with their
+weight, a weighed weight beside it, and a status: open, closed or shipped. It is printed as a 100 × 150 mm label
+with its number as a barcode and what it holds.
+
+- **Put in pack** on a confirmed transfer puts the lines done and not packed yet into a new package of the
+  transfer's *Pack into* type — refused when it would be heavier or hold more units than the type allows, and when
+  every line done is packed already. Each line shows the package it went into.
+- **Validated**, a receipt's stock lands in its package where the transfer puts it; a delivery's package is
+  **shipped** to the customer, and a package the goods were taken from is left empty. Stock in a package is stock
+  like any other: reserved, counted and valued the same way; a package holds no value of its own.
+- **A package is in one place**: what it holds is where it is, checked by the server — it is not moved by hand
+  away from its contents.
+- **Unpack** takes everything out where it stands: the contents join the loose stock there, with what was reserved
+  on them.
+
 ### Production (`modules/production`, RFC 0021)
 
 Bills of materials with versions and effective dates, work centres with their cost per hour, and production orders
