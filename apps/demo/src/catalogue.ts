@@ -36,6 +36,7 @@ import { hrReferral } from '@kosh/hr_referral';
 import { indent } from '@kosh/indent';
 import { indentPurchase } from '@kosh/indent_purchase';
 import { interCompany } from '@kosh/inter_company';
+import { interCompanyStock } from '@kosh/inter_company_stock';
 import { knowledge } from '@kosh/knowledge';
 import { l10nBd } from '@kosh/l10n_bd';
 import { l10nBdPayroll } from '@kosh/l10n_bd_payroll';
@@ -282,6 +283,7 @@ export function demoCatalogue(): KoshModule[] {
     websiteSale,
     websiteSaleStock,
     stockDelivery,
+    interCompanyStock,
     websiteSaleLoyalty,
     posStock,
     posLoyalty,

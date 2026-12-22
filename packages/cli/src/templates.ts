@@ -109,6 +109,7 @@ export type AppName =
   | 'field_service_stock'
   | 'website_sale_stock'
   | 'stock_delivery'
+  | 'inter_company_stock'
   | 'pos_stock'
   | 'expense_account'
   | 'fleet_account'
@@ -777,6 +778,13 @@ export const APPS: Readonly<Record<AppName, AppSpec>> = {
     icon: '🔗',
     server: 'stockDelivery',
     bridge: ['website_sale', 'stock'],
+  },
+  inter_company_stock: {
+    label:
+      'Bridge: a sister company’s delivery proposed on our receipt with its lots and packages, never received beyond it (Inter-company ↔ Stockroom)',
+    icon: '🔗',
+    server: 'interCompanyStock',
+    bridge: ['inter_company', 'stock'],
   },
   pos_stock: {
     label: 'Bridge: a closed Counter session leaves stock as one delivery (Counter ↔ Stockroom)',

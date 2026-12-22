@@ -143,6 +143,9 @@ importers:
       '@kosh/inter_company':
         specifier: workspace:*
         version: link:../../modules/inter_company
+      '@kosh/inter_company_stock':
+        specifier: workspace:*
+        version: link:../../modules/inter_company_stock
       '@kosh/knowledge':
         specifier: workspace:*
         version: link:../../modules/knowledge
@@ -544,6 +547,9 @@ importers:
       '@kosh/inter_company':
         specifier: workspace:*
         version: link:../../modules/inter_company
+      '@kosh/inter_company_stock':
+        specifier: workspace:*
+        version: link:../../modules/inter_company_stock
       '@kosh/knowledge':
         specifier: workspace:*
         version: link:../../modules/knowledge
@@ -2255,6 +2261,40 @@ importers:
       '@kosh/server':
         specifier: workspace:*
         version: link:../../packages/server
+      '@kosh/views':
+        specifier: workspace:*
+        version: link:../../packages/views
+    devDependencies:
+      '@kosh/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+
+  modules/inter_company_stock:
+    dependencies:
+      '@kosh/inter_company':
+        specifier: workspace:*
+        version: link:../inter_company
+      '@kosh/modules-sdk':
+        specifier: workspace:*
+        version: link:../../packages/modules-sdk
+      '@kosh/product':
+        specifier: workspace:*
+        version: link:../product
+      '@kosh/purchase_stock':
+        specifier: workspace:*
+        version: link:../purchase_stock
+      '@kosh/sale_stock':
+        specifier: workspace:*
+        version: link:../sale_stock
+      '@kosh/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@kosh/stock':
+        specifier: workspace:*
+        version: link:../stock
       '@kosh/views':
         specifier: workspace:*
         version: link:../../packages/views
@@ -5582,6 +5622,9 @@ importers:
       '@kosh/inter_company':
         specifier: workspace:*
         version: link:../../modules/inter_company
+      '@kosh/inter_company_stock':
+        specifier: workspace:*
+        version: link:../../modules/inter_company_stock
       '@kosh/knowledge':
         specifier: workspace:*
         version: link:../../modules/knowledge

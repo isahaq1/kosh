@@ -169,7 +169,8 @@
     "@kosh/sale_crm": "workspace:*",
     "@kosh/device-bridge": "workspace:*",
     "@kosh/voip": "workspace:*",
-    "@kosh/inter_company": "workspace:*"
+    "@kosh/inter_company": "workspace:*",
+    "@kosh/inter_company_stock": "workspace:*"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.1"

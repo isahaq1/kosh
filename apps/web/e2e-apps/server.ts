@@ -54,6 +54,7 @@ import { dataImport } from '@kosh/import';
 import { indent } from '@kosh/indent';
 import { indentPurchase } from '@kosh/indent_purchase';
 import { interCompany } from '@kosh/inter_company';
+import { interCompanyStock } from '@kosh/inter_company_stock';
 import { knowledge } from '@kosh/knowledge';
 import { l10nBd } from '@kosh/l10n_bd';
 import { l10nBdPayroll } from '@kosh/l10n_bd_payroll';
@@ -327,6 +328,7 @@ const CATALOGUE = [
   websiteSale,
   websiteSaleStock,
   stockDelivery,
+  interCompanyStock,
   websiteSaleLoyalty,
   posStock,
   posLoyalty,
@@ -430,6 +432,7 @@ await applyApps(
         'website_sale',
         'website_sale_stock',
         'stock_delivery',
+        'inter_company_stock',
         'assistant',
         'import',
         'l10n_bd',
