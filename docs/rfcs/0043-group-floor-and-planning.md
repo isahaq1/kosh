@@ -215,3 +215,23 @@ Each step with its tests on PostgreSQL, permission tests, E2E, demo data, Bangla
 - Purchase now announces its cancellation; the Phone app's icon (missing from the icon map) is fixed on the way.
 - Left for part 2: invoices → bills, the pair view and its data check, cost-plus pricing, the stock link, a retry
   of a link *Not made*, and Consolidation reading *Known as*.
+
+## Implementation notes (2026-12-22): step 1 part 2 — invoices, the two sides, retries, cost plus
+
+- A rule *A customer invoice makes the vendor bill*: a posted customer invoice makes the sister's vendor bill and a
+  posted credit note its vendor credit note, at the invoice's prices (it owes what was invoiced), with the
+  sister's purchase taxes, its purchases journal and the invoice's number as the reference; a draft unless the rule
+  confirms, then posted by the rule's user when the sister's checks allow. Accounts are found when it is posted.
+  Inter-company now depends on Accounting. Invoices are reversed, never cancelled, so no cancellation follows.
+- **The two sides** on every link (computed when read, in one query): each side's status and untaxed amount —
+  untaxed, because the taxes are each company's own — and whether they agree, differ, wait for the other side or
+  are gone there. The data check *Each inter-company invoice has its bill, for the same amount* (RFC 0036) lists a
+  posted invoice whose bill was posted for another amount, cancelled or deleted.
+- **Retry**: `POST /api/v1/inter_company/links/:id/retry` for Inter-company managers takes a link *Not made* of one
+  of their companies in a transaction of its own — two retries never make two documents — and makes the sister
+  document as the first attempt did, recording the outcome again.
+- **Cost plus a margin**: a rule may price at each product's cost raised by its margin (not negative); a line
+  without a product keeps its price.
+- Left: the stock link (the receipt proposing what was delivered, with lots and packages — with packages, step 2),
+  Consolidation reading *Known as*, and a Retry button on the link's form (buttons run transitions; the link has
+  none).

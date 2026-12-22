@@ -3260,16 +3260,17 @@ before; what the bridge refused is said in the register.
 
 ## Inter-company
 
-`@kosh/inter_company` (RFC 0043 step 1) makes the orders between companies of the same installation once, on the
-other side, as a person of that company would.
+`@kosh/inter_company` (RFC 0043 step 1) makes the orders and invoices between companies of the same installation
+once, on the other side, as a person of that company would.
 
 1. *Inter-company › Companies* (Administrators): on each company, **Known as** lists the contacts that stand for it
    in the other companies' books — Padma Foods Ltd. in Padma Traders' contacts.
 2. *Inter-company › Rules* (Inter-company managers, in their own company): the **sister company**, **what makes
-   what** — a purchase order makes the sales order, or a sales order makes the purchase order —, the user of the
+   what** — a purchase order makes the sales order, a sales order makes the purchase order, or a customer invoice
+   makes the vendor bill (a credit note its vendor credit note) —, the user of the
    sister company it is **made as** (its rights, record rules and price permissions apply; never an Administrator),
-   **how the price is set** (the sender's price on each line, or the sister's price list) and whether to **confirm
-   what it makes**.
+   **how the price is set** (the sender's price on each line, the sister's price list, or each product's cost plus a
+   margin) and whether to **confirm what it makes**. A bill always takes the invoice's prices.
 3. Confirm a purchase order to Padma Foods Ltd.: within seconds Padma Foods has a draft sales order to the contact
    it knows Padma Traders as, with the purchase order's number as the customer's reference and its own taxes.
 
@@ -3277,6 +3278,10 @@ other side, as a person of that company would.
   reason, or cancelled — and the source's chatter says what happened.
 - A source cancelled cancels the made document while it is a draft; a confirmed one is left with a note.
 - A document made by Inter-company makes nothing back, so two rules in opposite directions do not loop.
+- **The two sides**: each link shows both documents' status and untaxed amount and whether they agree; Settings ›
+  Data health finds an inter-company invoice whose bill was posted for another amount, or is gone.
+- A document *not made* is tried again after its cause is fixed with
+  `POST /api/v1/inter_company/links/:id/retry` (Inter-company managers), once however often it is asked.
 
 ## Phone
 
