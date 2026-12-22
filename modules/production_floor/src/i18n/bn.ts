@@ -28,6 +28,7 @@ export const bn: Readonly<Record<string, string>> = {
   Paused: 'থেমে আছে',
   'Paused until': 'যতক্ষণ পর্যন্ত বন্ধ',
   Produced: 'উৎপাদিত',
+  'Production users and managers': 'উৎপাদনের ব্যবহারকারী ও ম্যানেজার',
   Reason: 'কারণ',
   Running: 'চলছে',
   Scrapped: 'বাতিল',
