@@ -303,3 +303,14 @@ Each step with its tests on PostgreSQL, permission tests, E2E, demo data, Bangla
   and failed to make the new company (a second `WH` for the first); and a rule's *Confirm what it makes* confirmed
   nothing — it used the outer env inside its savepoint — and only noted *Left to confirm*. Both fixed, both tested.
 - Next: packing by scan on the Scanner, SSCC, then step 3 (the shop floor).
+
+## Implementation notes (2026-12-22): step 2 part 4 — packing by scan
+
+- On the Scanner, a scan whose barcode is a package type's (looked for when nothing on the transfer has it) packs
+  what was scanned and is not packed yet into a new package of that type; a scan sent with `pack: true` — the
+  **Pack what is scanned** button — uses the transfer's *Pack into* type. Through Stockroom's `putInPack`, which now
+  takes the lines and the type, so the type's weight and units are checked as on the form; refusals
+  (`nothing-to-pack`, `too-big`) are said in words and the scan kept with its answer, once by its reference.
+- A packed line takes no more scans (`packed`, naming its package): confirmed lines are never split, so the rest of
+  it goes to the backorder at validation. Each line of the Scanner's work carries its package.
+- Next: SSCC labels and receiving a vendor's SSCC, then step 3 (the shop floor).

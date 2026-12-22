@@ -2913,6 +2913,12 @@ who scan have the **Scanner** role (it includes Stockroom user).
   does.
 - **Locations** have a **Barcode** and a **Walk order** (the lowest first, then by name): the order in which a
   line's reserved places are listed.
+- **Packing by scan** (RFC 0043): scanning a package type's barcode — a crate, a carton, a pallet — puts what was
+  scanned on the transfer and is not packed yet into a new package of that type; **Pack what is scanned** does the
+  same with the transfer's *Pack into* type. Refused in words beyond the type's weight or units, or when nothing is
+  left to pack. Each line shows its package. A packed line takes no more scans (Stockroom never splits a confirmed
+  line): what is left of it goes to the backorder. Sent with `"pack": true`, once by its reference like any scan,
+  and kept on the device without the network.
 
 ```http
 GET  /api/v1/scanner/work?warehouse=3
