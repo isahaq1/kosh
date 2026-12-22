@@ -249,6 +249,8 @@ export const contacts: ReturnType<typeof defineModule> = defineModule({
           k.page('notes_page', 'Notes', ['notes']),
         ]),
       ],
+      // Messages, activities and calls about the contact (with Messaging installed).
+      chatter: true,
     })),
   },
   search: {

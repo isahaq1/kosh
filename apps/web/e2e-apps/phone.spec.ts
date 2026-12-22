@@ -94,10 +94,12 @@ test('click-to-call from a contact on the test line, followed to its end; an inc
   await expect(dialog.getByRole('status')).toHaveText('The call ended.', { timeout: 15_000 });
   await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
 
-  // The contact's chatter notes it.
-  const chatter = async (): Promise<string> =>
-    (await page.request.get(`/api/v1/chatter/res.partner/${contact.id}`)).text();
-  expect(await chatter()).toContain(`Call made · 2 min · ${contactNumber} · The quotation`);
+  // The contact's chatter notes it, on the contact's page.
+  const chatter = page.getByRole('region', { name: 'Chatter' });
+  await page.reload();
+  await expect(
+    chatter.getByText(`Call made · 2 min · ${contactNumber} · The quotation`),
+  ).toBeVisible();
 
   // An incoming call from the contact: the card on any page, with the way to the contact.
   await page.goto('/');
@@ -116,5 +118,7 @@ test('click-to-call from a contact on the test line, followed to its end; an inc
     events: [{ kind: 'missed', externalId: incomingId }],
   });
   await expect(card).toBeHidden({ timeout: 20_000 });
-  expect(await chatter()).toContain(`Missed call from ${contactNumber}`);
+  await page.reload();
+  await expect(chatter.getByText(`Missed call from ${contactNumber}`)).toBeVisible();
+  await expect(chatter.getByText(`Call back ${contactNumber}`)).toBeVisible();
 });
