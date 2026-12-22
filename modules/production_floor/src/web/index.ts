@@ -16,4 +16,4 @@ export function registerProductionFloorWeb(registry: Registry, i18n?: i18n): Reg
   return registry;
 }
 
-export { messages as productionFloorMessages };
+export { messages as production_floorMessages, messages as productionFloorMessages };
