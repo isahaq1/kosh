@@ -263,3 +263,72 @@ test('Add package: a package moved whole to a shelf, its stock with it; part of 
   expect(split.status).toBeGreaterThanOrEqual(400);
   expect(JSON.stringify(split.json)).toContain('one location');
 });
+
+test('counted by package: a package scanned as a whole, what is missing taken from where it was missing', async () => {
+  // Loose stock and a package of the same product, on their own shelf.
+  const [wh] = await sql<{ id: number }>('SELECT id FROM stock_warehouse ORDER BY id LIMIT 1');
+  const bin = await call('POST', '/api/v1/models/stock.location', 'maya', {
+    name: 'Bin C',
+    parent: ids['stock'],
+    warehouse: wh?.id,
+  });
+  expect(bin.status, JSON.stringify(bin.json)).toBe(201);
+  const into = async (quantity: string, packed: boolean) => {
+    const made = await call('POST', T, 'rahim', {
+      kind: 'receipt',
+      source: ids['vendors'],
+      destination: bin.json.id,
+      ...(packed ? { packType: ids['carton'] } : {}),
+      moves: { create: [{ product: ids['product'], quantity }] },
+    });
+    expect(made.status, JSON.stringify(made.json)).toBe(201);
+    expect((await run('stock.picking', made.json.id, 'confirm')).status).toBe(200);
+    if (packed) expect((await run('stock.picking', made.json.id, 'pack')).status).toBe(200);
+    expect((await run('stock.picking', made.json.id, 'validate')).status).toBe(200);
+    return made.json.id as number;
+  };
+  await into('5', false);
+  const [pkg] = await packagesOf(await into('6', true));
+
+  const count = await call('POST', '/api/v1/models/stock.count', 'maya', { location: bin.json.id });
+  expect(count.status, JSON.stringify(count.json)).toBe(201);
+  const C = count.json.id as number;
+  expect((await run('stock.count', C, 'start', 'maya')).status).toBe(200);
+  const lines = () =>
+    sql<{ id: number; package_id: number | null; expected: string; counted: string | null }>(
+      'SELECT id, package_id, expected::text, counted::text FROM stock_count_line WHERE count_id = $1 ORDER BY id',
+      [C],
+    );
+  const listed = await lines();
+  expect(listed).toHaveLength(2);
+  const loose = listed.find((l) => l.package_id === null);
+  const boxed = listed.find((l) => l.package_id === pkg);
+  expect(Number(loose?.expected)).toBe(5);
+  expect(Number(boxed?.expected)).toBe(6);
+
+  // The package's number: everything in it counted as expected.
+  const [named] = await sql<{ name: string }>('SELECT name FROM stock_package WHERE id = $1', [
+    pkg,
+  ]);
+  const scanned = await call('POST', `/api/v1/stockroom/counts/${C}/scan`, 'rahim', {
+    barcode: named?.name,
+  });
+  expect(scanned.status, JSON.stringify(scanned.json)).toBe(200);
+  expect(scanned.json).toMatchObject({ package: named?.name, lines: 1 });
+  // A product scanned counts the loose stock only.
+  const product = await call('POST', `/api/v1/stockroom/counts/${C}/scan`, 'rahim', {
+    barcode: 'TILE-1',
+  });
+  expect(product.status).toBe(404); // the product has no barcode yet
+  expect(Number((await lines()).find((l) => l.package_id === pkg)?.counted)).toBe(6);
+
+  // Two loose ones missing; the package then found one short.
+  await call('PATCH', `/api/v1/models/stock.count.line/${loose?.id}`, 'maya', { counted: '3' });
+  await call('PATCH', `/api/v1/models/stock.count.line/${boxed?.id}`, 'maya', { counted: '5' });
+  const applied = await run('stock.count', C, 'apply', 'maya');
+  expect(applied.status, JSON.stringify(applied.json)).toBe(200);
+  const [left] = await quants('location_id = $1 AND package_id IS NULL', [bin.json.id]);
+  expect(Number(left?.quantity)).toBe(3);
+  const [inside] = await quants('package_id = $1', [pkg]);
+  expect(Number(inside?.quantity)).toBe(5);
+});

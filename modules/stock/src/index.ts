@@ -120,8 +120,9 @@ async function mainWarehouses(env: Env): Promise<string | undefined> {
 
 /**
  * Counting from a phone: each scan adds to what is counted (one, or the quantity sent) — a lot or serial number's
- * name counts that lot, a product's barcode the product — on the count's line, made with what is expected when it
- * was not listed. As the user: their rights apply; the count must be counting.
+ * name counts that lot, a product's barcode the product — on the count's line of loose stock, made with what is
+ * expected when it was not listed; a package's number counts everything it holds as expected, without opening it.
+ * As the user: their rights apply; the count must be counting.
  */
 /**
  * Returns (RFC 0030 §3.2): what a done delivery or receipt can still return, and the return made with its reason.
@@ -206,6 +207,27 @@ function registerCountRoutes({ app }: ModuleContext): void {
           throw new HttpProblem(404, 'missing-record', 'Not found', `There is no count ${id}.`);
         if (count.state !== 'counting')
           throw new HttpProblem(409, 'not-counting', 'Not counting', 'Start the count first.');
+        // A package's number: what it holds counted as expected, at once (a closed package is not opened).
+        const [scannedPackage] = await (
+          await env.model('stock.package').search({ where: { name: barcode }, limit: 1 })
+        ).load(['name']);
+        if (scannedPackage !== undefined) {
+          const lines = await (
+            await env
+              .model('stock.count.line')
+              .search({ where: { count: count.id, package: scannedPackage.id } })
+          ).load(['expected']);
+          if (lines.length === 0)
+            throw new HttpProblem(
+              404,
+              'unknown-package',
+              'Not in this count',
+              `${scannedPackage.name} holds nothing here: count what is in it by its products.`,
+            );
+          for (const l of lines) await l.write({ counted: l.expected ?? orm.toDecimal(0) });
+          await env.flush();
+          return { package: scannedPackage.name, lines: lines.length };
+        }
         const [scannedLot] = await (
           await env.model('stock.lot').search({ where: { name: barcode }, limit: 1 })
         ).load({ product: true });
@@ -226,7 +248,12 @@ function registerCountRoutes({ app }: ModuleContext): void {
         const product = found.id as Id<'product.product'>;
         const [line] = await (
           await env.model('stock.count.line').search({
-            where: { count: count.id, product, lot: lot === null ? { isNull: true } : lot },
+            where: {
+              count: count.id,
+              product,
+              lot: lot === null ? { isNull: true } : lot,
+              package: { isNull: true },
+            },
             limit: 1,
           })
         ).load(['counted', 'expected']);
@@ -238,7 +265,7 @@ function registerCountRoutes({ app }: ModuleContext): void {
               count: count.id,
               product,
               lot,
-              expected: await onHandIn(env, product, count.location.id, lot),
+              expected: await onHandIn(env, product, count.location.id, lot, null),
               counted,
             },
           ]);
@@ -1400,6 +1427,7 @@ export const stock: ReturnType<typeof defineModule> = defineModule({
         k.lines('lines', [
           { field: 'product', id: 'count_product' },
           { field: 'lot', id: 'count_lot' },
+          { field: 'package', id: 'count_package' },
           { field: 'expected', id: 'count_expected' },
           { field: 'counted', id: 'count_counted' },
           { field: 'difference', id: 'count_difference' },

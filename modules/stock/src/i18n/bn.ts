@@ -10,6 +10,7 @@ export const bn: Readonly<Record<string, string>> = {
   'A lot has one stock line per location.': 'প্রতিটি অবস্থানে একটি লটের একটিই মজুদ লাইন থাকে।',
   'A lot has one stock line per package.': 'একটি প্যাকেজে একটি লটের একটি স্টক লাইন থাকে।',
   'A lot is counted once per count.': 'প্রতিটি গণনায় একটি লট একবারই গণনা করা হয়।',
+  'A lot is counted once per package.': 'একটি প্যাকেজে একটি লট একবার গোনা হয়।',
   'A lot line has a positive quantity.': 'লট লাইনের পরিমাণ ধনাত্মক হতে হবে।',
   'A package is in one location: what it holds is where it is.':
     'একটি প্যাকেজ এক জায়গায় থাকে: এর ভেতরের সব কিছু সেখানেই।',
@@ -17,6 +18,7 @@ export const bn: Readonly<Record<string, string>> = {
   'A product has one stock line per location.': 'প্রতিটি অবস্থানে একটি পণ্যের একটিই মজুদ লাইন থাকে।',
   'A product has one stock line per package.': 'একটি প্যাকেজে একটি পণ্যের একটি স্টক লাইন থাকে।',
   'A product is counted once per count.': 'প্রতিটি গণনায় একটি পণ্য একবারই গণনা করা হয়।',
+  'A product is counted once per package.': 'একটি প্যাকেজে একটি পণ্য একবার গোনা হয়।',
   'A putaway rule is for a product or a category (one of them), into a location inside the one it arrives in.':
     'পুটঅ্যাওয়ে নিয়ম একটি পণ্য বা একটি শ্রেণির (যেকোনো একটির) জন্য, যা পৌঁছানোর অবস্থানের ভেতরের কোনো অবস্থানে রাখে।',
   'A receipt whose supplier bears part of the cost (freight agreed delivered, shortage, poor quality): a vendor refund is drafted for the deduction.':
@@ -180,6 +182,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Locations › Name': 'অবস্থান › নাম',
   'Locations › Step': 'অবস্থান › ধাপ',
   'Locations › Usage': 'অবস্থান › ব্যবহার',
+  'Loose stock only': 'শুধু খোলা স্টক',
   Lot: 'লট',
   'Lot / serial number': 'লট / সিরিয়াল নম্বর',
   'Lot line': 'লট লাইন',

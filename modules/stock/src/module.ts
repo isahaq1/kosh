@@ -509,6 +509,8 @@ export const StockMove = defineModel('stock.move', {
     restrictLot: f.many2one('stock.lot', { ondelete: 'set null', label: 'Lot to take' }),
     /** The package this line goes into (*Put in pack*), where the transfer lands (RFC 0043 §3.2). */
     resultPackage: f.many2one('stock.package', { ondelete: 'set null', label: 'Packed in' }),
+    /** Take from the loose stock only, never from a package (a count's loose stock found missing). */
+    restrictLoose: f.boolean({ default: false, label: 'Loose stock only' }),
     /** Take from this package only: a package moved whole (*Add package*). */
     restrictPackage: f.many2one('stock.package', {
       ondelete: 'set null',
@@ -628,7 +630,11 @@ async function reserve(ids: readonly Id<'stock.picking'>[], env: Env): Promise<v
               product: m.product.id,
               location: { childOf: p.source.id },
               ...(m.restrictLot === null ? {} : { lot: m.restrictLot.id }),
-              ...(m.restrictPackage === null ? {} : { package: m.restrictPackage.id }),
+              ...(m.restrictPackage !== null
+                ? { package: m.restrictPackage.id }
+                : m.restrictLoose
+                  ? { package: { isNull: true } }
+                  : {}),
             },
           })
         ).load({ lot: true });
@@ -1767,6 +1773,8 @@ export async function onHandIn(
   product: Id<'product.product'>,
   location: Id<'stock.location'>,
   lot?: Id<'stock.lot'> | null,
+  /** A package's stock only; `null`: the loose stock only; left out: all of it. */
+  pkg?: Id<'stock.package'> | null,
 ): Promise<Decimal> {
   const quants = await (
     await env.model('stock.quant').search({
@@ -1774,6 +1782,7 @@ export async function onHandIn(
         product,
         location: { childOf: location },
         ...(lot === undefined ? {} : { lot: lot === null ? { isNull: true } : lot }),
+        ...(pkg === undefined ? {} : { package: pkg === null ? { isNull: true } : pkg }),
       },
     })
   ).load(['quantity']);
@@ -1792,6 +1801,8 @@ export const StockCountLine = defineModel('stock.count.line', {
     product: f.many2one('product.product', { required: true, ondelete: 'restrict' }),
     /** The lot or serial number counted, for a tracked product. */
     lot: f.many2one('stock.lot', { ondelete: 'restrict', label: 'Lot / serial number' }),
+    /** The package counted (RFC 0043 §3.2); empty: the loose stock. */
+    package: f.many2one('stock.package', { ondelete: 'restrict', label: 'Package' }),
     /** On hand when the count started, in the product's unit. */
     expected: f.decimal({ scale: 4, label: 'Expected' }),
     /** What was found (empty: not counted yet, left as it is). */
@@ -1810,13 +1821,23 @@ export const StockCountLine = defineModel('stock.count.line', {
   sqlConstraints: {
     onePerProduct: {
       unique: ['count', 'product'],
-      where: orm.sql`lot_id IS NULL`,
+      where: orm.sql`lot_id IS NULL AND package_id IS NULL`,
       message: 'A product is counted once per count.',
     },
     onePerLot: {
       unique: ['count', 'product', 'lot'],
-      where: orm.sql`lot_id IS NOT NULL`,
+      where: orm.sql`lot_id IS NOT NULL AND package_id IS NULL`,
       message: 'A lot is counted once per count.',
+    },
+    onePerPackage: {
+      unique: ['count', 'product', 'package'],
+      where: orm.sql`lot_id IS NULL AND package_id IS NOT NULL`,
+      message: 'A product is counted once per package.',
+    },
+    onePerPackageLot: {
+      unique: ['count', 'product', 'package', 'lot'],
+      where: orm.sql`lot_id IS NOT NULL AND package_id IS NOT NULL`,
+      message: 'A lot is counted once per package.',
     },
     notNegative: {
       check: orm.sql`counted IS NULL OR counted >= 0`,
@@ -1862,6 +1883,7 @@ async function applyCounts(ids: readonly Id<'stock.count'>[], env: Env): Promise
       type Change = {
         product: Id<'product.product'>;
         lot: Id<'stock.lot'> | null;
+        pkg: Id<'stock.package'> | null;
         quantity: Decimal;
       };
       const gains: Change[] = [];
@@ -1869,8 +1891,9 @@ async function applyCounts(ids: readonly Id<'stock.count'>[], env: Env): Promise
       for (const l of c.lines) {
         if (l.counted === null) continue;
         const lot = l.lot?.id ?? null;
+        const pkg = l.package?.id ?? null;
         const tracked = l.product.tracking !== 'none' && l.product.tracking !== null;
-        const diff = l.counted.minus(await onHandIn(su, l.product.id, c.location.id, lot));
+        const diff = l.counted.minus(await onHandIn(su, l.product.id, c.location.id, lot, pkg));
         if (diff.gt(0) && tracked && lot === null)
           throw new orm.ValidationError(
             'stock.count',
@@ -1878,8 +1901,8 @@ async function applyCounts(ids: readonly Id<'stock.count'>[], env: Env): Promise
             `${l.product.name} is tracked: the stock found needs its lot or serial number.`,
             'Choose the lot on its line, or scan the lot or serial number.',
           );
-        if (diff.gt(0)) gains.push({ product: l.product.id, lot, quantity: diff });
-        if (diff.lt(0)) losses.push({ product: l.product.id, lot, quantity: diff.negated() });
+        if (diff.gt(0)) gains.push({ product: l.product.id, lot, pkg, quantity: diff });
+        if (diff.lt(0)) losses.push({ product: l.product.id, lot, pkg, quantity: diff.negated() });
       }
       for (const [lines, source, destination] of [
         [gains, adjustment, c.location.id],
@@ -1895,10 +1918,16 @@ async function applyCounts(ids: readonly Id<'stock.count'>[], env: Env): Promise
             origin: c.name,
             count: c.id,
             moves: {
+              // Found stock goes into its package; what is missing leaves its package, or the loose stock.
               create: lines.map((l) => ({
                 product: l.product,
                 quantity: l.quantity,
                 restrictLot: source === adjustment ? null : l.lot,
+                ...(source === adjustment
+                  ? { resultPackage: l.pkg }
+                  : l.pkg === null
+                    ? { restrictLoose: true }
+                    : { restrictPackage: l.pkg }),
               })),
             },
             // Found stock enters with its lot.
@@ -1977,35 +2006,40 @@ export const StockCount = defineModel('stock.count', {
                 .model('stock.count')
                 .browse(counts.ids)
                 .load({ lines: true })) {
-                // By product and lot. Indexed first: creating a line unloads the count's lines.
-                const key = (product: number, lot: number | null) => `${product}:${lot ?? ''}`;
+                // By product, lot and package. Indexed first: creating a line unloads the count's lines.
+                const key = (product: number, lot: number | null, pkg: number | null) =>
+                  `${product}:${lot ?? ''}:${pkg ?? ''}`;
                 const existing = new Map(
-                  [...c.lines].map((l) => [key(l.product.id, l.lot?.id ?? null), l]),
+                  [...c.lines].map((l) => [
+                    key(l.product.id, l.lot?.id ?? null, l.package?.id ?? null),
+                    l,
+                  ]),
                 );
                 const listed = new Map(
                   [...c.lines].map((l) => [
-                    key(l.product.id, l.lot?.id ?? null),
-                    { product: l.product.id, lot: l.lot?.id ?? null },
+                    key(l.product.id, l.lot?.id ?? null, l.package?.id ?? null),
+                    { product: l.product.id, lot: l.lot?.id ?? null, pkg: l.package?.id ?? null },
                   ]),
                 );
                 const quants = await (
                   await su
                     .model('stock.quant')
                     .search({ where: { location: { childOf: c.location.id } } })
-                ).load({ product: true, lot: true });
+                ).load({ product: true, lot: true, package: true });
                 for (const q of quants)
-                  listed.set(key(q.product.id, q.lot?.id ?? null), {
+                  listed.set(key(q.product.id, q.lot?.id ?? null, q.package?.id ?? null), {
                     product: q.product.id,
                     lot: q.lot?.id ?? null,
+                    pkg: q.package?.id ?? null,
                   });
-                for (const [k, { product, lot }] of listed) {
-                  const expected = await onHandIn(su, product, c.location.id, lot);
+                for (const [k, { product, lot, pkg }] of listed) {
+                  const expected = await onHandIn(su, product, c.location.id, lot, pkg);
                   const line = existing.get(k);
                   if (line !== undefined) await line.write({ expected });
                   else
                     await su
                       .model('stock.count.line')
-                      .create([{ count: c.id, product, lot, expected }]);
+                      .create([{ count: c.id, product, lot, package: pkg, expected }]);
                 }
               }
             });
