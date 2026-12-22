@@ -216,7 +216,15 @@ export const PurchaseOrder = defineModel('purchase.order', {
         reject: { from: ['to_approve'], to: 'draft' },
         lock: { from: ['purchase'], to: 'done' },
         unlock: { from: ['done'], to: 'purchase' },
-        cancel: { from: ['draft', 'sent', 'to_approve', 'purchase'], to: 'cancel' },
+        cancel: {
+          from: ['draft', 'sent', 'to_approve', 'purchase'],
+          to: 'cancel',
+          // Other apps follow a cancellation through the outbox (inter_company: the sister's draft order).
+          after: records('purchase.order', async (orders) => {
+            for (const o of await orders.load({}))
+              await orders.env.emit('purchase.order.cancelled', { id: o.id });
+          }),
+        },
         redraft: { from: ['cancel'], to: 'draft' },
       },
       extensible: true, // Accounting adds billing through its bridge

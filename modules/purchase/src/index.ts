@@ -172,6 +172,11 @@ export const purchase: ReturnType<typeof defineModule> = defineModule({
       model: 'purchase.order',
       label: 'Purchase order confirmed',
     },
+    {
+      topic: 'purchase.order.cancelled',
+      model: 'purchase.order',
+      label: 'Purchase order cancelled',
+    },
   ],
   app: {
     code: 'purchase',

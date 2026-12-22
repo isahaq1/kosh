@@ -259,6 +259,7 @@ export const bn: Readonly<Record<string, string>> = {
   'Purchase manager': 'ক্রয় ব্যবস্থাপক',
   'Purchase order': 'ক্রয় আদেশ',
   'Purchase order {{name}}': 'ক্রয় আদেশ {{name}}',
+  'Purchase order cancelled': 'ক্রয় অর্ডার বাতিল হয়েছে',
   'Purchase order confirmed': 'ক্রয় আদেশ নিশ্চিত হয়েছে',
   'Purchase orders': 'ক্রয় আদেশ',
   'Purchase request': 'ক্রয় অনুরোধ',
