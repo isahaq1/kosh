@@ -312,13 +312,13 @@ async function makeAsUser(
   let confirmed: string | null = null;
   if (plan.rule.confirm) {
     // The sister company's own checks decide: an approval or a credit limit leaves the document waiting, said.
-    const made = asUser.model(spec.target as never).browse([id] as never) as unknown as {
-      confirm(): Promise<void>;
-      submit(): Promise<void>;
-      post(): Promise<void>;
-    };
+    type Made = { confirm(): Promise<void>; submit(): Promise<void>; post(): Promise<void> };
     try {
-      await asUser.transaction(async () => {
+      // In a savepoint, through its own env: a refusal leaves the draft as it was made.
+      await asUser.transaction(async (tx) => {
+        const made = (tx as AnyEnv)
+          .model(spec.target as never)
+          .browse([id] as never) as unknown as Made;
         if (spec.target === 'account.move') await made.post();
         else {
           if (spec.target === 'purchase.order') await made.submit();

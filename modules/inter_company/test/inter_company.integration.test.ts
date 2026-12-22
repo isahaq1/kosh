@@ -591,3 +591,24 @@ test('cost plus a margin: the sister’s order priced at the product’s cost ra
   );
   expect(Number(line?.price_unit)).toBe(110);
 });
+
+test('a rule that confirms: the sister’s sales order is confirmed as the rule’s user, and said so', async () => {
+  const patched = await call('PATCH', `/api/v1/models/inter_company.rule/${ids['rule']}`, 'boss', {
+    confirm: true,
+    pricing: 'source',
+  });
+  expect(patched.status, JSON.stringify(patched.json)).toBe(200);
+  const po = await confirmedPurchase(ids['meghnaContact'] as number, '2', '120');
+  await drain();
+  const link = (await links()).find(
+    (l) => l.source_model === 'purchase.order' && l.source_id === po,
+  );
+  expect(link?.state).toBe('made');
+  const [order] = await sql<{ state: string }>('SELECT state FROM sale_order WHERE id = $1', [
+    link?.target_id,
+  ]);
+  expect(order?.state).toBe('sale');
+  const said = await notes('sale.order', Number(link?.target_id));
+  expect(said.join(' ')).toContain(', confirmed.');
+  expect(said.join(' ')).not.toContain('Left to confirm');
+});
