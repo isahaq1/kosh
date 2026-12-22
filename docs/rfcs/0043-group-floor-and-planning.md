@@ -1,0 +1,182 @@
+# RFC 0043 — Inter-company documents, packages, the shop floor and Planning
+
+Status: **proposed 2026-12-22** (from the comparison with Odoo of 2026-12-22: the four gaps that matter most to a
+group of companies that makes, stores and ships goods)
+
+## 1. Why
+
+Four things Odoo has and Shutro ERP does not, each used every day by the companies this ERP is for:
+
+| Gap | What Odoo does | What is here today |
+|---|---|---|
+| **Inter-company** | A purchase order to a sister company makes its sales order (and the reverse); an invoice makes the bill | Consolidation removes inter-company balances in the group figures, but each company types the other side by hand |
+| **Packages** | *Put in pack*, package types, packages moved, counted and shipped whole | Stock is by product, location and lot only; a pallet is not a thing |
+| **Shop floor** | A tablet screen per work centre: start, pause, finish, instructions, quality checks | Work orders and their Gantt chart from the back-office; nobody on the floor uses them |
+| **Planning** | Shifts for people on roles, projects and work centres; published, claimed, conflicts shown | Shifts and rosters in Attendance, which say when a person is expected, not what they work on |
+
+Each part goes further than Odoo where it counts for a group in Bangladesh: groups of sister concerns trading with
+each other at agreed transfer prices, garment and food factories whose floors have no desk, and labour-law limits on
+hours.
+
+## 2. Inter-company documents (`inter_company`, with Sales, Purchase and Accounting)
+
+### 2.1 Who is who
+
+- Each company names the **contact that stands for it** in the other companies' books, once (*Settings › Companies ›
+  Inter-company*): "Padma Foods" in Padma Traders' books is the contact Padma Foods Ltd. Consolidation's *Known as*
+  (RFC 0041 item 8) reads the same list, so the group's links are declared in one place.
+- A document is **inter-company** when its partner is a contact that stands for another company in the same
+  installation. Groups across installations are out of scope (they need a network protocol, not a rule).
+
+### 2.2 Rules
+
+`inter_company.rule`, per pair of companies and direction, kept by Administrators:
+
+- **What makes what**: a confirmed purchase order makes the sister's sales order; a confirmed sales order makes the
+  sister's purchase order; a posted customer invoice makes the sister's vendor bill; a posted credit note its refund.
+- **As whom**: a user of the target company the rule names (a service account, never an Administrator), so the
+  target's record rules, approvals and credit limits apply as they would to a person. What the rule may not do is
+  refused and said on the source's chatter, never forced.
+- **Draft or confirmed**: the made document is a draft by default; confirmed or posted when the rule says so and
+  the target's own checks pass (approval policies, credit control, a locked period).
+- **Warehouse** of the target, and **transfer pricing**: the source's price (Odoo's only choice), the target's
+  price list, or *cost plus* a percentage, with the price kept on the line with the reason, as price lists do
+  (RFC 0028).
+
+### 2.3 Made once, kept in step
+
+- Made through the outbox after the source commits, once per source document (a unique link from the source to what
+  it made), retried on failure, each attempt on the source's chatter with its outcome.
+- **Taxes** are the target's own: its products' taxes through its fiscal positions (RFC 0029), never copied.
+- **Changes**: a source cancelled cancels a target that is still a draft; a confirmed or posted target is not
+  touched — the target's people get an activity saying what changed. Lines added to a source in draft are carried
+  until the target is confirmed.
+- **Stock in transit**: with Stockroom, the source's delivery and the target's receipt are linked; the receipt
+  proposes what was delivered with its lots and packages, and receiving more than was delivered is refused.
+- **The pair view**: each inter-company document beside its twin, with what disagrees — quantities, amounts, dates —
+  and a data check (RFC 0036) that every posted inter-company invoice has its bill for the same amount.
+  Consolidation's eliminations then find matching pairs instead of differences.
+
+## 3. Packages (in `stock`; labels and the Scanner in `stock_barcode`)
+
+### 3.1 The models
+
+- `stock.package.type`: name, barcode, inside dimensions, the empty weight, the most it may hold (weight, and
+  optionally units of one product), for cartons, crates and pallets.
+- `stock.package`: a number (`PACK/…`, or an **SSCC-18** when the company has a GS1 prefix), its type, where it
+  is, the package it is inside (a carton on a pallet), its state (open, closed, shipped). Its weight is the contents
+  plus the empty weight; a weighed weight may be entered, and a difference beyond the type's tolerance is flagged.
+- `stock.quant` and `stock.lot.line` gain the package (taken from) and the result package (put into). A package is
+  in one location: what it holds is where it is, enforced by a constraint, never assumed.
+
+### 3.2 Using them
+
+- **Put in pack** on a transfer: the lines done but not packed go into a new package of a chosen type, refused when
+  over its limit. Packing by scan: the package, then each product.
+- **Whole packages**: a reservation may take a package whole; moving a package moves everything in it, in one
+  scan on the Scanner (RFC 0041 item 4). Unpacking empties it in place.
+- **Receiving packages**: a vendor's SSCC is kept on the package received; the inter-company receipt (§2.3) proposes
+  the sender's packages.
+- **Counting** by package: a closed package counted by its scan, opened only when its contents are in doubt.
+- **Shipping**: each package of a delivery is a parcel of its shipment (RFC 0024 step 7, `stock_delivery`) with its
+  weight and label; couriers that take one parcel per booking get one booking per package.
+- **Labels**: the package label with its barcode (GS1-128 for an SSCC) and its contents, printed on a 100 × 150 mm
+  page, through `@kosh/reporting`'s barcodes.
+- Valuation is unchanged: a package is a container, never a product, and holds no value of its own.
+
+## 4. The shop floor (`production_floor`, with Production)
+
+### 4.1 The screen
+
+A page made for a tablet fixed at a work centre, and for phones:
+
+- **Signed in once per device** by a Production manager, then **operators identified by badge or PIN** — the
+  Attendance kiosk's badges and PINs (RFC 0024 step 2), checked by the server and paused after three wrong as the
+  Counter's managers' PINs are (RFC 0040) — so a device is shared
+  without sharing a password. Every action is recorded as the operator.
+- **The queue**: the work centre's work orders by planned start, what each waits for (components short, the work
+  order before it, a quality hold), large enough to use with gloves, in English and Bangla.
+- **The work order**: start, pause with a reason, finish; several operators on one work order, each with their own
+  time; the operation's **instructions as steps** — rich text with pictures (RFC 0034 step 7), ticked one by one
+  when the operation asks for it —; quantities produced and scrapped with a reason; components consumed with their
+  lots scanned; the order's quality checks (`quality_production`) done in place, a failed one holding the order as
+  it does today.
+- **Stopping the line**: *Raise a problem* stops the work centre with a reason; with Asset Care it opens a
+  breakdown request and the downtime runs until it is solved.
+
+### 4.2 What it gives back
+
+- `production.workorder.time`: who, from, to, productive or the reason for a pause — the actual minutes and the
+  labour cost come from these, not from a typed total.
+- **OEE** per work centre and shift from the logs: availability (planned time less stops), performance (the
+  operation's minutes against the time taken) and quality (good against produced), set against the work centre's
+  OEE target (RFC 0031) on its page and the Production overview.
+- Live through the realtime gateway: the planner's Gantt chart moves as the floor works.
+- Offline for a short loss of Wi-Fi: actions kept on the device in order and sent once, each with a device
+  reference, as the Scanner and the register do.
+
+## 5. Planning (`planning`, with Workforce and Working time)
+
+### 5.1 Shifts
+
+- `planning.role` (a cashier, a line operator, a site engineer) with the people who may take it.
+- `planning.slot`: a person, or **open** for anyone with the role; the role; from and to in the company's time
+  zone; what it is for — a project or task (with Projects), a work centre (with Production), a shop (with the
+  Counter) —; a note. Drafts are seen by planners only.
+- **Templates** (morning, evening, night) and **repeating** slots on Agenda's rules (RFC 0034 step 6); *Copy last
+  week*.
+- **The board**: by person, role, project or work centre, a week or a month, with each person's planned hours against
+  what their contract and working calendar expect.
+
+### 5.2 Checked by the server
+
+On save, and again on publish, each slot is checked against:
+
+- approved leave, half days, tours and home-office days (Workforce, RFC 0039), public holidays and personal days off
+  (Working time);
+- the person's other slots (no overlap) and the role (the person may take it);
+- **hours limits** as data per company, with Bangladesh's defaults to verify: hours in a day and a week, overtime
+  within its cap, rest between two shifts, a weekly day off.
+
+A planner sees every conflict in words before publishing; one that breaks a limit is refused unless the company
+lets a Planning manager override it with a reason.
+
+### 5.3 Published
+
+- *Publish* sends each person their week once (in-app and email, in their language), and their shifts appear in
+  *My schedule* and in Agenda.
+- **Open shifts** are claimed by people with the role, first come under a lock, within the same checks.
+- **Swaps** go through Attendance's swap request (RFC 0039): asked, accepted by the colleague, approved.
+- **Attendance follows**: with `planning_attendance`, a published slot is the shift expected that day — it takes
+  the place of the roster for that day — so lateness, overtime and absence are counted against what was planned.
+- **Projects follow**: with `planning_project`, planned hours per project and person sit beside the allocation
+  (RFC 0026) and the timesheets.
+- **At scale**: published in the background in batches, read in sets, measured at 30 000 people (RFC 0039's
+  standard), with `pnpm bench planning`.
+
+## 6. Steps
+
+1. **Inter-company**: who is who, the rules, purchase ↔ sale and invoice → bill made once as the rule's user, the
+   pair view and the data check; then the stock link and transfer pricing.
+2. **Packages**: types and packages, Put in pack, whole-package moves and reservations, labels; then the Scanner,
+   counts, shipping with parcels, SSCC.
+3. **Shop floor**: the screen with badges and PINs, the queue, start / pause / finish with time logs, steps,
+   produced and scrapped; then quality checks in place, Raise a problem, OEE, offline.
+4. **Planning**: roles, slots, templates, the board, the checks, publishing and My schedule; then open shifts,
+   swaps, `planning_attendance`, `planning_project`, the benchmark at 30 000 people.
+
+Each step with its tests on PostgreSQL, permission tests, E2E, demo data, Bangla and the module standard.
+
+## 7. Open questions
+
+1. **Inter-company**: should a made document be a draft by default (recommended: a person in the target company
+   confirms it until the group trusts the rule), or confirmed when the rule says so from the start?
+2. **Who is who**: the company's contacts declared once by Inter-company and read by Consolidation (recommended),
+   or kept in Consolidation and read by Inter-company?
+3. **Packages**: does the company print **SSCC** labels with a GS1 prefix of its own now, or only internal package
+   numbers until a customer asks for SSCC?
+4. **Shop floor**: operators by **badge or PIN** on a shared tablet (recommended), or each operator signed in on
+   their own phone?
+5. **Planning and Attendance**: should a published slot take the place of the roster for its day (recommended), or
+   should rosters stay the only expected shift with Planning for project work only?
+6. **Order**: inter-company first, as listed, or packages first as the smallest step that the other parts use?
